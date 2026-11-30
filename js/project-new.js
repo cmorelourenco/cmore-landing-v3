@@ -106,6 +106,25 @@ select.np-in { appearance: none; padding-right: 2.25rem; cursor: pointer;
 .np-sup-g { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); gap: 0.75rem 1rem; }
 .np-empty { padding: 1.25rem; border: 1px dashed var(--color-sand-400); border-radius: 0.75rem; font-size: 0.875rem; color: var(--color-ink-subtle); text-align: center; }
 .np-card .btn:disabled { background: var(--color-mid-beige); border-color: transparent; color: var(--color-sand-500); box-shadow: none; cursor: not-allowed; transform: none; }
+.sty { position: relative; display: flex; flex-direction: column; gap: 0.375rem; min-width: 0; }
+.sty-l { font-size: 0.8125rem; font-weight: 600; }
+.sty-btn { width: 100%; height: 2.75rem; padding: 0 2.25rem 0 0.875rem; border: 1px solid var(--color-line); border-radius: 0.625rem; font: inherit; font-size: 0.9375rem; color: var(--color-ink); text-align: left; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  background: var(--color-off-white) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236e6e6a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 0.75rem center / 1rem; }
+.sty-btn:hover { border-color: var(--color-sand-400); }
+.sty-btn:focus-visible, .sty-btn[aria-expanded="true"] { outline: none; border-color: var(--color-graphite); background-color: var(--color-surface); }
+.sty-btn.is-empty { color: var(--color-ink-subtle); }
+.sty-menu { position: absolute; top: calc(100% + 0.25rem); left: 0; z-index: 30; min-width: 100%; padding: 0.375rem; border: 1px solid var(--color-line); border-radius: 0.75rem; background: var(--color-surface); box-shadow: 0 12px 32px -12px rgba(0,0,0,.18); }
+.sty-menu[hidden] { display: none; }
+.sty-o { display: flex; align-items: center; gap: 0.625rem; padding: 0.5rem 0.625rem; border-radius: 0.5rem; font-size: 0.875rem; cursor: pointer; white-space: nowrap; }
+.sty-o:hover { background: var(--color-light-beige); }
+.sty-o input { margin: 0; width: 1rem; height: 1rem; accent-color: var(--color-graphite); }
+.sty-pills { display: flex; flex-wrap: wrap; gap: 0.375rem; margin-top: 0.5rem; }
+.sty-pills:empty { display: none; }
+.sty-pill { display: inline-flex; align-items: center; gap: 0.25rem; padding-right: 0.25rem; }
+.sty-x { display: grid; place-items: center; width: 1.125rem; height: 1.125rem; padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; opacity: .65; transition: opacity .14s ease, background-color .14s ease; }
+.sty-x svg { width: 0.75rem; height: 0.75rem; }
+.sty-x:hover, .sty-x:focus-visible { opacity: 1; background: color-mix(in oklab, currentColor 14%, transparent); outline: none; }
+.np-sup-g > .sty, .np-sup-g > .sty + .np-work { grid-column: 1; }
 @media (max-width: 40rem) { .np-grid, .np-sup-g { grid-template-columns: minmax(0, 1fr); } .np-card { padding: 1.25rem; } .np-sup-h { align-items: flex-start; } }`;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
   const PLUS = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg>';
@@ -216,12 +235,30 @@ select.np-in { appearance: none; padding-right: 2.25rem; cursor: pointer;
       <span class="np-err" id="np-s${k}-work-e">${e.work || ''}</span>
       <input class="np-in${e.detail ? ' is-bad' : ''}" id="np-s${k}-detail" type="text" data-np-s="${k}" name="detail" value="${esc(x.detail)}" placeholder="${x.work === 'Other' ? 'Say what they&rsquo;ll do' : 'Add details, e.g. 2nd floor, east wing (optional)'}" aria-label="Details of the work${x.work === 'Other' ? '' : ' (optional)'}"${e.detail ? ` aria-invalid="true" aria-describedby="np-s${k}-detail-e"` : ''} autocomplete="off">
       <span class="np-err" id="np-s${k}-detail-e">${e.detail || ''}</span></div>`;
+  // the type of supplier: what they bring (as many as apply), a pill each under the name
+  const STYPES = ['Workers', 'Products and materials', 'Equipment'];
+  const styPills = (l) => (l || []).map((t) => `<span class="co-badge b-neu sty-pill">${esc(t)}<button type="button" class="sty-x" data-sty-x="${esc(t)}" aria-label="Remove ${esc(t)}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7m0-7l-7 7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button></span>`).join('');
+  const stySum = (l) => (l && l.length ? `${l.length} of ${STYPES.length} chosen` : 'Choose the types');
+  // the type of supplier's menu: opens under its field, shuts on a click outside or Escape
+  const styShut = (except) => document.querySelectorAll('.sty-menu:not([hidden])').forEach((m) => { if (m === except) return; m.hidden = true; m.previousElementSibling.setAttribute('aria-expanded', 'false'); });
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-sty-btn]');
+    if (b) { const m = b.nextElementSibling, open = m.hidden; styShut(m); m.hidden = !open; b.setAttribute('aria-expanded', String(open)); if (open) { const c = m.querySelector('input'); if (c) c.focus(); } return; }
+    // a pill's ×: that type off, as if unticked in the menu
+    const x = e.target.closest('[data-sty-x]');
+    if (x) { const card = x.closest('.np-sup, .pjp-cs'), c = card && [...card.querySelectorAll('.sty-menu input')].find((i) => i.value === x.dataset.styX); styShut(); if (c) { c.checked = false; c.dispatchEvent(new Event('change', { bubbles: true })); const b = card.querySelector('.sty-x') || card.querySelector('[data-sty-btn]'); if (b) b.focus({ preventScroll: true }); } return; }
+    if (!e.target.closest('.sty-menu')) styShut();
+  });
+  document.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; const m = e.target.closest && e.target.closest('.sty-menu'); if (m) { e.stopPropagation(); styShut(); m.previousElementSibling.focus(); } }, true);
+  const stySync = (btn, l) => { btn.textContent = stySum(l); btn.classList.toggle('is-empty', !l.length); };
   const supRow = (x, k) => {
     const s = mine().find((y) => y.id === x.id), [bl, bc] = s ? STAT(s) : ['', ''], e = x.errs || {};
     const i = (n, l, type, ph) => `<div class="np-f"><label for="np-s${k}-${n}">${l}</label><input class="np-in${e[n] ? ' is-bad' : ''}" id="np-s${k}-${n}" type="${type}" data-np-s="${k}" name="${n}" value="${esc(x[n])}"${ph ? ` placeholder="${esc(ph)}"` : ''}${type === 'date' ? ` min="${f.start}" max="${f.end}"` : ''} autocomplete="off"><span class="np-err" id="np-s${k}-${n}-e">${e[n] || ''}</span></div>`;
-    return `<li class="np-sup"><div class="np-sup-h"><span><span class="n">${esc(x.name)}</span><span class="d">${esc(s ? [s.city, (s.services || []).join(', ')].filter(Boolean).join(' · ') : '')}</span></span>
+    const ty = x.types || [];
+    const sty = `<div class="sty"><span class="sty-l" id="np-s${k}-ty">Type of supplier</span><button type="button" class="sty-btn${ty.length ? '' : ' is-empty'}" data-sty-btn aria-haspopup="true" aria-expanded="false" aria-labelledby="np-s${k}-ty np-s${k}-ty-b" id="np-s${k}-ty-b">${stySum(ty)}</button><div class="sty-menu" role="group" aria-labelledby="np-s${k}-ty" hidden>${STYPES.map((t) => `<label class="sty-o"><input type="checkbox" data-np-type="${k}" value="${esc(t)}"${ty.includes(t) ? ' checked' : ''}>${esc(t)}</label>`).join('')}</div></div>`;
+    return `<li class="np-sup"><div class="np-sup-h"><span><span class="n">${esc(x.name)}</span><span class="d">${esc(s ? [s.city, (s.services || []).join(', ')].filter(Boolean).join(' · ') : '')}</span><span class="sty-pills" id="np-s${k}-pills">${styPills(ty)}</span></span>
         <span class="np-sup-h-r">${bl ? `<span class="co-badge ${bc}">${bl}</span>` : ''}<button type="button" class="link-btn" data-np-rm="${k}" aria-label="Remove ${esc(x.name)} from the project">Remove</button></span></div>
-      <div class="np-sup-g">${work(x, k, e)}${i('entry', 'Entry date', 'date')}${i('exit', 'End date', 'date')}</div></li>`;
+      <div class="np-sup-g">${sty}${work(x, k, e)}${i('entry', 'Entry date', 'date')}${i('exit', 'End date', 'date')}</div></li>`;
   };
   const step2 = () => `<section class="co-card np-card" aria-labelledby="np-h2">
       <div class="np-card-h"><span class="np-step">Step 3 of 3 &middot; ${esc(f.name)}</span><h2 id="np-h2">Suppliers on the project</h2><p class="co-muted">Tick as many of your suppliers as you need and add them together, or invite a company from C&#8209;MORE. Then, for each, the work it does and when it&rsquo;s on site, between ${fmt(f.start)} and ${fmt(f.end)}.</p></div>
@@ -261,7 +298,7 @@ select.np-in { appearance: none; padding-right: 2.25rem; cursor: pointer;
   // several at once: on the project in one go, then the work and dates for each, from the first of them
   const addSups = (list) => {
     const k = f.sups.length;
-    list.forEach((s) => { if (!f.sups.some((x) => x.id === s.id)) f.sups.push({ id: s.id, name: s.name, work: '', detail: '', entry: f.start, exit: f.end }); });
+    list.forEach((s) => { if (!f.sups.some((x) => x.id === s.id)) f.sups.push({ id: s.id, name: s.name, work: '', detail: '', types: [], entry: f.start, exit: f.end }); });
     f.pick = f.pick.filter((id) => !f.sups.some((x) => x.id === id)); f.q = ''; f.open = false;
     paint(f.sups.length > k ? `#np-s${k}-work` : '#np-q');
   };
@@ -292,6 +329,7 @@ select.np-in { appearance: none; padding-right: 2.25rem; cursor: pointer;
       const b = box.querySelector(`[data-np-tog="${CSS.escape(id)}"]`); if (b) b.focus({ preventScroll: true }); return;
     }
     if (t.name === 'district') f.district = t.value;
+    if (t.dataset.npType != null) { const k = +t.dataset.npType, x = f.sups[k]; x.types = [...box.querySelectorAll(`[data-np-type="${k}"]:checked`)].map((c) => c.value); const b = box.querySelector(`#np-s${k}-pills`); if (b) b.innerHTML = styPills(x.types); stySync(t.closest('.sty').querySelector('[data-sty-btn]'), x.types); return; }
     // the type of work: "Other" makes the details line the work itself, so its placeholder says so
     if (t.dataset.npS != null && t.name === 'work') { const k = +t.dataset.npS, x = f.sups[k]; x.work = t.value; if (x.errs) { delete x.errs.work; delete x.errs.detail; } paint(`#np-s${k}-work`); return; }
     if (t.dataset.npP != null && t.tagName === 'SELECT') { const i = +t.dataset.npP, x = f.people[i]; x[t.name] = t.value; x.errs = {}; paint(t.name === 'who' && x.who === 'new' ? `#np-p${i}-name` : `#${t.id}`); }
@@ -326,7 +364,7 @@ select.np-in { appearance: none; padding-right: 2.25rem; cursor: pointer;
     if (e.target.closest('[data-np-save]')) {
       if (!check2()) { paint(); const bad = box.querySelector('.is-bad'); if (bad) bad.focus(); return; }
       const p = { id: f.id.trim(), name: f.name.trim(), client: f.client.trim(), country: f.country, district: f.district.trim(), address: f.address.trim(), start: fmt(f.start), deadline: fmt(f.end), req: f.req || (window.CMProjectReq ? window.CMProjectReq.defaults(f.country) : []),
-        owner, people: f.people.map(whoOf), on: fmt(new Date().toISOString().slice(0, 10)), sups: f.sups.map((x) => ({ id: x.id, name: x.name, work: x.work, detail: x.detail.trim(), entry: fmt(x.entry), exit: fmt(x.exit) })) };
+        owner, people: f.people.map(whoOf), on: fmt(new Date().toISOString().slice(0, 10)), sups: f.sups.map((x) => ({ id: x.id, name: x.name, types: x.types || [], work: x.work, detail: x.detail.trim(), entry: fmt(x.entry), exit: fmt(x.exit) })) };
       try {
         // people invited here: each invite waits on Team, as one sent from there (once, whatever their roles)
         const fresh = p.people.filter((x) => x.invited && f.people.some((y) => y.who === 'new' && y.email.trim().toLowerCase() === x.email));

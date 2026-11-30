@@ -124,6 +124,26 @@ select.pjp-in { appearance: none; padding-right: 2rem; cursor: pointer;
 .pjp-tbl td.pjp-dt { white-space: nowrap; }
 .pjp-sd { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem 1rem; padding: 0.875rem 1rem 1rem; }
 .pjp-cs header:only-child, .pjp-cs header:has(+ .pjp-sd) { grid-template-columns: minmax(0, 1fr); }
+/* the type of supplier: a box each, and a pill each under the name once chosen */
+.sty { position: relative; display: flex; flex-direction: column; gap: 0.375rem; min-width: 0; }
+.sty-l { font-size: 0.8125rem; font-weight: 600; }
+.sty-btn { width: 100%; height: 2.75rem; padding: 0 2.25rem 0 0.875rem; border: 1px solid var(--color-line); border-radius: 0.625rem; font: inherit; font-size: 0.9375rem; color: var(--color-ink); text-align: left; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  background: var(--color-off-white) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236e6e6a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 0.75rem center / 1rem; }
+.sty-btn:hover { border-color: var(--color-sand-400); }
+.sty-btn:focus-visible, .sty-btn[aria-expanded="true"] { outline: none; border-color: var(--color-graphite); background-color: var(--color-surface); }
+.sty-btn.is-empty { color: var(--color-ink-subtle); }
+.sty-menu { position: absolute; top: calc(100% + 0.25rem); left: 0; z-index: 30; min-width: 100%; padding: 0.375rem; border: 1px solid var(--color-line); border-radius: 0.75rem; background: var(--color-surface); box-shadow: 0 12px 32px -12px rgba(0,0,0,.18); }
+.sty-menu[hidden] { display: none; }
+.sty-o { display: flex; align-items: center; gap: 0.625rem; padding: 0.5rem 0.625rem; border-radius: 0.5rem; font-size: 0.875rem; cursor: pointer; white-space: nowrap; }
+.sty-o:hover { background: var(--color-light-beige); }
+.sty-o input { margin: 0; width: 1rem; height: 1rem; accent-color: var(--color-graphite); }
+.sty-pills { display: flex; flex-wrap: wrap; gap: 0.375rem; margin-top: 0.5rem; }
+.sty-pills:empty { display: none; }
+.sty-pill { display: inline-flex; align-items: center; gap: 0.25rem; padding-right: 0.25rem; }
+.sty-x { display: grid; place-items: center; width: 1.125rem; height: 1.125rem; padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; opacity: .65; transition: opacity .14s ease, background-color .14s ease; }
+.sty-x svg { width: 0.75rem; height: 0.75rem; }
+.sty-x:hover, .sty-x:focus-visible { opacity: 1; background: color-mix(in oklab, currentColor 14%, transparent); outline: none; }
+.pjp-sd > .sty { grid-column: 1 / -1; }
 .co-sw { flex: none; width: 2.75rem; height: 1.5rem; border-radius: 0.75rem; border: 0; padding: 2px; display: flex; background: var(--color-graphite); cursor: pointer; transition: background-color .2s var(--ease-brand); }
 .co-sw i { width: 1.25rem; height: 1.25rem; border-radius: 50%; background: var(--color-surface); margin-left: calc(100% - 1.25rem); transition: margin-left .2s var(--ease-brand); }
 .co-sw[aria-checked="false"] { background: var(--color-sand-400); }
@@ -1248,17 +1268,36 @@ table[data-tq-for] th.c .cd-sort { justify-content: center; }
   // step 2 for suppliers: their entry and end dates, within the project's (as on New project); the
   // matrices' On site follows them
   let supPicked = null, supWas = {};
-  const supKeep = () => { if (!dw) return; dw.querySelectorAll('[data-sd-in]').forEach((x) => { const [id, k] = x.dataset.sdIn.split('|'); supWas[id] = Object.assign(supWas[id] || {}, { [k]: x.value }); }); };
+  // and the type of supplier each one is: what they bring to it (as many as apply)
+  const STYPES = ['Workers', 'Products and materials', 'Equipment'];
+  const styPills = (l) => (l || []).map((t) => `<span class="co-badge b-neu sty-pill">${esc(t)}<button type="button" class="sty-x" data-sty-x="${esc(t)}" aria-label="Remove ${esc(t)}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7m0-7l-7 7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button></span>`).join('');
+  const stySum = (l) => (l && l.length ? `${l.length} of ${STYPES.length} chosen` : 'Choose the types');
+  const styOf = (id) => [...dw.querySelectorAll(`[data-sd-type="${CSS.escape(id)}"]:checked`)].map((c) => c.value);
+  // the type of supplier's menu: opens under its field, shuts on a click outside or Escape
+  const styShut = (except) => document.querySelectorAll('.sty-menu:not([hidden])').forEach((m) => { if (m === except) return; m.hidden = true; m.previousElementSibling.setAttribute('aria-expanded', 'false'); });
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-sty-btn]');
+    if (b) { const m = b.nextElementSibling, open = m.hidden; styShut(m); m.hidden = !open; b.setAttribute('aria-expanded', String(open)); if (open) { const c = m.querySelector('input'); if (c) c.focus(); } return; }
+    // a pill's ×: that type off, as if unticked in the menu
+    const x = e.target.closest('[data-sty-x]');
+    if (x) { const card = x.closest('.np-sup, .pjp-cs'), c = card && [...card.querySelectorAll('.sty-menu input')].find((i) => i.value === x.dataset.styX); styShut(); if (c) { c.checked = false; c.dispatchEvent(new Event('change', { bubbles: true })); const b = card.querySelector('.sty-x') || card.querySelector('[data-sty-btn]'); if (b) b.focus({ preventScroll: true }); } return; }
+    if (!e.target.closest('.sty-menu')) styShut();
+  });
+  document.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; const m = e.target.closest && e.target.closest('.sty-menu'); if (m) { e.stopPropagation(); styShut(); m.previousElementSibling.focus(); } }, true);
+  const stySync = (btn, l) => { btn.textContent = stySum(l); btn.classList.toggle('is-empty', !l.length); };
+  const supKeep = () => { if (!dw) return; dw.querySelectorAll('[data-sd-in]').forEach((x) => { const [id, k] = x.dataset.sdIn.split('|'); supWas[id] = Object.assign(supWas[id] || {}, { [k]: x.value }); }); (supPicked || []).forEach((id) => { supWas[id] = Object.assign(supWas[id] || {}, { types: styOf(id) }); }); };
   const openSupDates = (picked) => {
     supPicked = picked; dwKind = 'supdates';
     const lo = toIso(p.start), hi = toIso(p.deadline);
     const card = (id) => {
       const s0 = S && S.byId(id), was = supWas[id] || {}, en = was.entry != null ? was.entry : lo, ex = was.exit != null ? was.exit : hi;
       const f = (k, l, v) => `<div class="wk-f"><label for="sd-${esc(id)}-${k}">${l}</label><input class="wk-in" type="date" id="sd-${esc(id)}-${k}" data-sd-in="${esc(id)}|${k}" value="${esc(v)}"${lo ? ` min="${lo}"` : ''}${hi ? ` max="${hi}"` : ''}><span class="wk-err" data-sd-err="${esc(id)}|${k}"></span></div>`;
-      return `<section class="pjp-cs"><header><span class="t"><span class="n">${esc(nb(s0 ? s0.name : id))}</span><span class="d">${esc(s0 ? [(s0.services || [])[0], s0.city].filter(Boolean).join(' · ') : '')}</span></span></header><div class="pjp-sd">${f('entry', 'Entry date', en)}${f('exit', 'End date', ex)}</div></section>`;
+      const ty = was.types || [], nm = nb(s0 ? s0.name : id);
+      const sty = `<div class="sty"><span class="sty-l" id="sd-${esc(id)}-ty">Type of supplier</span><button type="button" class="sty-btn${ty.length ? '' : ' is-empty'}" data-sty-btn aria-haspopup="true" aria-expanded="false" aria-labelledby="sd-${esc(id)}-ty sd-${esc(id)}-ty-b" id="sd-${esc(id)}-ty-b">${stySum(ty)}</button><div class="sty-menu" role="group" aria-labelledby="sd-${esc(id)}-ty" hidden>${STYPES.map((t) => `<label class="sty-o"><input type="checkbox" data-sd-type="${esc(id)}" value="${esc(t)}"${ty.includes(t) ? ' checked' : ''}>${esc(t)}</label>`).join('')}</div></div>`;
+      return `<section class="pjp-cs" aria-label="${esc(nm)}"><header><span class="t"><span class="n">${esc(nm)}</span><span class="d">${esc(s0 ? [(s0.services || [])[0], s0.city].filter(Boolean).join(' · ') : '')}</span><span class="sty-pills" data-sd-pills="${esc(id)}">${styPills(ty)}</span></span></header><div class="pjp-sd">${sty}${f('entry', 'Entry date', en)}${f('exit', 'End date', ex)}</div></section>`;
     };
-    dw.querySelector('#pjp-dw-t').textContent = 'Entry and end dates';
-    dw.querySelector('.docd-t p').innerHTML = `When each one is on site, within the project&rsquo;s dates: ${esc(p.start || '—')} to ${esc(p.deadline || 'no end date yet')}.`;
+    dw.querySelector('#pjp-dw-t').textContent = 'Type and dates';
+    dw.querySelector('.docd-t p').innerHTML = `What each one brings, and when it&rsquo;s on site, within the project&rsquo;s dates: ${esc(p.start || '—')} to ${esc(p.deadline || 'no end date yet')}.`;
     dw.querySelector('.docd-body').innerHTML = picked.map(card).join('');
     dw.querySelector('.docd-foot').innerHTML = `<span></span><span class="pjp-foot-r"><button type="button" class="btn btn-quiet btn-sm" data-sd-back>Back</button><button type="button" class="btn btn-primary btn-sm" data-do-supadd>Add ${pl(picked.length, 'supplier')}</button></span>`;
     dw.querySelector('.docd-panel').focus({ preventScroll: true });
@@ -1275,7 +1314,7 @@ table[data-tq-for] th.c .cd-sort { justify-content: center; }
       if (!ex) { if (hi) bad(id, 'exit', 'Choose the end date.'); } else if ((lo && ex < lo) || (hi && ex > hi)) bad(id, 'exit', 'Within the project&rsquo;s dates.'); else if (en && ex < en) bad(id, 'exit', 'Before the entry date.');
     });
     if (errs.length) { errs[0].focus(); return; }
-    supPicked.forEach((id) => { const s0 = S.byId(id); if (s0) team.subs.push({ id: s0.id, name: s0.name, city: s0.city || '', work: '', on: today(), entry: fromIso(v(id, 'entry').value), exit: fromIso(v(id, 'exit').value) }); });
+    supPicked.forEach((id) => { const s0 = S.byId(id); if (s0) team.subs.push({ id: s0.id, name: s0.name, city: s0.city || '', work: '', types: styOf(id), on: today(), entry: fromIso(v(id, 'entry').value), exit: fromIso(v(id, 'exit').value) }); });
     const n = supPicked.length;
     toast(n === 1 ? `${nb(S.byId(supPicked[0]).name)} is added and notified.` : `${n} suppliers added. Each one is notified.`);
     supPicked = null; supWas = {}; save(); close(); paint();
@@ -1392,6 +1431,8 @@ table[data-tq-for] th.c .cd-sort { justify-content: center; }
     if (e.target.matches('[data-detail]')) { team.subs[+e.target.dataset.detail].detail = e.target.value.trim(); save(); }
   });
   document.addEventListener('change', (e) => { if (dw && dw.contains(e.target) && e.target.matches('[data-pick]')) count(); });
+  // a type ticked or unticked: its pills under the supplier's name follow
+  document.addEventListener('change', (e) => { if (!dw || !dw.contains(e.target) || !e.target.matches('[data-sd-type]')) return; const id = e.target.dataset.sdType, b = dw.querySelector(`[data-sd-pills="${CSS.escape(id)}"]`); if (b) b.innerHTML = styPills(styOf(id)); stySync(e.target.closest('.sty').querySelector('[data-sty-btn]'), styOf(id)); });
   document.addEventListener('input', (e) => {
     if (!dw || !e.target.matches('.pjp-q')) return;
     const q = fold(e.target.value.trim());

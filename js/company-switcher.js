@@ -72,6 +72,8 @@
       // and what was filed for the companies added (their guided upload, marks and updates), and
       // the crew changes approved from a worker list (js/doc-upload.js)
       Object.keys(sessionStorage).filter((k) => /^cm-(guided|na|doc-updates|crew)(-|$)/.test(k)).forEach((k) => sessionStorage.removeItem(k));
+      // and the document presets saved when starting a project (js/project-req.js): the prototype starts over
+      Object.keys(sessionStorage).filter((k) => /^cm-pj-presets(-|$)/.test(k)).forEach((k) => sessionStorage.removeItem(k));
       // and the files uploaded (js/doc-files.js)
       if (window.indexedDB) indexedDB.deleteDatabase('cm-files');
     } catch (e) {}
