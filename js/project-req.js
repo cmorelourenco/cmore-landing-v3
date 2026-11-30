@@ -4,7 +4,8 @@
    the project's country; what the law asks for (mandatory, or when it applies) ticked to begin with.
    The list drives the project's matrices and every status in it (js/project.js).
    window.CMProjectReq: AREAS, catalog(country), defaults(country), reqOf(project), save(id, codes),
-   picker(element, { country, selected, onChange }) -> { get() }.
+   picker(element, { country, selected, onChange }) -> { get() }: with a row of presets (sets of documents saved by
+   name, 'cm-pj-presets…', to pick on the next project instead of ticking them again).
    Kept for the tab, per company ('cm-pj-req…'); a project started here keeps its own in its record. */
 (() => {
   const C = window.DOC_CATALOG; if (!C || !C.docs) return;
@@ -58,6 +59,11 @@
   const saved = () => { try { return JSON.parse(sessionStorage.getItem(KEY) || '{}') || {}; } catch (e) { return {}; } };
   const reqOf = (p) => { const s = saved()[p.id]; return s || p.req || defaults(p.country || 'Portugal'); };
   const save = (id, codes) => { const s = saved(); s[id] = codes; try { sessionStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} };
+  // presets: sets of documents saved by name, to pick on the next project instead of ticking them again
+  // (per company, as the rest: [{ name, codes }])
+  const PKEY = KEY.replace('cm-pj-req', 'cm-pj-presets');
+  const presets = () => { try { const l = JSON.parse(sessionStorage.getItem(PKEY) || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; } };
+  const putPresets = (l) => { try { sessionStorage.setItem(PKEY, JSON.stringify(l)); } catch (e) {} };
 
   const css = document.createElement('style');
   css.textContent = `
@@ -67,7 +73,8 @@
 .prq-seg button:hover { color: var(--color-ink); }
 .prq-seg button[aria-selected="true"] { background: var(--color-surface); color: var(--color-ink); box-shadow: 0 1px 3px rgba(52, 52, 52, .12); }
 .prq-seg button span { font-size: 0.75rem; color: var(--color-ink-subtle); font-variant-numeric: tabular-nums; }
-.prq-q { flex: 1 1 14rem; max-width: 20rem; height: 2.5rem; padding: 0 0.875rem; border: 1px solid var(--color-line); border-radius: 0.625rem; background: var(--color-surface); font: inherit; font-size: 0.875rem; color: var(--color-ink); }
+.prq-search { margin: 0 0 1rem; }
+.prq-q { display: block; width: 100%; max-width: 20rem; height: 2.5rem; padding: 0 0.875rem; border: 1px solid var(--color-line); border-radius: 0.625rem; background: var(--color-surface); font: inherit; font-size: 0.875rem; color: var(--color-ink); }
 .prq-q:focus { outline: 2px solid var(--color-graphite); outline-offset: 0; border-color: transparent; }
 .prq-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; margin: 0 0 0.875rem; font-size: 0.875rem; color: var(--color-ink-subtle); }
 .prq-bar b { color: var(--color-ink); font-weight: 600; }
@@ -88,6 +95,14 @@
 /* the boxes as on the other pickers (js/cap-new.js .nr-fl): graphite, not the browser's blue */
 .prq input[type="checkbox"] { flex: none; width: 1.0625rem; height: 1.0625rem; margin: 0.0625rem 0 0; accent-color: var(--color-graphite); cursor: pointer; }
 .prq-sec-h input[type="checkbox"] { margin: 0; }
+.prq-pre { display: flex; flex-wrap: wrap; align-items: center; gap: 0.625rem 0.75rem; margin: 0 0 1rem; padding: 0.875rem 1rem; border: 1px solid var(--color-line); border-radius: 0.875rem; background: var(--color-surface); }
+.prq-pre > label { font-size: 0.875rem; font-weight: 600; color: var(--color-ink); }
+.prq-pre select, .prq-pre input { height: 2.375rem; padding: 0 0.75rem; border: 1px solid var(--color-line); border-radius: 0.625rem; background: var(--color-surface); font: inherit; font-size: 0.875rem; color: var(--color-ink); }
+.prq-pre select { min-width: 14rem; max-width: 100%; cursor: pointer; }
+.prq-pre input { flex: 1 1 14rem; max-width: 20rem; }
+.prq-pre select:focus, .prq-pre input:focus { outline: 2px solid var(--color-graphite); outline-offset: 0; border-color: transparent; }
+.prq-pre .prq-pre-acts { display: inline-flex; align-items: center; gap: 0.75rem; margin-left: auto; }
+.prq-pre .prq-pre-msg { flex-basis: 100%; margin: 0; font-size: 0.8125rem; color: var(--color-ink-subtle); }
 .prq-none { padding: 2rem 1rem; text-align: center; font-size: 0.875rem; color: var(--color-ink-subtle); }
 `;
   document.head.appendChild(css);
@@ -99,11 +114,28 @@
     const all = cat.flatMap((a) => a.docs.map((d) => d.code));
     [...on].forEach((c) => { if (!all.includes(c)) on.delete(c); });
     const nIn = (docs) => docs.filter((d) => on.has(d.code)).length;
+    // the preset row: which saved preset the ticks match (if any), Save as preset, Delete
+    let naming = false, msg = '';
+    const inCat = (codes) => codes.filter((c) => all.includes(c));
+    const matchOf = () => presets().findIndex((x) => { const c = inCat(x.codes); return c.length === on.size && c.every((y) => on.has(y)); });
+    const preRow = () => {
+      const l = presets(), m = matchOf();
+      if (naming) {
+        return `<div class="prq-pre" data-prq-pre-row><label for="prq-pre-n">Preset name</label><input id="prq-pre-n" type="text" maxlength="60" placeholder="e.g. Hospital works" value="${esc(m >= 0 ? l[m].name : '')}" data-prq-pre-name>
+          <span class="prq-pre-acts"><button type="button" class="btn btn-primary btn-sm" data-prq-pre-ok>Save preset</button><button type="button" class="link-btn" data-prq-pre-no>Cancel</button></span>
+          <p class="prq-pre-msg">Saves the ${on.size} document${on.size === 1 ? '' : 's'} ticked now. A name you already use updates that preset.</p></div>`;
+      }
+      return `<div class="prq-pre" data-prq-pre-row><label for="prq-pre-s">Preset</label>${l.length ? `<select id="prq-pre-s" data-prq-pre>${m < 0 ? `<option value="" selected>${on.size ? 'Your own selection' : 'Choose a preset'}</option>` : ''}${l.map((x, k) => `<option value="${k}"${k === m ? ' selected' : ''}>${esc(x.name)} (${inCat(x.codes).length})</option>`).join('')}</select>` : '<span class="co-muted" style="font-size:0.875rem">None saved yet</span>'}
+        <span class="prq-pre-acts">${m >= 0 ? '<button type="button" class="link-btn" data-prq-pre-del>Delete preset</button>' : ''}<button type="button" class="btn btn-quiet btn-sm" data-prq-pre-save>Save as preset</button></span>
+        <p class="prq-pre-msg">${msg || (l.length ? 'Pick one to tick its documents, then change any you like.' : 'Save the documents you tick as a preset, to pick them on your next projects instead of ticking them again.')}</p></div>`;
+    };
+    const paintPre = (focus) => { const r = el.querySelector('[data-prq-pre-row]'); if (!r) return; r.outerHTML = preRow(); if (focus) { const b = el.querySelector(focus); if (b) b.focus({ preventScroll: true }); } };
     const paint = (focus) => {
       const A = cat.find((a) => a.area === area);
       el.innerHTML = `<div class="prq">
-        <div class="prq-top"><div class="prq-seg" role="tablist" aria-label="Areas">${cat.map((a) => `<button type="button" role="tab" aria-selected="${a.area === area}" data-prq-area="${a.area}">${a.label} <span>${nIn(a.docs)} of ${a.docs.length}</span></button>`).join('')}</div>
-          <input class="prq-q" type="search" placeholder="Search documents" aria-label="Search documents" value="${esc(q)}" data-prq-q></div>
+        <div class="prq-top"><div class="prq-seg" role="tablist" aria-label="Areas">${cat.map((a) => `<button type="button" role="tab" aria-selected="${a.area === area}" data-prq-area="${a.area}">${a.label} <span>${nIn(a.docs)} of ${a.docs.length}</span></button>`).join('')}</div></div>
+        ${preRow()}
+        <div class="prq-search"><input class="prq-q" type="search" placeholder="Search documents" aria-label="Search documents" value="${esc(q)}" data-prq-q></div>
         <div class="prq-bar"><span><b>${on.size}</b> of ${all.length} documents asked for &middot; ${nIn(A.docs)} of ${A.docs.length} in ${A.label}</span><span class="prq-acts"><button type="button" class="link-btn" data-prq-every>Select all in ${A.label}</button><button type="button" class="link-btn" data-prq-clear>Clear ${A.label}</button><button type="button" class="link-btn" data-prq-law>Only what the law asks</button></span></div>
         ${A.docs.length ? A.sections.map((s, k) => `<div class="prq-sec" data-prq-s="${k}"><div class="co-sub-head prq-sec-h"><label><input type="checkbox" data-prq-sec="${k}" aria-label="All of ${esc(s.name)}"><h3 class="eyebrow">${esc(s.name)}</h3></label><span class="co-muted" data-prq-n="${k}"></span></div>
           <div class="co-card co-tbl-card"><table class="co-tbl prq-tbl" data-paged="prq-${A.area}-${k}"><thead><tr><th>Document name</th><th style="width:25%">For</th><th style="width:25%">Requirement</th></tr></thead><tbody>${s.docs.map((d) => `<tr data-text="${esc(fold(en(d.name) + ' ' + d.code + ' ' + s.name))}"><td><label class="prq-doc"><input type="checkbox" data-prq-doc="${esc(d.code)}"${on.has(d.code) ? ' checked' : ''}><span class="t"><span class="n">${esc(en(d.name))}</span><span class="d">${esc(d.code)}</span></span></label></td><td>${LEVEL[d.level] || ''}</td><td>${REQ[d.requirement] || ''}</td></tr>`).join('')}</tbody></table></div></div>`).join('')
@@ -121,6 +153,7 @@
       });
       const bar = el.querySelector('.prq-bar > span'); if (bar) bar.innerHTML = `<b>${on.size}</b> of ${all.length} documents asked for &middot; ${nIn(A.docs)} of ${A.docs.length} in ${A.label}`;
       el.querySelectorAll('[data-prq-area]').forEach((b) => { const a = cat.find((x) => x.area === b.dataset.prqArea); b.querySelector('span').textContent = `${nIn(a.docs)} of ${a.docs.length}`; });
+      if (!naming) { msg = ''; paintPre(); }
       if (o.onChange) o.onChange([...on]);
     };
     const filter = () => {
@@ -128,6 +161,13 @@
       el.querySelectorAll('.prq-sec').forEach((s) => { let any = false; s.querySelectorAll('tbody tr').forEach((tr) => { tr.hidden = !!t && !tr.dataset.text.includes(t); any = any || !tr.hidden; }); s.hidden = !any; });
     };
     el.addEventListener('click', (e) => {
+      if (e.target.closest('[data-prq-pre-save]')) { naming = true; paintPre('[data-prq-pre-name]'); return; }
+      if (e.target.closest('[data-prq-pre-no]')) { naming = false; paintPre('[data-prq-pre-save]'); return; }
+      if (e.target.closest('[data-prq-pre-ok]')) { savePre(); return; }
+      if (e.target.closest('[data-prq-pre-del]')) {
+        const l = presets(), m = matchOf(); if (m < 0) return; const n = l[m].name; l.splice(m, 1); putPresets(l);
+        msg = `&ldquo;${esc(n)}&rdquo; is deleted. The documents ticked stay as they are.`; paintPre('[data-prq-pre-save]'); return;
+      }
       const a = e.target.closest('[data-prq-area]'); if (a) { area = a.dataset.prqArea; paint(`[data-prq-area="${area}"]`); return; }
       const A = cat.find((x) => x.area === area);
       if (e.target.closest('[data-prq-every]')) { A.docs.forEach((d) => on.add(d.code)); paint('[data-prq-every]'); return; }
@@ -136,7 +176,22 @@
     });
     // a click anywhere on a document's row ticks it
     el.addEventListener('click', (e) => { const tr = e.target.closest('.prq-tbl tbody tr'); if (!tr || e.target.closest('label, input')) return; const b = tr.querySelector('[data-prq-doc]'); if (b) { b.checked = !b.checked; b.dispatchEvent(new Event('change', { bubbles: true })); } });
+    const savePre = () => {
+      const inp = el.querySelector('[data-prq-pre-name]'), name = inp ? inp.value.trim().replace(/\s+/g, ' ') : '';
+      if (!name) { if (inp) { inp.focus(); inp.setAttribute('aria-invalid', 'true'); inp.placeholder = 'Give it a name'; } return; }
+      const l = presets(), k = l.findIndex((x) => x.name.toLowerCase() === name.toLowerCase()), item = { name, codes: [...on] };
+      if (k >= 0) l[k] = item; else l.push(item);
+      putPresets(l); naming = false;
+      msg = `&ldquo;${esc(name)}&rdquo; is ${k >= 0 ? 'updated' : 'saved'}. Pick it on your next project to tick the same ${on.size} document${on.size === 1 ? '' : 's'}.`;
+      paintPre('[data-prq-pre]');
+    };
+    el.addEventListener('keydown', (e) => {
+      if (!e.target.matches('[data-prq-pre-name]')) return;
+      if (e.key === 'Enter') { e.preventDefault(); savePre(); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); naming = false; paintPre('[data-prq-pre-save]'); }
+    });
     el.addEventListener('change', (e) => {
+      const pr = e.target.closest('[data-prq-pre]');
+      if (pr) { const x = presets()[+pr.value]; if (!x) return; on.clear(); inCat(x.codes).forEach((c) => on.add(c)); paint('[data-prq-pre]'); return; }
       const d = e.target.closest('[data-prq-doc]');
       if (d) { if (d.checked) on.add(d.dataset.prqDoc); else on.delete(d.dataset.prqDoc); sync(); return; }
       const s = e.target.closest('[data-prq-sec]');
