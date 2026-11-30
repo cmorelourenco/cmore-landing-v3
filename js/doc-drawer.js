@@ -12,6 +12,9 @@
               sharing: () => ({ title, rows: [[label, html], …], btn, open }) (a card of its own: who it's shared with,
                 and a button that opens a panel beside, as the file's preview: open(api) calls api.side(…)) }]
      opts.nav(i, n): the line between Previous and Next.
+     opts.all: { title, sub, bar } (a worker's, machine's or product's documents): it opens on all of them
+       at once, each with what ALMA read, her confidence and the citations (missing ones say so); a
+       document's name opens it alone, and "All documents" goes back.
    window.CMDocDrawer.side({ title, sub, bar, body, foot, wire(aside) }): the panel beside; sideClose(); redraw(). */
 window.CMDocDrawer = (() => {
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -45,15 +48,33 @@ window.CMDocDrawer = (() => {
       <div class="docd-nav" role="group" aria-label="Documents in this table"><button type="button" class="docd-step" data-step="-1">${LEFT}Previous document</button><span id="cmdd-n"></span><button type="button" class="docd-step is-next" data-step="1">Next document${LEFT}</button></div>
     </aside>`;
     document.body.appendChild(dw);
+    if (!document.getElementById('cmdd-css')) {
+      const st = document.createElement('style'); st.id = 'cmdd-css';
+      st.textContent = `.cdd-all-h{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.cdd-all-n{all:unset;cursor:pointer;font-weight:600;font-size:15px;color:var(--ink,inherit);text-decoration:underline;text-decoration-color:transparent;text-underline-offset:3px}
+.cdd-all-n:hover,.cdd-all-n:focus-visible{text-decoration-color:currentColor}
+.cdd-all-b{display:inline-flex;gap:6px;flex:none;flex-wrap:wrap;justify-content:flex-end}
+.cdd-all-d,.cdd-all-f{margin:4px 0 0;font-size:12.5px;color:var(--muted,#6b6b6b)}
+.cdd-all-f{margin:12px 0 2px}
+.cdd-all-miss{margin:10px 0 0;font-size:13.5px;color:var(--muted,#6b6b6b)}
+.cdd-all-back{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;font-size:13.5px;font-weight:500;margin:0 0 12px}
+.cdd-all-back svg{width:16px;height:16px}
+.cdd-all-back:hover{text-decoration:underline}
+.docd-nav.is-all .docd-step{visibility:hidden}`;
+      document.head.appendChild(st);
+    }
     dw.addEventListener('click', (e) => {
       if (!at) return;
       if (e.target.closest('[data-x]')) { close(); return; }
       if (e.target.closest('[data-cmf-peek]')) { if (at.pv) { sideClose(); window.CMFiles.openPeek(dw, at.pv); } return; }
       if (e.target.closest('[data-cmdd-share]')) { const sh = at.list[at.i].sharing; if (sh) sh().open(); return; }
       // a citation: opened in place; Show on the page opens the preview beside, at that value
+      const all = e.target.closest('[data-cmdd-doc]'); if (all) { at.i = +all.dataset.cmddDoc; sideClose(); draw(); return; }
+      if (e.target.closest('[data-cmdd-all]')) { at.i = -1; sideClose(); draw(); return; }
       const cb = e.target.closest('[data-cite]');
       if (cb) { const row = dw.querySelector('#cmdd-cite-' + cb.dataset.cite), open = row.hidden; row.hidden = !open; cb.setAttribute('aria-expanded', String(open)); cb.textContent = open ? 'Hide citation' : 'View citation'; return; }
-      const sh = e.target.closest('[data-cite-show]'); if (sh) { if (at.pv) window.CMFiles.openPeek(dw, at.pv, +sh.dataset.citeShow); return; }
+      const sh = e.target.closest('[data-cite-show]');
+      if (sh) { const [j, k] = String(sh.dataset.citeShow).includes(':') ? sh.dataset.citeShow.split(':').map(Number) : [null, +sh.dataset.citeShow]; const pv = j == null ? at.pv : at.pvs && at.pvs[j]; if (pv) window.CMFiles.openPeek(dw, pv, k); return; }
       const st = e.target.closest('[data-step]'); if (st && !st.disabled) { at.i += +st.dataset.step; sideClose(); draw(); }
     });
     document.addEventListener('keydown', (e) => {
@@ -61,23 +82,19 @@ window.CMDocDrawer = (() => {
       if (e.key === 'Escape') { e.stopPropagation(); close(); }
       else if (e.target.closest && e.target.closest('input, textarea')) return;
       else if (side && !side.hidden) return;
+      else if (at.i < 0) return;
       else if (e.key === 'ArrowLeft' && at.i > 0) { at.i -= 1; draw(); }
       else if (e.key === 'ArrowRight' && at.i < at.list.length - 1) { at.i += 1; draw(); }
     });
   };
-  const draw = () => {
-    const d0 = at.list[at.i], cat = catOf(d0.code), h = d0.holder || {};
+  // one document: what ALMA read on it (its fields, each with her confidence), its file and its preview
+  const readOf = (d0) => {
+    const cat = catOf(d0.code), h = d0.holder || {};
     const RQ = ((window.DOC_CATALOG || {}).labels || {}).requirement || {};
     const d = d0.requirement || !cat.requirement ? d0 : Object.assign({}, d0, { requirement: RQ[cat.requirement] || '' });
     const has = !NO_FILE.includes(d.status), cn = confN(d.code + (h.id || h.name || ''));
-    dq('t').textContent = d.name;
-    dq('sub').innerHTML = [h.name && esc(h.name), esc(d.code), d.requirement && esc(d.requirement), d.tag].filter(Boolean).join(' &middot; ');
-    dq('bar').textContent = d.bar || '';
-    dq('st').innerHTML = has ? confB(cn) : '';
     const rd = has && d.read ? d.read() : null; // what ALMA read, as the record has it (js/record-vals.js)
     const file = rd ? rd.file : `${String(d.name).replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '')}.pdf`;
-    const fileHtml = !has ? `<div class="cmf-none">${DOCI}<h4>${d.status === 'na' ? 'Not applicable' : 'Not on file yet'}</h4><p>${esc(d.note || 'ALMA has asked for it.')}</p></div>`
-      : window.CMFiles && window.CMFiles.fileRow ? window.CMFiles.fileRow(file, 'Simulated: the demo&rsquo;s documents have no files') : '';
     // what ALMA read: the fields clients see, each with her confidence and its citation.
     // Prototype: the values come from the holder and the document's dates
     const issuer = (rd && rd.issuer) || en(cat.usuallyIssuedBy).split(';')[0].trim(), hn = hashOf(d.code + (h.id || h.name || ''));
@@ -100,14 +117,55 @@ window.CMDocDrawer = (() => {
     const priv = !d.own && !!h.employer; // a person's papers, from someone else's company
     const src = priv ? [] : cat.fields && cat.fields.length ? cat.fields.filter((x) => d.own || x.visibleToClients !== false) : BASIC;
     const fields = !has ? [] : (rd ? rd.fields : src).map((x) => ({ name: x.name, type: x.type, value: rd ? x.value : valOf(x.name), conf: Math.min(99, cn + ([...x.name].reduce((a, ch) => a + ch.charCodeAt(0), 0) % 7) - 3) })).filter((x) => x.value);
-    at.pv = !has || !window.CMFiles ? null : { title: d.name, sub: `${h.name || ''} · ${file}`, noFile: true, spec: { title: d.name, file, holder: h.name || '', issuer, fields: fields.map((x, k) => ({ name: x.name, value: x.value, i: k })) } };
-    const read = fields.length ? `<section class="cdd-card"><h4 class="eyebrow">What ALMA read</h4><table class="cd-fields"><tbody>${fields.map((x, k) => `<tr><td><span class="n">${esc(x.name)}</span><span class="d">${esc(x.type || '')}</span></td><td>${esc(x.value)}<button type="button" class="esgq-src-btn" data-cite="${k}" aria-expanded="false" aria-controls="cmdd-cite-${k}">View citation</button></td><td>${confB(x.conf)}</td></tr>
-      <tr class="cdd-cite-row" id="cmdd-cite-${k}" hidden><td colspan="3"><figure class="esgq-src cdd-src"><figcaption><b>${esc(file)}</b><span>Page 1 &middot; ${partOf(x.name)}</span></figcaption><blockquote>&ldquo;${esc(x.name)}: <mark>${esc(x.value)}</mark>&rdquo;</blockquote><button type="button" class="esgq-src-open" data-cite-show="${k}">Show on the page</button></figure></td></tr>`).join('')}</tbody></table></section>`
-      : has && !src.length ? `<section class="cdd-card"><h4 class="eyebrow">What ALMA read</h4><p class="cdd-desc">ALMA checked it against the catalog. What&rsquo;s on it is personal data, so it stays with ${esc(h.employer || h.name || 'them')}: you see its status and dates.</p></section>` : '';
+    const pv = !has || !window.CMFiles ? null : { title: d.name, sub: `${h.name || ''} · ${file}`, noFile: true, spec: { title: d.name, file, holder: h.name || '', issuer, fields: fields.map((x, k) => ({ name: x.name, value: x.value, i: k })) } };
+    // its fields' table; j: which document, when the drawer shows them all (its citations' ids)
+    const table = (j) => { const id = (k) => (j == null ? k : `${j}-${k}`), at2 = (k) => (j == null ? k : `${j}:${k}`);
+      return `<table class="cd-fields"><tbody>${fields.map((x, k) => `<tr><td><span class="n">${esc(x.name)}</span><span class="d">${esc(x.type || '')}</span></td><td>${esc(x.value)}<button type="button" class="esgq-src-btn" data-cite="${id(k)}" aria-expanded="false" aria-controls="cmdd-cite-${id(k)}">View citation</button></td><td>${confB(x.conf)}</td></tr>
+      <tr class="cdd-cite-row" id="cmdd-cite-${id(k)}" hidden><td colspan="3"><figure class="esgq-src cdd-src"><figcaption><b>${esc(file)}</b><span>Page 1 &middot; ${partOf(x.name)}</span></figcaption><blockquote>&ldquo;${esc(x.name)}: <mark>${esc(x.value)}</mark>&rdquo;</blockquote><button type="button" class="esgq-src-open" data-cite-show="${at2(k)}">Show on the page</button></figure></td></tr>`).join('')}</tbody></table>`; };
+    const privNote = has && !fields.length && !src.length ? `<p class="cdd-desc">ALMA checked it against the catalog. What&rsquo;s on it is personal data, so it stays with ${esc(h.employer || h.name || 'them')}: you see its status and dates.</p>` : '';
+    return { d, cat, h, has, cn, file, issuer, fields, pv, table, privNote };
+  };
+  // all of one worker's (machine's, product's) documents at once, each with what ALMA read on it
+  const drawAll = () => {
+    const o = at.all, n = at.list.length, on = at.list.filter((d) => !NO_FILE.includes(d.status)).length;
+    dq('t').textContent = o.title || '';
+    dq('sub').innerHTML = o.sub || '';
+    dq('bar').textContent = o.bar || '';
+    dq('st').innerHTML = `<span class="co-badge ${on === n ? 'b-ok' : 'b-neu'}">${on} of ${n} on file</span>`;
+    if (window.CMFiles) window.CMFiles.closePeek(dw);
+    at.pvs = [];
+    dq('body').innerHTML = at.list.map((d0, j) => {
+      const r = readOf(d0); at.pvs[j] = r.pv;
+      const head = `<div class="cdd-all-h"><button type="button" class="cdd-all-n" data-cmdd-doc="${j}">${esc(r.d.name)}</button><span class="cdd-all-b">${r.d.tag || ''}${r.has ? confB(r.cn) : ''}</span></div>`
+        + `<p class="cdd-all-d">${[esc(r.d.code), r.d.requirement && esc(r.d.requirement), r.has ? `Expires ${esc(!r.d.valid || r.d.valid === '—' ? 'never' : r.d.valid)}` : ''].filter(Boolean).join(' &middot; ')}</p>`;
+      const body = !r.has ? `<p class="cdd-all-miss">${r.d.status === 'na' ? 'Not applicable here.' : 'Not uploaded yet, so ALMA has nothing to read.'}</p>`
+        : r.fields.length ? `<p class="cdd-all-f">${esc(r.file)}</p>${r.table(j)}` : r.privNote;
+      return `<section class="cdd-card cdd-all${r.has ? '' : ' is-miss'}">${head}${body}</section>`;
+    }).join('');
+    dq('n').textContent = `${n} document${n === 1 ? '' : 's'}`;
+    dw.querySelector('[data-step="-1"]').disabled = true;
+    dw.querySelector('[data-step="1"]').disabled = true;
+    dw.querySelector('.docd-nav').classList.add('is-all');
+    dq('body').scrollTop = 0;
+  };
+  const draw = () => {
+    if (at.i < 0) { drawAll(); return; }
+    dw.querySelector('.docd-nav').classList.remove('is-all');
+    const { d, cat, h, has, cn, file, issuer, fields, pv, table, privNote } = readOf(at.list[at.i]);
+    dq('t').textContent = d.name;
+    dq('sub').innerHTML = [h.name && esc(h.name), esc(d.code), d.requirement && esc(d.requirement), d.tag].filter(Boolean).join(' &middot; ');
+    dq('bar').textContent = d.bar || '';
+    dq('st').innerHTML = has ? confB(cn) : '';
+    const fileHtml = !has ? `<div class="cmf-none">${DOCI}<h4>${d.status === 'na' ? 'Not applicable' : d.status === 'missing' || d.status === 'notuploaded' ? 'Missing: not uploaded yet' : 'Not on file yet'}</h4><p>${esc(d.note || 'ALMA has asked for it.')}</p></div>`
+      : window.CMFiles && window.CMFiles.fileRow ? window.CMFiles.fileRow(file, 'Simulated: the demo&rsquo;s documents have no files') : '';
+    at.pv = pv;
+    const read = fields.length ? `<section class="cdd-card"><h4 class="eyebrow">What ALMA read</h4>${table(null)}</section>`
+      : privNote ? `<section class="cdd-card"><h4 class="eyebrow">What ALMA read</h4>${privNote}</section>` : '';
     if (window.CMFiles) window.CMFiles.closePeek(dw);
     const kv = (k, v) => (v ? `<div class="pd-kv"><dt>${k}</dt><dd>${v}</dd></div>` : '');
     const desc = en(cat.description) || d.desc || '', legal = cat.legalBasis || d.legal || '';
-    dq('body').innerHTML = fileHtml + read
+    const backAll = at.all ? `<button type="button" class="cdd-all-back" data-cmdd-all>${LEFT}All of ${esc(at.all.name || at.all.title || '')}&rsquo;s documents</button>` : '';
+    dq('body').innerHTML = backAll + fileHtml + read
       + `<section class="cdd-card"><h4 class="eyebrow">This document</h4><dl class="pd-facts cdd-facts">${kv('Status', d.tag)}${kv('Expiry date', esc(!d.valid || d.valid === '—' ? 'Not on file' : d.valid))}${d.note && has ? kv('Note', esc(d.note)) : ''}${kv('Issued by', esc(issuer))}${kv('Section', esc(d.section || en(cat.section)))}</dl></section>`
       + (d.sharing ? (() => { const sh = d.sharing(); return `<section class="cdd-card"><h4 class="eyebrow">${esc(sh.title)}</h4><dl class="pd-facts cdd-facts">${sh.rows.map(([k, v]) => kv(esc(k), v)).join('')}</dl>${sh.open ? `<button type="button" class="btn btn-quiet btn-sm cdd-share-btn" data-cmdd-share>${esc(sh.btn || 'Manage sharing')}</button>` : ''}</section>`; })() : '')
       + (d.facts && d.facts.length ? `<section class="cdd-card"><h4 class="eyebrow">${esc(d.factsTitle || 'Where it applies')}</h4><dl class="pd-facts cdd-facts">${d.facts.map(([k, v]) => kv(esc(k), v)).join('')}</dl></section>` : '')
@@ -154,7 +212,7 @@ window.CMDocDrawer = (() => {
     if (!list || !list.length) return;
     if (!dw) build();
     const was = !!at;
-    at = { list, i: Math.max(0, Math.min(i, list.length - 1)), nav: opts.nav };
+    at = { list, i: opts.all && i < 0 ? -1 : Math.max(0, Math.min(i, list.length - 1)), nav: opts.nav, all: opts.all || null };
     if (!was) back = document.activeElement;
     dw.hidden = false; document.documentElement.style.overflow = 'hidden'; draw();
     setTimeout(() => dw.classList.add('is-open'), 20); dw.querySelector('.docd-panel').focus();

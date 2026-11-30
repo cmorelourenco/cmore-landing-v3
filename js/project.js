@@ -971,9 +971,10 @@ table[data-tq-for] th.c .cd-sort { justify-content: center; }
     const [kind, k] = tr.dataset.pjit.split(':'), x = M[kind][+k]; if (!x || !window.CMDocDrawer) return;
     const s = M.sups.find((y) => y.name === x.sup);
     const docs = (x.docs || []).slice().sort((a, b) => DOC_RANK[b.status] - DOC_RANK[a.status]);
-    // on the first one on file, with what ALMA read on it (Previous walks back to the missing ones)
-    const at = docs.findIndex((d) => !['missing', 'notuploaded', 'notshared', 'na'].includes(d.status));
-    if (docs.length) window.CMDocDrawer.open(docs.map((d) => drawerDoc(d, s, x, kind)), Math.max(0, at), { nav: (i, n) => `${x.name} · ${i + 1} of ${n}` });
+    // all of them at once, each with what ALMA read on it; a document's name opens it alone
+    const one = { workers: 'Worker', equipment: 'Machine', materials: 'Material' }[kind] || '';
+    if (docs.length) window.CMDocDrawer.open(docs.map((d) => drawerDoc(d, s, x, kind)), -1, { nav: (i, n) => `${x.name} · ${i + 1} of ${n}`,
+      all: { title: x.name, name: x.name, sub: [esc(one), esc(x.role || x.ref || ''), s ? esc(nb(s.name)) : ''].filter(Boolean).join(' &middot; '), bar: s ? `Shared with you by ${nb(s.name)}` : `${ME}, on ${p.name}` } });
   };
   const docTr = (id, k, d) => ` class="is-link" tabindex="0" role="button" data-pjdoc="${id}:${k}" aria-label="Open ${esc(d.name)}"`;
   const openPjDoc = (tr) => {
@@ -1179,8 +1180,10 @@ table[data-tq-for] th.c .cd-sort { justify-content: center; }
           return { title: `Sharing with ${cl}`, rows: [['They can see it', yes(on.share.includes(c))], ['They can download it', yes(on.dl.includes(c))]].concat(d ? [] : [['On file', 'Not yet, so nothing to see until you upload it']]), btn: 'Manage sharing', open: () => openSharing(T, k, c) };
         } };
     });
-    // opened from the row: on the first one on file, with what ALMA read on it
-    window.CMDocDrawer.open(list, Math.max(0, at ? codes.indexOf(at) : codes.findIndex((c) => file[c])), { nav: (i, m) => `${n} · ${i + 1} of ${m}` });
+    // opened from the row: all of them at once, each with what ALMA read on it (a document's name opens it alone)
+    const sub = plain(nameOf(T.kind, x.i)[1] || '');
+    window.CMDocDrawer.open(list, at ? codes.indexOf(at) : -1, { nav: (i, m) => `${n} · ${i + 1} of ${m}`,
+      all: { title: n, name: n, sub: [esc(T.one.charAt(0).toUpperCase() + T.one.slice(1)), esc(sub)].filter(Boolean).join(' &middot; '), bar: `Your ${T.one}, on ${p.name}` } });
   };
   const openSharing = (T, k, cur) => {
     const x = team[T.key][k], n = plain(nameOf(T.kind, x.i)[0]);
