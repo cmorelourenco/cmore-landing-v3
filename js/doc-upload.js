@@ -989,7 +989,7 @@ button.cmu-acc:disabled { opacity: .45; cursor: default; }
       if (step === 'mixed') {
         const bad = files[0], rest = files.length - 1;
         body.innerHTML = `<div class="cmu-list"><h3>ALMA has read your files</h3>${files.map((f, k) => `<div class="cmu-f ${k ? 'is-done' : 'is-mixed'}"><span class="cmu-ic">${k ? OK : MIXI}</span><span class="cmu-n">${esc(f.name)}</span><small>${k ? 'Checked' : 'Too many documents in one file'}</small></div>`).join('')}</div>`
-          + `<div class="cmu-mix" role="alert"><b>I can&rsquo;t read ${esc(bad.name)}.</b><p>It holds several different documents in one file, so I can&rsquo;t tell where one ends and the next begins. Save each document as its own file and upload them again${rest ? `. The other ${rest === 1 ? 'file is' : `${rest} files are`} ready.` : '.'}</p></div>`;
+          + `<div class="cmu-mix" role="alert"><b>I can&rsquo;t read ${esc(bad.name)}.</b><p>It holds too many different documents for me to read them properly in one file. Save each document as its own file and upload them again${rest ? `. The other ${rest === 1 ? 'file is' : `${rest} files are`} ready.` : '.'}</p></div>`;
         foot.innerHTML = `<button type="button" class="link-btn" data-mix-skip>Skip for now</button><button type="button" class="btn btn-primary btn-sm" data-mix-split>Upload them separately</button>`;
         return;
       }

@@ -946,20 +946,34 @@ table[data-tq-for] th.c .cd-sort { justify-content: center; }
       holder, bar: s ? `Shared with you by ${nb(s.name)}` : `${ME}, on ${p.name}`, factsTitle: 'On this project',
       facts: [['Project', esc(p.name)], ['For', esc(w ? w.name : d.of || '')], w && s ? [kind === 'workers' ? 'Works for' : 'Supplier', esc(nb(s.name))] : null].filter(Boolean),
       link: w && w.own ? { href: `company-details.html?${OPEN_IN[kind]}=${w.i}`, text: 'Open it in Documents' } : null,
-      // a supplier's machine: what ALMA read on it, as on your own (its make, model and serial from its name)
-      read: kind === 'equipment' && w && !w.own && window.CMRecordVals ? () => {
-        const [type, mk = ''] = String(w.name).split(' · '), brand = mk.split(' ')[0], serial = String(w.ref || '').replace(/^Serial /, '');
-        return window.CMRecordVals.readRec('equipment', { type, brand, model: mk.slice(brand.length + 1), serial, yearBuilt: 2012 + (hash(w.name + serial) % 12), owner: s ? s.name : '' }, d, `${w.name}:${serial}`);
-      } : null };
+      // a supplier's worker, machine or material: what ALMA read on it, as on your own (made up from
+      // its name, its ref and its supplier)
+      read: w && !w.own && window.CMRecordVals ? () => readTheirs(kind, w, s, d) : null };
   };
-  // a worker's, machine's or product's row: its documents in the drawer, the worst first, Previous / Next
+  const readTheirs = (kind, w, s, d) => {
+    const RV = window.CMRecordVals, by = s ? s.name : '', hn = hash(`${kind}:${w.name}:${by}`);
+    if (kind === 'equipment') {
+      const [type, mk = ''] = String(w.name).split(' · '), brand = mk.split(' ')[0], serial = String(w.ref || '').replace(/^Serial /, '');
+      return RV.readRec('equipment', { type, brand, model: mk.slice(brand.length + 1), serial, yearBuilt: 2012 + (hash(w.name + serial) % 12), owner: by }, d, `${w.name}:${serial}`);
+    }
+    if (kind === 'materials') {
+      const n = String(w.name).toLowerCase(), family = /cement/.test(n) ? 'Cement' : /concrete/.test(n) ? 'Concrete' : /steel|rebar/.test(n) ? 'Steel' : /wool|insulat|eps|xps/.test(n) ? 'Insulation' : 'Other';
+      return RV.readRec('products', { name: w.name, ref: String(w.ref || '').replace(/^Batch /, ''), maker: by, family }, d, `${w.name}:${w.ref}:${by}`);
+    }
+    const y = 1968 + (hn % 36);
+    return RV.readRec('workers', { name: w.name, id: ['Citizen card', String(10000000 + (hn * 97) % 89999999), ''], birth: `${1 + (hn % 27)} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][hn % 12]} ${y}`, nationalityName: 'Portuguese', employer: by }, d, `${w.name}:${by}`);
+  };
+  // a worker's, machine's or product's row: its documents in the drawer, the worst first (it opens on the
+  // first one on file), Previous / Next
   // walking them (none on file: nothing to open)
   const itemTr = (kind, k, x) => ((x.docs || []).length ? ` class="is-link" tabindex="0" role="button" data-pjit="${kind}:${k}" aria-label="Open ${esc(x.name)}&rsquo;s documents"` : '');
   const openItem = (tr) => {
     const [kind, k] = tr.dataset.pjit.split(':'), x = M[kind][+k]; if (!x || !window.CMDocDrawer) return;
     const s = M.sups.find((y) => y.name === x.sup);
     const docs = (x.docs || []).slice().sort((a, b) => DOC_RANK[b.status] - DOC_RANK[a.status]);
-    if (docs.length) window.CMDocDrawer.open(docs.map((d) => drawerDoc(d, s, x, kind)), 0, { nav: (i, n) => `${x.name} · ${i + 1} of ${n}` });
+    // on the first one on file, with what ALMA read on it (Previous walks back to the missing ones)
+    const at = docs.findIndex((d) => !['missing', 'notuploaded', 'notshared', 'na'].includes(d.status));
+    if (docs.length) window.CMDocDrawer.open(docs.map((d) => drawerDoc(d, s, x, kind)), Math.max(0, at), { nav: (i, n) => `${x.name} · ${i + 1} of ${n}` });
   };
   const docTr = (id, k, d) => ` class="is-link" tabindex="0" role="button" data-pjdoc="${id}:${k}" aria-label="Open ${esc(d.name)}"`;
   const openPjDoc = (tr) => {

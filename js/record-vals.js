@@ -93,7 +93,7 @@ window.CMRecordVals = (() => {
     if (/expiry|valid until|end date/.test(n)) return d.code === 'ID' ? p.id[2] || exp : Number.isNaN(et) ? '' : exp;
     if (/issue date/.test(n)) return issued;
     if (/worker name|full name/.test(n)) return decode(p.name);
-    if (/employer/.test(n)) return decode(String(M.D.company || ''));
+    if (/employer/.test(n)) return decode(String(p.employer || M.D.company || ''));
     if (/birth/.test(n)) return p.birth || '';
     if (/nationality/.test(n)) return p.nationalityName || '';
     if (/document type/.test(n)) return decode(p.id[0] || '');
@@ -124,7 +124,8 @@ window.CMRecordVals = (() => {
     const p = (kind === 'equipment' ? M.MACHINE : kind === 'products' ? M.PRODUCT : M.PERSON)[i];
     return p ? readRec(kind, p, d, i) : null;
   };
-  // the same of a record that isn't yours (a supplier's machine on a project: { type, brand, model, serial, owner }); key: what makes it its own
+  // the same of a record that isn't yours (on a project, a supplier's machine: { type, brand, model, serial, owner };
+  // worker: { name, id, birth, nationalityName, employer }; material: { name, ref, maker, family }); key: what makes it its own
   const readRec = (kind, p, d, key) => {
     const h = hash(d.code + key), cat = (M.DOCS.find((x) => x.code === d.code) || {}).cat || {};
     const exp = decode(String(d.exp || '').replace(/<[^>]+>/g, '')), et = Date.parse(exp), MO = M.MONTHS;
