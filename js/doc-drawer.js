@@ -37,6 +37,13 @@ window.CMDocDrawer = (() => {
   const LEFT = '<svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M12.79 5.23a.75.75 0 0 1 0 1.06L9.08 10l3.71 3.71a.75.75 0 1 1-1.06 1.06l-4.25-4.25a.75.75 0 0 1 0-1.06l4.25-4.25a.75.75 0 0 1 1.06 0Z" clip-rule="evenodd"/></svg>';
   const DOCI = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>';
   let dw = null, at = null, back = null;
+  // the file's preview beside: open or not, and which document's Preview says Close preview
+  const pvOpen = () => { const el = dw && dw.querySelector(':scope > .cmf-peek'); return !!el && el.classList.contains('is-open'); };
+  const syncPv = () => {
+    if (!dw || !at) return;
+    const open = pvOpen();
+    dw.querySelectorAll('[data-cmdd-pv]').forEach((b) => { const on = open && at.pvOn === +b.dataset.cmddPv; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on)); b.lastElementChild.textContent = on ? 'Close preview' : 'Preview'; });
+  };
   const dq = (x) => dw.querySelector('#cmdd-' + x);
   const build = () => {
     dw = document.createElement('div');
@@ -49,17 +56,21 @@ window.CMDocDrawer = (() => {
       <div class="docd-nav" role="group" aria-label="Documents in this table"><button type="button" class="docd-step" data-step="-1">${LEFT}Previous document</button><span id="cmdd-n"></span><button type="button" class="docd-step is-next" data-step="1">Next document${LEFT}</button></div>
     </aside>`;
     document.body.appendChild(dw);
+    // the preview closed some other way (its own Close, Escape): Preview again
+    new MutationObserver(syncPv).observe(dw, { attributes: true, attributeFilter: ['class'], subtree: true });
     if (!document.getElementById('cmdd-css')) {
       const st = document.createElement('style'); st.id = 'cmdd-css';
       st.textContent = `.cdd-all-h{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
 .cdd-all-n{all:unset;cursor:pointer;display:inline-flex;align-items:flex-start;gap:6px;padding-top:3px;font-weight:600;font-size:15px;line-height:1.35;color:var(--ink,inherit);text-decoration:underline;text-decoration-color:transparent;text-underline-offset:3px}
 .cdd-all-n svg{width:18px;height:18px;flex:none;margin-top:1px;transform:rotate(-90deg);transition:transform .15s}
 .cdd-all.is-open .cdd-all-n svg{transform:none}
-.cdd-all-pv{all:unset;cursor:pointer;font-size:13px;font-weight:500;text-decoration:underline;text-underline-offset:3px}
+.cdd-all-pv{all:unset;cursor:pointer;font-size:.8125rem;font-weight:600;line-height:1.25rem;color:var(--color-ink,#1a1a1a);white-space:nowrap;text-decoration:underline;text-decoration-color:transparent;text-underline-offset:3px;transition:text-decoration-color .15s}
+.cdd-all-pv:hover,.cdd-all-pv:focus-visible,.cdd-all-pv.is-on{text-decoration-color:currentColor}
+.cdd-all-pv.is-none{visibility:hidden;pointer-events:none}
 .cdd-all-one{all:unset;cursor:pointer;font-size:13px;font-weight:500;margin-top:12px;text-decoration:underline;text-underline-offset:3px}
 .cdd-all-x{padding-left:24px}
 .cdd-all-n:hover,.cdd-all-n:focus-visible{text-decoration-color:currentColor}
-.cdd-all-b{display:inline-flex;flex-direction:column;align-items:flex-end;gap:8px;flex:none}
+.cdd-all-b{display:inline-flex;flex-direction:column;align-items:flex-end;gap:14px;flex:none}
 .cdd-all-bb{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .cdd-all-d,.cdd-all-f{margin:4px 0 0;font-size:12.5px;color:var(--muted,#6b6b6b)}
 .cdd-all-f{margin:12px 0 2px}
@@ -80,7 +91,9 @@ window.CMDocDrawer = (() => {
       // all of them: a document's name opens or closes its card; Preview opens its file beside
       const tg = e.target.closest('[data-cmdd-tog]');
       if (tg) { const j = +tg.dataset.cmddTog, card = tg.closest('.cdd-all'), open = !at.open.has(j); if (open) at.open.add(j); else at.open.delete(j); card.classList.toggle('is-open', open); card.querySelector('.cdd-all-x').hidden = !open; tg.setAttribute('aria-expanded', String(open)); return; }
-      const pvb = e.target.closest('[data-cmdd-pv]'); if (pvb) { const pv = at.pvs && at.pvs[+pvb.dataset.cmddPv]; if (pv) { sideClose(); window.CMFiles.openPeek(dw, pv); } return; }
+      // Preview opens its file beside, and becomes Close preview; again closes it
+      const pvb = e.target.closest('[data-cmdd-pv]');
+      if (pvb) { const j = +pvb.dataset.cmddPv, pv = at.pvs && at.pvs[j]; if (!pv) return; if (pvOpen() && at.pvOn === j) window.CMFiles.closePeek(dw); else { sideClose(); at.pvOn = j; window.CMFiles.openPeek(dw, pv); } syncPv(); return; }
       if (e.target.closest('[data-cmdd-all]')) { at.i = -1; sideClose(); draw(); return; }
       const cb = e.target.closest('[data-cite]');
       if (cb) { const row = dw.querySelector('#cmdd-cite-' + cb.dataset.cite), open = row.hidden; row.hidden = !open; cb.setAttribute('aria-expanded', String(open)); cb.textContent = open ? 'Hide citation' : 'View citation'; return; }
@@ -148,7 +161,7 @@ window.CMDocDrawer = (() => {
     dq('body').innerHTML = at.list.map((d0, j) => {
       const r = readOf(d0); at.pvs[j] = r.pv;
       const open = at.open.has(j), CHEV = '<svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.17l3.71-3.94a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06Z" clip-rule="evenodd"/></svg>';
-      const head = `<div class="cdd-all-h"><button type="button" class="cdd-all-n" data-cmdd-tog="${j}" aria-expanded="${open}" aria-controls="cmdd-all-${j}">${CHEV}<span>${esc(r.d.name)}</span></button><span class="cdd-all-b"><span class="cdd-all-bb">${r.d.tag || ''}${r.has ? confB(r.cn) : ''}</span>${r.pv ? `<button type="button" class="cdd-all-pv" data-cmdd-pv="${j}">Preview</button>` : ''}</span></div>`;
+      const head = `<div class="cdd-all-h"><button type="button" class="cdd-all-n" data-cmdd-tog="${j}" aria-expanded="${open}" aria-controls="cmdd-all-${j}">${CHEV}<span>${esc(r.d.name)}</span></button><span class="cdd-all-b"><span class="cdd-all-bb">${r.d.tag || ''}${r.has ? confB(r.cn) : ''}</span>${r.pv ? `<button type="button" class="cdd-all-pv" data-cmdd-pv="${j}" aria-pressed="false"><span>Preview</span></button>` : '<span class="cdd-all-pv is-none" aria-hidden="true"><span>Preview</span></span>'}</span></div>`;
       const meta = `<p class="cdd-all-d">${[esc(r.d.code), r.d.requirement && esc(r.d.requirement), r.has ? `Expires ${esc(!r.d.valid || r.d.valid === '—' ? 'never' : r.d.valid)}` : ''].filter(Boolean).join(' &middot; ')}</p>`;
       const body = !r.has ? `<p class="cdd-all-miss">${r.d.status === 'na' ? 'Not applicable here.' : 'Not uploaded yet, so ALMA has nothing to read.'}</p>`
         : r.fields.length ? `<p class="cdd-all-f">${esc(r.file)}</p>${r.table(j)}` : r.privNote;
