@@ -98,9 +98,13 @@
 .prq-pre { display: flex; flex-wrap: wrap; align-items: center; gap: 0.625rem 0.75rem; margin: 0 0 1rem; padding: 0.875rem 1rem; border: 1px solid var(--color-line); border-radius: 0.875rem; background: var(--color-surface); }
 .prq-pre > label { font-size: 0.875rem; font-weight: 600; color: var(--color-ink); }
 .prq-pre select, .prq-pre input { height: 2.375rem; padding: 0 0.75rem; border: 1px solid var(--color-line); border-radius: 0.625rem; background: var(--color-surface); font: inherit; font-size: 0.875rem; color: var(--color-ink); }
-.prq-pre select { min-width: 14rem; max-width: 100%; cursor: pointer; }
+.prq-pre select { min-width: 14rem; max-width: 100%; padding-right: 2.25rem; cursor: pointer; appearance: none; -webkit-appearance: none;
+  background: var(--color-surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236e6e6a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 0.75rem center / 0.875rem; }
+.prq-pre select:hover { border-color: var(--color-sand-400); }
 .prq-pre input { flex: 1 1 14rem; max-width: 20rem; }
-.prq-pre select:focus, .prq-pre input:focus { outline: 2px solid var(--color-graphite); outline-offset: 0; border-color: transparent; }
+.prq-pre input:focus { outline: 2px solid var(--color-graphite); outline-offset: 0; border-color: transparent; }
+.prq-pre select:focus { outline: none; }
+.prq-pre select:focus-visible { outline: 2px solid var(--color-graphite); outline-offset: 1px; }
 .prq-pre .prq-pre-acts { display: inline-flex; align-items: center; gap: 0.75rem; margin-left: auto; }
 .prq-pre .prq-pre-msg { flex-basis: 100%; margin: 0; font-size: 0.8125rem; color: var(--color-ink-subtle); }
 .prq-none { padding: 2rem 1rem; text-align: center; font-size: 0.875rem; color: var(--color-ink-subtle); }
@@ -117,7 +121,10 @@
     // the preset row: which saved preset the ticks match (if any), Save as preset, Delete
     let naming = false, msg = '';
     const inCat = (codes) => codes.filter((c) => all.includes(c));
-    const matchOf = () => presets().findIndex((x) => { const c = inCat(x.codes); return c.length === on.size && c.every((y) => on.has(y)); });
+    // which preset the ticks are: the one last saved or picked, if they still match it, else the first that does
+    let cur = '';
+    const same = (x) => { const c = inCat(x.codes); return c.length === on.size && c.every((y) => on.has(y)); };
+    const matchOf = () => { const l = presets(), k = l.findIndex((x) => x.name === cur && same(x)); return k >= 0 ? k : l.findIndex(same); };
     const preRow = () => {
       const l = presets(), m = matchOf();
       if (naming) {
@@ -129,7 +136,7 @@
         <span class="prq-pre-acts">${m >= 0 ? '<button type="button" class="link-btn" data-prq-pre-del>Delete preset</button>' : ''}<button type="button" class="btn btn-quiet btn-sm" data-prq-pre-save>Save as preset</button></span>
         <p class="prq-pre-msg">${msg || (l.length ? 'Pick one to tick its documents, then change any you like.' : 'Save the documents you tick as a preset, to pick them on your next projects instead of ticking them again.')}</p></div>`;
     };
-    const paintPre = (focus) => { const r = el.querySelector('[data-prq-pre-row]'); if (!r) return; r.outerHTML = preRow(); if (focus) { const b = el.querySelector(focus); if (b) b.focus({ preventScroll: true }); } };
+    const paintPre = (focus) => { const r = el.querySelector('[data-prq-pre-row]'); if (!r) return; r.outerHTML = preRow(); if (focus) { const b = el.querySelector(focus); if (b) { b.focus({ preventScroll: true }); if (b.select) b.select(); } } };
     const paint = (focus) => {
       const A = cat.find((a) => a.area === area);
       el.innerHTML = `<div class="prq">
@@ -162,11 +169,11 @@
     };
     el.addEventListener('click', (e) => {
       if (e.target.closest('[data-prq-pre-save]')) { naming = true; paintPre('[data-prq-pre-name]'); return; }
-      if (e.target.closest('[data-prq-pre-no]')) { naming = false; paintPre('[data-prq-pre-save]'); return; }
+      if (e.target.closest('[data-prq-pre-no]')) { naming = false; paintPre(); return; }
       if (e.target.closest('[data-prq-pre-ok]')) { savePre(); return; }
       if (e.target.closest('[data-prq-pre-del]')) {
         const l = presets(), m = matchOf(); if (m < 0) return; const n = l[m].name; l.splice(m, 1); putPresets(l);
-        msg = `&ldquo;${esc(n)}&rdquo; is deleted. The documents ticked stay as they are.`; paintPre('[data-prq-pre-save]'); return;
+        msg = `&ldquo;${esc(n)}&rdquo; is deleted. The documents ticked stay as they are.`; paintPre(); return;
       }
       const a = e.target.closest('[data-prq-area]'); if (a) { area = a.dataset.prqArea; paint(`[data-prq-area="${area}"]`); return; }
       const A = cat.find((x) => x.area === area);
@@ -176,22 +183,23 @@
     });
     // a click anywhere on a document's row ticks it
     el.addEventListener('click', (e) => { const tr = e.target.closest('.prq-tbl tbody tr'); if (!tr || e.target.closest('label, input')) return; const b = tr.querySelector('[data-prq-doc]'); if (b) { b.checked = !b.checked; b.dispatchEvent(new Event('change', { bubbles: true })); } });
-    const savePre = () => {
+    // key: saved from the keyboard (Enter), so the focus moves on to the presets; with the mouse, it stays put
+    const savePre = (key) => {
       const inp = el.querySelector('[data-prq-pre-name]'), name = inp ? inp.value.trim().replace(/\s+/g, ' ') : '';
       if (!name) { if (inp) { inp.focus(); inp.setAttribute('aria-invalid', 'true'); inp.placeholder = 'Give it a name'; } return; }
       const l = presets(), k = l.findIndex((x) => x.name.toLowerCase() === name.toLowerCase()), item = { name, codes: [...on] };
       if (k >= 0) l[k] = item; else l.push(item);
-      putPresets(l); naming = false;
+      putPresets(l); naming = false; cur = name;
       msg = `&ldquo;${esc(name)}&rdquo; is ${k >= 0 ? 'updated' : 'saved'}. Pick it on your next project to tick the same ${on.size} document${on.size === 1 ? '' : 's'}.`;
-      paintPre('[data-prq-pre]');
+      paintPre(key ? '[data-prq-pre]' : null);
     };
     el.addEventListener('keydown', (e) => {
       if (!e.target.matches('[data-prq-pre-name]')) return;
-      if (e.key === 'Enter') { e.preventDefault(); savePre(); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); naming = false; paintPre('[data-prq-pre-save]'); }
+      if (e.key === 'Enter') { e.preventDefault(); savePre(true); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); naming = false; paintPre('[data-prq-pre-save]'); }
     });
     el.addEventListener('change', (e) => {
       const pr = e.target.closest('[data-prq-pre]');
-      if (pr) { const x = presets()[+pr.value]; if (!x) return; on.clear(); inCat(x.codes).forEach((c) => on.add(c)); paint('[data-prq-pre]'); return; }
+      if (pr) { const x = presets()[+pr.value]; if (!x) return; cur = x.name; on.clear(); inCat(x.codes).forEach((c) => on.add(c)); paint('[data-prq-pre]'); return; }
       const d = e.target.closest('[data-prq-doc]');
       if (d) { if (d.checked) on.add(d.dataset.prqDoc); else on.delete(d.dataset.prqDoc); sync(); return; }
       const s = e.target.closest('[data-prq-sec]');
