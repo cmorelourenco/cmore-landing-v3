@@ -665,7 +665,7 @@ select.pjp-in { appearance: none; padding-right: 2rem; cursor: pointer;
   // how many downloadable (all green, some amber, none grey); the old picks (share: null) are all on file
   const consentCell = (T, x, k) => {
     const codes = reqOf(T.area, true), file = new Set(docsOf(T.kind, x.i).map((d) => d.code));
-    const set = k === 'share' ? (x.share || [...file]) : (x.dl || []), n = codes.filter((c) => set.includes(c) && file.has(c)).length;
+    const set = k === 'share' ? (x.share || [...file]) : (x.dl || []), n = codes.filter((c) => set.includes(c)).length;
     if (!codes.length) return `<td class="c"><span class="cd-dash" title="Nothing asked of each ${T.one}">&mdash;</span></td>`;
     const tone = !n ? 'is-none' : n === codes.length ? 'is-ok' : 'is-pend';
     return `<td class="c" data-sort="${n}"><span class="cd-dot ${tone}" aria-hidden="true"></span><span class="d">${n} of ${codes.length}</span></td>`;
@@ -796,13 +796,17 @@ select.pjp-in { appearance: none; padding-right: 2rem; cursor: pointer;
     const span = Math.max(0, (b - a) / 864e5), late = h % 3 ? 0 : Math.round(span * ((h >> 3) % 40) / 100), early = (h >> 5) % 4 ? 0 : Math.round(span * ((h >> 7) % 30) / 100);
     return { entry: fmt(new Date(a + late * 864e5)), exit: fmt(new Date(b - early * 864e5)) };
   };
-  // where someone stands on site today: on it, not entered yet (dark grey), or gone (red)
+  // where someone stands on site today: on it (a light green check), or not, whether not entered yet or gone (a light grey cross)
   const ONSITE = { on: 'On site today', notyet: 'Not entered yet', offsite: 'Left the site' };
+  const SITE_ICO = {
+    on: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8.5l2.5 2.5L12 5.5"/></svg>',
+    off: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5.5 5.5l5 5M10.5 5.5l-5 5"/></svg>' };
+  const siteIco = (k) => `<span class="cd-dot pjp-site is-${k}" aria-hidden="true">${SITE_ICO[k === 'on' ? 'on' : 'off']}</span>`;
   // no entry date (yours, on a project without a start): on it until its end
   const siteOf = (d, stays) => { if (stays) { const a = dayOf(d.entry); return !Number.isNaN(a) && Date.now() < a ? 'notyet' : 'on'; }
      const a = dayOf(d.entry), b = dayOf(d.exit), now = Date.now(); if (!Number.isNaN(a) && now < a) return 'notyet'; if (Number.isNaN(a)) return Number.isNaN(b) || now < b + 864e5 ? 'on' : 'offsite'; return onSite(d) ? 'on' : 'offsite'; };
-  const siteDotOf = (d, stays) => { const k = siteOf(d, stays), say = stays ? (k === 'on' ? `On site${d.entry ? ` since ${d.entry}` : ''}` : `Not entered yet: arrives ${d.entry}`) : `${ONSITE[k]}: ${d.entry ? `${d.entry} to ${d.exit || '—'}` : d.exit ? `until ${d.exit}` : 'for the whole project'}`; return `<span class="cd-dot is-${k}" title="${esc(say)}"></span><span class="sr-only">${esc(say)}</span>`; };
-  const legendOf = (stays) => `<p class="cd-legend">${Object.entries(ONSITE).filter(([k]) => !stays || k !== 'offsite').map(([k, l]) => `<span><span class="cd-dot is-${k}"></span>${l}</span>`).join('')}</p>`;
+  const siteDotOf = (d, stays) => { const k = siteOf(d, stays), say = stays ? (k === 'on' ? `On site${d.entry ? ` since ${d.entry}` : ''}` : `Not entered yet: arrives ${d.entry}`) : `${ONSITE[k]}: ${d.entry ? `${d.entry} to ${d.exit || '—'}` : d.exit ? `until ${d.exit}` : 'for the whole project'}`; return `${siteIco(k).replace(' aria-hidden="true">', ` title="${esc(say)}">`)}<span class="sr-only">${esc(say)}</span>`; };
+  const legendOf = (stays) => `<p class="cd-legend"><span>${siteIco('on')}${ONSITE.on}</span><span>${siteIco('notyet')}${stays ? ONSITE.notyet : 'Not on site: not entered yet, or left'}</span></p>`;
   const SITE_LEGEND = legendOf(false);
   const onSite = (s) => { const a = dayOf(s.entry), b = dayOf(s.exit), now = Date.now(); return !Number.isNaN(a) && a <= now && (Number.isNaN(b) || now < b + 864e5); };
 
@@ -918,7 +922,11 @@ table[data-tq-for] th.c .cd-sort { justify-content: center; }
 .pjs-pj .pjs-mx th.c, .pjs-pj .pjs-mx td.c { width: auto; }
 .pjs-pj .pjs-mx th:first-child { width: 26%; }
 .pjs-pj .co-muted .link-btn { font: inherit; vertical-align: baseline; }
-/* on site: green for yes, red for no */
+/* on site: a light green check; not on site: a light grey cross */
+.cd-dot.pjp-site { display: inline-flex; align-items: center; justify-content: center; width: 1.25rem; height: 1.25rem; }
+.cd-dot.pjp-site svg { width: 0.875rem; height: 0.875rem; }
+.cd-dot.pjp-site.is-on { background: var(--tag-green-bg); color: var(--tag-green-fg); }
+.cd-dot.pjp-site.is-notyet, .cd-dot.pjp-site.is-offsite { background: var(--tag-grey-bg); color: var(--tag-grey-fg); }
 .cd-dot.is-on { background: var(--color-ok-deep, #8ccb86); }
 .cd-dot.is-offsite { background: var(--color-critical); }
 .cd-dot.is-notyet { background: var(--color-graphite); }`;
@@ -937,7 +945,12 @@ table[data-tq-for] th.c .cd-sort { justify-content: center; }
     return { name: d.name, code: d.code, own: w ? !!w.own : !s, status: d.status, tag: `<span class="co-badge ${DOC_ST[d.status][1]}">${DOC_ST[d.status][0]}</span>`, valid: d.exp || '', note: d.status === 'missing' ? 'ALMA has asked them for it.' : '',
       holder, bar: s ? `Shared with you by ${nb(s.name)}` : `${ME}, on ${p.name}`, factsTitle: 'On this project',
       facts: [['Project', esc(p.name)], ['For', esc(w ? w.name : d.of || '')], w && s ? [kind === 'workers' ? 'Works for' : 'Supplier', esc(nb(s.name))] : null].filter(Boolean),
-      link: w && w.own ? { href: `company-details.html?${OPEN_IN[kind]}=${w.i}`, text: 'Open it in Documents' } : null };
+      link: w && w.own ? { href: `company-details.html?${OPEN_IN[kind]}=${w.i}`, text: 'Open it in Documents' } : null,
+      // a supplier's machine: what ALMA read on it, as on your own (its make, model and serial from its name)
+      read: kind === 'equipment' && w && !w.own && window.CMRecordVals ? () => {
+        const [type, mk = ''] = String(w.name).split(' · '), brand = mk.split(' ')[0], serial = String(w.ref || '').replace(/^Serial /, '');
+        return window.CMRecordVals.readRec('equipment', { type, brand, model: mk.slice(brand.length + 1), serial, yearBuilt: 2012 + (hash(w.name + serial) % 12), owner: s ? s.name : '' }, d, `${w.name}:${serial}`);
+      } : null };
   };
   // a worker's, machine's or product's row: its documents in the drawer, the worst first, Previous / Next
   // walking them (none on file: nothing to open)
@@ -1142,15 +1155,18 @@ table[data-tq-for] th.c .cd-sort { justify-content: center; }
     const list = codes.map((c) => {
       const d = file[c], status = d ? DM_ST(d.status) : 'missing';
       return { name: plain(d ? d.name : docName(c)), code: c, own: true, status, tag: `<span class="co-badge ${DOC_ST[status][1]}">${DOC_ST[status][0]}</span>`, valid: d && d.exp && d.exp !== '—' ? plain(d.exp) : '',
-        note: d ? '' : 'It isn’t in Documents yet. Upload it there and it can be shared here.', holder: { name: n, id: `me:${T.id}:${x.i}` }, bar: `Your ${T.one}, on ${p.name}`,
+        note: d ? '' : 'It isn’t in Documents yet. What you allow under Sharing applies as soon as you upload it there.', holder: { name: n, id: `me:${T.id}:${x.i}` }, bar: `Your ${T.one}, on ${p.name}`,
         factsTitle: 'On this project', facts: [['Project', esc(p.name)], ['Client', esc(cl)], ['On site', `${esc(x.entry || p.start || '—')} to ${esc(x.exit || p.deadline || '—')}${x.off ? ' (off site)' : ''}`]],
         link: { href: `company-details.html?${OPEN_IN[T.area]}=${x.i}`, text: 'Open it in Documents' },
+        // what ALMA read on it, as Documents shows it
+        read: d && window.CMRecordVals ? () => window.CMRecordVals.read(T.kind, x.i, { code: c, name: d.name, exp: d.exp }) : null,
         sharing: () => {
           const on = consentOn(T, team[T.key][k]), yes = (v) => (v ? '<span class="co-badge b-ok">Yes</span>' : '<span class="co-badge b-neu">No</span>');
-          return { title: `Sharing with ${cl}`, rows: d ? [['They can see it', yes(on.share.includes(c))], ['They can download it', yes(on.dl.includes(c))]] : [['They can see it', 'Not until it&rsquo;s on file']], btn: 'Manage sharing', open: () => openSharing(T, k, c) };
+          return { title: `Sharing with ${cl}`, rows: [['They can see it', yes(on.share.includes(c))], ['They can download it', yes(on.dl.includes(c))]].concat(d ? [] : [['On file', 'Not yet, so nothing to see until you upload it']]), btn: 'Manage sharing', open: () => openSharing(T, k, c) };
         } };
     });
-    window.CMDocDrawer.open(list, Math.max(0, at ? codes.indexOf(at) : 0), { nav: (i, m) => `${n} · ${i + 1} of ${m}` });
+    // opened from the row: on the first one on file, with what ALMA read on it
+    window.CMDocDrawer.open(list, Math.max(0, at ? codes.indexOf(at) : codes.findIndex((c) => file[c])), { nav: (i, m) => `${n} · ${i + 1} of ${m}` });
   };
   const openSharing = (T, k, cur) => {
     const x = team[T.key][k], n = plain(nameOf(T.kind, x.i)[0]);
@@ -1180,10 +1196,10 @@ table[data-tq-for] th.c .cd-sort { justify-content: center; }
       const rows = codes.map((c) => {
         const d = file[c], name = plain(d ? d.name : docName(c));
         const st = d ? `<span class="co-badge ${DM.STATUS[d.status][1]}">${DM.STATUS[d.status][0]}</span>` : '<span class="co-badge b-neu">Not on file</span>';
-        return `<li${c === cur ? ' class="is-cur"' : ''}><span class="t"><span class="n">${esc(name)}</span><span class="d">${d && d.exp && d.exp !== '—' ? (/^\d/.test(plain(d.exp)) ? `Valid until ${plain(d.exp)}` : plain(d.exp)) : d ? 'No expiry' : 'Upload it in Documents to share it'}</span></span>${st}${sw('share', c, name, !d)}${sw('dl', c, name, !d)}</li>`;
+        return `<li${c === cur ? ' class="is-cur"' : ''}><span class="t"><span class="n">${esc(name)}</span><span class="d">${d && d.exp && d.exp !== '—' ? (/^\d/.test(plain(d.exp)) ? `Valid until ${plain(d.exp)}` : plain(d.exp)) : d ? 'No expiry' : 'Applies once it&rsquo;s uploaded in Documents'}</span></span>${st}${sw('share', c, name)}${sw('dl', c, name)}</li>`;
       }).join('');
-      // the card's own switches: every document of theirs at once (off when none is on file)
-      const none = !codes.some((c) => file[c]);
+      // the card's own switches: every document asked for at once, on file or not (it applies once uploaded)
+      const none = !codes.length;
       const all = (kind) => `<span class="pjp-cs-h"><span>${kind === 'share' ? 'Share' : 'Download'}</span><button type="button" class="co-sw" role="switch" aria-checked="false" data-cs-all="${kind}" data-cs-w="${i}" aria-label="${kind === 'share' ? 'Share all' : 'Allow downloading all'} of ${esc(plain(n))}&rsquo;s documents"${none ? ' disabled' : ''}><i></i></button></span>`;
       return `<section class="pjp-cs"><header><span class="t"><span class="n">${n}</span><span class="d">${sub}</span></span>${all('share')}${all('dl')}</header>${codes.length ? `<ul>${rows}</ul>` : `<p class="pjp-none">This project asks nothing of each ${T.one}.</p>`}</section>`;
     }

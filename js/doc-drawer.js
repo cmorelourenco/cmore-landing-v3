@@ -8,6 +8,7 @@
               holder: { name, id, nipc, city, employer }, bar (the line under the title),
               facts: [[label, html], …] (a card of its own, e.g. "On this project"), link: { href, text },
               desc, legal (for a document the catalog doesn't have: its About this document),
+              read: () => ({ fields: [{ name, type, value }], file, issuer }) (what ALMA read, when the record says: js/record-vals.js),
               sharing: () => ({ title, rows: [[label, html], …], btn, open }) (a card of its own: who it's shared with,
                 and a button that opens a panel beside, as the file's preview: open(api) calls api.side(…)) }]
      opts.nav(i, n): the line between Previous and Next.
@@ -73,12 +74,13 @@ window.CMDocDrawer = (() => {
     dq('sub').innerHTML = [h.name && esc(h.name), esc(d.code), d.requirement && esc(d.requirement), d.tag].filter(Boolean).join(' &middot; ');
     dq('bar').textContent = d.bar || '';
     dq('st').innerHTML = has ? confB(cn) : '';
-    const file = `${String(d.name).replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '')}.pdf`;
+    const rd = has && d.read ? d.read() : null; // what ALMA read, as the record has it (js/record-vals.js)
+    const file = rd ? rd.file : `${String(d.name).replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '')}.pdf`;
     const fileHtml = !has ? `<div class="cmf-none">${DOCI}<h4>${d.status === 'na' ? 'Not applicable' : 'Not on file yet'}</h4><p>${esc(d.note || 'ALMA has asked for it.')}</p></div>`
       : window.CMFiles && window.CMFiles.fileRow ? window.CMFiles.fileRow(file, 'Simulated: the demo&rsquo;s documents have no files') : '';
     // what ALMA read: the fields clients see, each with her confidence and its citation.
     // Prototype: the values come from the holder and the document's dates
-    const issuer = en(cat.usuallyIssuedBy).split(';')[0].trim(), hn = hashOf(d.code + (h.id || h.name || ''));
+    const issuer = (rd && rd.issuer) || en(cat.usuallyIssuedBy).split(';')[0].trim(), hn = hashOf(d.code + (h.id || h.name || ''));
     const vt = Date.parse(d.valid), issued = Number.isNaN(vt) ? '' : (() => { const x = new Date(vt); x.setFullYear(x.getFullYear() - 1); return `${x.getDate()} ${MON[x.getMonth()]} ${x.getFullYear()}`; })();
     const valOf = (n) => {
       n = n.toLowerCase();
@@ -97,7 +99,7 @@ window.CMDocDrawer = (() => {
     // yours: every field; someone else's: only what they share with clients (a worker's personal data stays with them)
     const priv = !d.own && !!h.employer; // a person's papers, from someone else's company
     const src = priv ? [] : cat.fields && cat.fields.length ? cat.fields.filter((x) => d.own || x.visibleToClients !== false) : BASIC;
-    const fields = !has ? [] : src.map((x) => ({ name: x.name, type: x.type, value: valOf(x.name), conf: Math.min(99, cn + ([...x.name].reduce((a, ch) => a + ch.charCodeAt(0), 0) % 7) - 3) })).filter((x) => x.value);
+    const fields = !has ? [] : (rd ? rd.fields : src).map((x) => ({ name: x.name, type: x.type, value: rd ? x.value : valOf(x.name), conf: Math.min(99, cn + ([...x.name].reduce((a, ch) => a + ch.charCodeAt(0), 0) % 7) - 3) })).filter((x) => x.value);
     at.pv = !has || !window.CMFiles ? null : { title: d.name, sub: `${h.name || ''} · ${file}`, noFile: true, spec: { title: d.name, file, holder: h.name || '', issuer, fields: fields.map((x, k) => ({ name: x.name, value: x.value, i: k })) } };
     const read = fields.length ? `<section class="cdd-card"><h4 class="eyebrow">What ALMA read</h4><table class="cd-fields"><tbody>${fields.map((x, k) => `<tr><td><span class="n">${esc(x.name)}</span><span class="d">${esc(x.type || '')}</span></td><td>${esc(x.value)}<button type="button" class="esgq-src-btn" data-cite="${k}" aria-expanded="false" aria-controls="cmdd-cite-${k}">View citation</button></td><td>${confB(x.conf)}</td></tr>
       <tr class="cdd-cite-row" id="cmdd-cite-${k}" hidden><td colspan="3"><figure class="esgq-src cdd-src"><figcaption><b>${esc(file)}</b><span>Page 1 &middot; ${partOf(x.name)}</span></figcaption><blockquote>&ldquo;${esc(x.name)}: <mark>${esc(x.value)}</mark>&rdquo;</blockquote><button type="button" class="esgq-src-open" data-cite-show="${k}">Show on the page</button></figure></td></tr>`).join('')}</tbody></table></section>`

@@ -2279,7 +2279,8 @@ body { transition: background-color .9s ease; }
   // licence (js/doc-upload.js), as everywhere else: she reads it, the user views it, corrects
   // what she got wrong, and saves; then the page catches up: the action is done, the table row
   // is in order, the profile and the score move. Without the drawer, it names the file and waits
-  // for "Hand it to ALMA". Prototype: the file never leaves the machine.
+  // for "Hand it to ALMA". Prototype: the file never leaves the machine. Here only, ALMA finds one of
+  // the files is several documents in one (mixed: js/doc-upload.js) and asks for them one per file.
   const coDrop = document.getElementById('co-drop'), coFile = document.getElementById('co-file');
   if (coDrop && coFile) {
     const $c = (id) => document.getElementById(id);
@@ -2288,7 +2289,7 @@ body { transition: background-color .9s ease; }
     let picked = null, state = 'idle';
     const setState = (st) => { state = st; coDrop.classList.toggle('has-file', st === 'file'); coDrop.classList.toggle('is-reading', st === 'reading'); coDrop.classList.toggle('is-filed', st === 'filed'); };
     const lic = () => window.DOC_MODEL && window.DOC_MODEL.DOCS.find((d) => d.code === 'CO-03');
-    const toALMA = (all) => window.CMUpload && lic() && all && all.length && window.CMUpload.open(`doc:${lic().id}`, { files: all, onSaved: (done) => {
+    const toALMA = (all) => window.CMUpload && lic() && all && all.length && window.CMUpload.open(`doc:${lic().id}`, { files: all, mixed: true, onSaved: (done) => {
       const r = done.find((x) => x.slot.code === 'CO-03'); if (!r) return;
       setState('filed'); acts.hidden = true;
       t.textContent = 'Filed: your construction licence, valid again.';

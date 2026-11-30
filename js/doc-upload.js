@@ -449,6 +449,12 @@ window.CMUpload = (() => {
 .cmu-f.is-reading .cmu-ic { color: var(--color-coral); }
 .cmu-f.is-reading .cmu-ic svg { animation: cmu-spin 0.9s linear infinite; }
 .cmu-f.is-done .cmu-ic { background: var(--color-positive-subtle, #e7f2e4); color: var(--color-positive, #3d7a2c); }
+/* a file of many different documents (prototype, the company overview's drop): ALMA can't read it */
+.cmu-f.is-mixed { border-color: color-mix(in oklab, var(--tag-yellow-fg, #6b4f00) 35%, transparent); }
+.cmu-f.is-mixed .cmu-ic { background: var(--tag-yellow-bg, #fbeab0); color: var(--tag-yellow-fg, #6b4f00); }
+.cmu-mix { margin-top: 0.75rem; padding: 0.875rem 1rem; border-radius: 0.625rem; background: var(--tag-yellow-bg, #fbeab0); color: var(--tag-yellow-fg, #6b4f00); font-size: 0.875rem; line-height: 1.45; }
+.cmu-mix b { display: block; margin-bottom: 0.25rem; font-weight: 600; }
+.cmu-mix p { margin: 0; }
 @keyframes cmu-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .cmu-f.is-reading .cmu-ic svg { animation: none; } }
 .cmu-r { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; padding: 1rem; border: 1px solid var(--color-line); border-radius: 0.75rem; }
@@ -663,6 +669,7 @@ button.cmu-acc:disabled { opacity: .45; cursor: default; }
 
   const XI = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
   const UP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5"/></svg>';
+  const MIXI = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>';
   const FILE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>';
   const TICK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
   const ADDP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 7.5v3m0 0v3m0-3h3m-3 0h-3m-2.25-4.125a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0ZM3 19.235v-.11a6.375 6.375 0 0 1 12.75 0v.109A12.318 12.318 0 0 1 9.374 21c-2.331 0-4.512-.645-6.374-1.766Z"/></svg>';
@@ -698,6 +705,8 @@ button.cmu-acc:disabled { opacity: .45; cursor: default; }
     const toReview = () => { results.forEach((r) => { if (quiet(r)) r.ok = true; }); if (!shown().length && results.some((r) => r.on && r.slot)) { toSave(); return; } step = 3; paint(); el.querySelector('select, [data-save]')?.focus({ preventScroll: true }); };
     const fs = focus && pool.find((s) => s.key === focus);
     let files = [...(opts.files || [])], step = 1, results = [], reading = 0;
+    // prototype (opts.mixed): the first file is several documents in one, which ALMA can't read; asked once
+    let mixAsked = !opts.mixed;
     // a job picked up from another page opens at once with its files' names; the files follow
     if (opts.later) opts.later.then((list) => list.forEach((f, k) => { const was = files[k]; files[k] = f; results.forEach((r) => { if (r.file === was) r.file = f; }); }));
     const last = document.activeElement;
@@ -977,6 +986,13 @@ button.cmu-acc:disabled { opacity: .45; cursor: default; }
         foot.innerHTML = '<span class="cmu-foot-l">Putting each document in its worker&rsquo;s file, under its type.</span>';
         return;
       }
+      if (step === 'mixed') {
+        const bad = files[0], rest = files.length - 1;
+        body.innerHTML = `<div class="cmu-list"><h3>ALMA has read your files</h3>${files.map((f, k) => `<div class="cmu-f ${k ? 'is-done' : 'is-mixed'}"><span class="cmu-ic">${k ? OK : MIXI}</span><span class="cmu-n">${esc(f.name)}</span><small>${k ? 'Checked' : 'Too many documents in one file'}</small></div>`).join('')}</div>`
+          + `<div class="cmu-mix" role="alert"><b>I can&rsquo;t read ${esc(bad.name)}.</b><p>It holds several different documents in one file, so I can&rsquo;t tell where one ends and the next begins. Save each document as its own file and upload them again${rest ? `. The other ${rest === 1 ? 'file is' : `${rest} files are`} ready.` : '.'}</p></div>`;
+        foot.innerHTML = `<button type="button" class="link-btn" data-mix-skip>Skip for now</button><button type="button" class="btn btn-primary btn-sm" data-mix-split>Upload them separately</button>`;
+        return;
+      }
       if (step === 1) {
         const many = pool.length > 1 && !fs && !R0.adding;
         const need = pool.filter((s) => M.RANK[s.status] > 0).length;
@@ -1085,6 +1101,11 @@ button.cmu-acc:disabled { opacity: .45; cursor: default; }
       const tick = () => {
         if (!el.isConnected || step !== 2) return;
         reading = at();
+        if (reading >= files.length && !mixAsked) {
+          // one file holds several documents: she stops to ask for them one per file (or to go on anyway)
+          mixAsked = true; step = 'mixed'; paint(); if (tucked) { rail(); toast('ALMA couldn&rsquo;t read one of your files.', ['Review', () => tuck(false)]); }
+          return;
+        }
         if (reading >= files.length) {
           // who is on them first: anyone new, or a list, is for the user to confirm before she files
           found = crewCtx ? identify(files, R0.pool) : null;
@@ -1726,6 +1747,9 @@ button.cmu-acc:disabled { opacity: .45; cursor: default; }
       // from the company's C-MORE library: a copy of a document it already has (js/doc-library.js)
       if (t('[data-lib]')) { window.CMLibrary.pick({ multiple: !fs }).then((l) => { if (l && l.length) add(fs ? l.slice(0, 1) : l); else el.querySelector('[data-lib]')?.focus(); }); return; }
       if (t('[data-rm]')) { files.splice(+t('[data-rm]').dataset.rm, 1); paint(); return; }
+      // the file of many documents: back to the files, without it, for the separate ones; or on, as it is
+      if (t('[data-mix-split]')) { files.splice(0, 1); step = 1; if (window.CMAlmaJob) window.CMAlmaJob.clear(); paint(); el.querySelector('#cmu-drop')?.focus({ preventScroll: true }); return; }
+      if (t('[data-mix-skip]')) { step = 2; reading = files.length; read((window.CMAlmaJob && window.CMAlmaJob.get()) || { spec, start: 0, per: 1, files: [] }); return; }
       if (t('[data-read]')) { if (files.length) read(); return; }
       if (t('[data-back]')) { closePeek(); step = 1; files = files.filter((f) => !f.sim); if (window.CMAlmaJob) window.CMAlmaJob.clear(); paint(); return; }
       if (t('[data-peek]')) { openPeek(+t('[data-peek]').dataset.peek); return; }
