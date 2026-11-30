@@ -13,8 +13,9 @@
                 and a button that opens a panel beside, as the file's preview: open(api) calls api.side(…)) }]
      opts.nav(i, n): the line between Previous and Next.
      opts.all: { title, sub, bar } (a worker's, machine's or product's documents): it opens on all of them
-       at once, each with what ALMA read, her confidence and the citations (missing ones say so); a
-       document's name opens it alone, and "All documents" goes back.
+       at once, closed: each one's name, status, confidence and Preview (its file beside). Its name opens it
+       in place (what ALMA read, the citations; missing ones say so), and "Open this document" shows it
+       alone, with its sharing; "All documents" goes back.
    window.CMDocDrawer.side({ title, sub, bar, body, foot, wire(aside) }): the panel beside; sideClose(); redraw(). */
 window.CMDocDrawer = (() => {
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -50,10 +51,15 @@ window.CMDocDrawer = (() => {
     document.body.appendChild(dw);
     if (!document.getElementById('cmdd-css')) {
       const st = document.createElement('style'); st.id = 'cmdd-css';
-      st.textContent = `.cdd-all-h{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
-.cdd-all-n{all:unset;cursor:pointer;font-weight:600;font-size:15px;color:var(--ink,inherit);text-decoration:underline;text-decoration-color:transparent;text-underline-offset:3px}
+      st.textContent = `.cdd-all-h{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.cdd-all-n{all:unset;cursor:pointer;display:inline-flex;align-items:flex-start;gap:6px;font-weight:600;font-size:15px;line-height:1.35;color:var(--ink,inherit);text-decoration:underline;text-decoration-color:transparent;text-underline-offset:3px}
+.cdd-all-n svg{width:18px;height:18px;flex:none;margin-top:1px;transform:rotate(-90deg);transition:transform .15s}
+.cdd-all.is-open .cdd-all-n svg{transform:none}
+.cdd-all-pv{all:unset;cursor:pointer;font-size:13px;font-weight:500;align-self:center;text-decoration:underline;text-underline-offset:3px;margin-left:4px}
+.cdd-all-one{all:unset;cursor:pointer;font-size:13px;font-weight:500;margin-top:12px;text-decoration:underline;text-underline-offset:3px}
+.cdd-all-x{padding-left:24px}
 .cdd-all-n:hover,.cdd-all-n:focus-visible{text-decoration-color:currentColor}
-.cdd-all-b{display:inline-flex;gap:6px;flex:none;flex-wrap:wrap;justify-content:flex-end}
+.cdd-all-b{display:inline-flex;align-items:center;gap:6px;flex:none;flex-wrap:wrap;justify-content:flex-end}
 .cdd-all-d,.cdd-all-f{margin:4px 0 0;font-size:12.5px;color:var(--muted,#6b6b6b)}
 .cdd-all-f{margin:12px 0 2px}
 .cdd-all-miss{margin:10px 0 0;font-size:13.5px;color:var(--muted,#6b6b6b)}
@@ -70,6 +76,10 @@ window.CMDocDrawer = (() => {
       if (e.target.closest('[data-cmdd-share]')) { const sh = at.list[at.i].sharing; if (sh) sh().open(); return; }
       // a citation: opened in place; Show on the page opens the preview beside, at that value
       const all = e.target.closest('[data-cmdd-doc]'); if (all) { at.i = +all.dataset.cmddDoc; sideClose(); draw(); return; }
+      // all of them: a document's name opens or closes its card; Preview opens its file beside
+      const tg = e.target.closest('[data-cmdd-tog]');
+      if (tg) { const j = +tg.dataset.cmddTog, card = tg.closest('.cdd-all'), open = !at.open.has(j); if (open) at.open.add(j); else at.open.delete(j); card.classList.toggle('is-open', open); card.querySelector('.cdd-all-x').hidden = !open; tg.setAttribute('aria-expanded', String(open)); return; }
+      const pvb = e.target.closest('[data-cmdd-pv]'); if (pvb) { const pv = at.pvs && at.pvs[+pvb.dataset.cmddPv]; if (pv) { sideClose(); window.CMFiles.openPeek(dw, pv); } return; }
       if (e.target.closest('[data-cmdd-all]')) { at.i = -1; sideClose(); draw(); return; }
       const cb = e.target.closest('[data-cite]');
       if (cb) { const row = dw.querySelector('#cmdd-cite-' + cb.dataset.cite), open = row.hidden; row.hidden = !open; cb.setAttribute('aria-expanded', String(open)); cb.textContent = open ? 'Hide citation' : 'View citation'; return; }
@@ -136,11 +146,12 @@ window.CMDocDrawer = (() => {
     at.pvs = [];
     dq('body').innerHTML = at.list.map((d0, j) => {
       const r = readOf(d0); at.pvs[j] = r.pv;
-      const head = `<div class="cdd-all-h"><button type="button" class="cdd-all-n" data-cmdd-doc="${j}">${esc(r.d.name)}</button><span class="cdd-all-b">${r.d.tag || ''}${r.has ? confB(r.cn) : ''}</span></div>`
-        + `<p class="cdd-all-d">${[esc(r.d.code), r.d.requirement && esc(r.d.requirement), r.has ? `Expires ${esc(!r.d.valid || r.d.valid === '—' ? 'never' : r.d.valid)}` : ''].filter(Boolean).join(' &middot; ')}</p>`;
+      const open = at.open.has(j), CHEV = '<svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.17l3.71-3.94a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06Z" clip-rule="evenodd"/></svg>';
+      const head = `<div class="cdd-all-h"><button type="button" class="cdd-all-n" data-cmdd-tog="${j}" aria-expanded="${open}" aria-controls="cmdd-all-${j}">${CHEV}<span>${esc(r.d.name)}</span></button><span class="cdd-all-b">${r.d.tag || ''}${r.has ? confB(r.cn) : ''}${r.pv ? `<button type="button" class="cdd-all-pv" data-cmdd-pv="${j}">Preview</button>` : ''}</span></div>`;
+      const meta = `<p class="cdd-all-d">${[esc(r.d.code), r.d.requirement && esc(r.d.requirement), r.has ? `Expires ${esc(!r.d.valid || r.d.valid === '—' ? 'never' : r.d.valid)}` : ''].filter(Boolean).join(' &middot; ')}</p>`;
       const body = !r.has ? `<p class="cdd-all-miss">${r.d.status === 'na' ? 'Not applicable here.' : 'Not uploaded yet, so ALMA has nothing to read.'}</p>`
         : r.fields.length ? `<p class="cdd-all-f">${esc(r.file)}</p>${r.table(j)}` : r.privNote;
-      return `<section class="cdd-card cdd-all${r.has ? '' : ' is-miss'}">${head}${body}</section>`;
+      return `<section class="cdd-card cdd-all${r.has ? '' : ' is-miss'}${open ? ' is-open' : ''}">${head}<div class="cdd-all-x" id="cmdd-all-${j}"${open ? '' : ' hidden'}>${meta}${body}<button type="button" class="cdd-all-one" data-cmdd-doc="${j}">Open this document, with its sharing</button></div></section>`;
     }).join('');
     dq('n').textContent = `${n} document${n === 1 ? '' : 's'}`;
     dw.querySelector('[data-step="-1"]').disabled = true;
@@ -212,7 +223,7 @@ window.CMDocDrawer = (() => {
     if (!list || !list.length) return;
     if (!dw) build();
     const was = !!at;
-    at = { list, i: opts.all && i < 0 ? -1 : Math.max(0, Math.min(i, list.length - 1)), nav: opts.nav, all: opts.all || null };
+    at = { list, i: opts.all && i < 0 ? -1 : Math.max(0, Math.min(i, list.length - 1)), nav: opts.nav, all: opts.all || null, open: new Set() };
     if (!was) back = document.activeElement;
     dw.hidden = false; document.documentElement.style.overflow = 'hidden'; draw();
     setTimeout(() => dw.classList.add('is-open'), 20); dw.querySelector('.docd-panel').focus();
