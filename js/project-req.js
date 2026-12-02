@@ -244,5 +244,52 @@
     return { get: () => [...on] };
   };
 
-  window.CMProjectReq = { EXTRA, AREAS, REQ, LEVEL, catalog, defaults, reqOf, save, picker, en };
+  // ---- a supplier's own papers for a client's project (the Project ones above): what ALMA filed --------
+  // (js/doc-upload.js 'pj:<project id>', from the project's page). Per project and per company.
+  // What ALMA reads each by: the names it goes by, and whether it runs out (only the insurance does).
+  const PJ_READ = {
+    'PJ-01': { titles: 'Contrato de subempreitada; Subempreitada; Subcontract agreement; Subcontract; Contrato', expiryRule: 'No expiry', by: 'client' },
+    'PJ-02': { titles: 'Declaração de atividade; Calendarização; Responsável em obra; Site activity declaration; Activity declaration', expiryRule: 'No expiry', by: 'self' },
+    'PJ-03': { titles: 'Adesão ao PSS; Declaração de adesão; Plano de segurança e saúde; Safety plan adherence; PSS', expiryRule: 'No expiry', by: 'self' },
+    'PJ-04': { titles: 'RAMS; Avaliação de riscos; Método de trabalho; Risk assessment; Method statement', expiryRule: 'No expiry', by: 'self' },
+    'PJ-06': { titles: 'Seguro; Apólice; Certificado de seguro; Insurance certificate; Certificate of insurance; COI; Policy', renewal: '1 year', by: 'insurer' },
+  };
+  const SKEY = (pid) => KEY.replace('cm-pj-req', 'cm-pj-supdocs') + '-' + pid;
+  const supSaved = (pid) => { try { return JSON.parse(sessionStorage.getItem(SKEY(pid)) || '{}') || {}; } catch (e) { return {}; } };
+  const supSave = (pid, code, rec) => { const s = supSaved(pid); s[code] = rec; try { sessionStorage.setItem(SKEY(pid), JSON.stringify(s)); } catch (e) {} };
+  // the ones this project asks of its suppliers, as each stands for yours: on file (what ALMA read) or missing
+  const supDocs = (p) => {
+    const codes = reqOf(p), s = supSaved(p.id);
+    return PROJECT.filter((d) => codes.includes(d.code)).map((d) => Object.assign({ code: d.code, name: en(d.name), section: en(d.section), read: PJ_READ[d.code] || {}, status: 'missing', issued: '—', valid: '—', ref: '', by: '' }, s[d.code] || {}));
+  };
+
+  // ---- the owner's own papers for their project: the four every works has, wherever it is ----------------
+  // (filed by ALMA the same way, js/doc-upload.js 'pj:<id>' on your own project). Kept per project.
+  const MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const fmt3 = (d) => `${d.getDate()} ${MON3[d.getMonth()]} ${d.getFullYear()}`;
+  const OWN = [
+    { code: 'PJ-CC', name: 'Construction Contract', section: 'Contract', exp: 'Until the works end', read: { titles: 'Contrato de empreitada; Empreitada; Construction contract; Contract; Contrato', expiryRule: 'No expiry', by: 'client' },
+      desc: 'The contract for the works between you and your client. Every project has one.' },
+    { code: 'PJ-SH', name: 'Site Handover Record', section: 'Contract', exp: 'No expiry', read: { titles: 'Auto de consignação; Consignação; Site handover record; Handover; Notice to proceed; Acta de comprobación del replanteo; Replanteo', expiryRule: 'No expiry', by: 'client' },
+      desc: 'The record of the day the site is handed over and the works may start. The auto de consignação in Portugal, the Notice to Proceed in the US and the UK, the acta de comprobación del replanteo in Spain. Above all on public works.' },
+    { code: 'PJ-BP', name: 'Building Permit', section: 'Licensing', read: { titles: 'Alvará de licença de construção; Alvará; Licença de construção; Building permit; Permit', renewal: '1 year', by: 'municipality' },
+      desc: 'The municipality’s licence for the works, in any country.' },
+    { code: 'PJ-HS', name: 'Health and Safety Plan (PSS)', section: 'Health and safety', legal: 'Directive 92/57/EEC (EU)', read: { titles: 'Plano de segurança e saúde; PSS; Health and safety plan; Construction phase plan; Site-specific safety plan; Safety plan', expiryRule: 'No expiry', by: 'self' },
+      desc: 'The site’s health and safety plan. Mandatory in the EU. The Construction Phase Plan in the UK; in the US a site-specific safety plan, asked for by clients rather than by federal law.' },
+  ];
+  const OKEY = (pid) => 'cm-pj-mydocs-' + pid;
+  const ownSaved = (pid) => { try { return JSON.parse(sessionStorage.getItem(OKEY(pid)) || '{}') || {}; } catch (e) { return {}; } };
+  const ownSave = (pid, code, rec) => { const s = ownSaved(pid); s[code] = rec; try { sessionStorage.setItem(OKEY(pid), JSON.stringify(s)); } catch (e) {} };
+  // as each stands: to start with, what the project's alerts say (a new project: none on file yet); then what ALMA filed
+  const ownDocs = (p) => {
+    const saved = ownSaved(p.id), docs = p.docs || {};
+    return OWN.map((d) => {
+      let status = p.isNew ? 'missing' : 'valid', exp = d.exp || p.deadline || '';
+      if (!p.isNew && d.code === 'PJ-HS' && docs.miss) status = 'missing';
+      if (!p.isNew && d.code === 'PJ-BP' && docs.look) { status = 'expiring'; exp = fmt3(new Date(Date.now() + 21 * 864e5)); }
+      return Object.assign({}, d, { status, exp: status === 'missing' ? '' : exp, issued: '—', ref: '', by: '' }, saved[d.code] || {});
+    });
+  };
+
+  window.CMProjectReq = { EXTRA, AREAS, REQ, LEVEL, catalog, defaults, reqOf, save, picker, en, supDocs, supSave, ownDocs, ownSave };
 })();

@@ -4,7 +4,7 @@
    what the catalog says about it. Previous / Next walk the table's documents, in its order.
    window.CMDocDrawer.open(list, i, opts)
      list: [{ name, code, own (yours: every field ALMA read), status ('valid'|'expiring'|'expired'|'missing'|…), tag (its badge's HTML),
-              valid (the expiry date as shown, or ''), note, section, requirement,
+              valid (the expiry date as shown, or ''), note, section, requirement, conf (ALMA's confidence when it was filed: 0-100),
               holder: { name, id, nipc, city, employer }, bar (the line under the title),
               facts: [[label, html], …] (a card of its own, e.g. "On this project"), link: { href, text },
               desc, legal (for a document the catalog doesn't have: its About this document),
@@ -116,7 +116,7 @@ window.CMDocDrawer = (() => {
     const cat = catOf(d0.code), h = d0.holder || {};
     const RQ = ((window.DOC_CATALOG || {}).labels || {}).requirement || {};
     const d = d0.requirement || !cat.requirement ? d0 : Object.assign({}, d0, { requirement: RQ[cat.requirement] || '' });
-    const has = !NO_FILE.includes(d.status), cn = confN(d.code + (h.id || h.name || ''));
+    const has = !NO_FILE.includes(d.status), cn = d.conf != null ? d.conf : confN(d.code + (h.id || h.name || '')); // the one ALMA gave it when it was filed, if the list has it
     const rd = has && d.read ? d.read() : null; // what ALMA read, as the record has it (js/record-vals.js)
     const file = rd ? rd.file : `${String(d.name).replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '')}.pdf`;
     // what ALMA read: the fields clients see, each with her confidence and its citation.

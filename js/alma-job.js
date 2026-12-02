@@ -85,7 +85,9 @@ window.CMAlmaJob = (() => {
     if (!document.querySelector('.sn-foot')) return; // only inside the app
     const el = document.createElement('nav'); el.className = 'cmj cmu-rail'; el.setAttribute('aria-label', 'ALMA, uploading documents');
     el.innerHTML = rail(); document.body.appendChild(el);
-    const go = (how) => { location.href = `company-details.html?alma=${how}`; };
+    // a project's papers (js/doc-upload.js 'pj:<id>') are reviewed on that project's page
+    const pj = /^pj:(.+)$/.exec(job.spec || '');
+    const go = (how) => { location.href = pj ? `project.html?id=${encodeURIComponent(pj[1])}&alma=${how}` : `company-details.html?alma=${how}`; };
     el.addEventListener('click', (e) => { if (e.target.closest('[data-untuck]')) go('open'); });
     let told = !!job.told;
     const tick = () => {

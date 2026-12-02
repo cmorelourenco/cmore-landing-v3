@@ -189,6 +189,12 @@ select.pjp-in { appearance: none; padding-right: 2rem; cursor: pointer;
 .pjh-id-ed { flex-direction: row; align-items: center; justify-content: space-between; gap: 1rem; }
 .wk-edit-b { display: inline-flex; align-items: center; gap: 0.375rem; flex: none; }
 .wk-edit-b svg { width: 0.9375rem; height: 0.9375rem; }
+/* Share project: as the overview's New project (js/projects.js .pj-add); the flow comes later */
+.pjh-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 0.625rem; flex: none; }
+.pj-share { display: inline-flex; align-items: center; gap: 0.5rem; height: 2.375rem; padding: 0 1.125rem; border: 0; border-radius: 0.625rem; background: var(--color-graphite); color: var(--color-off-white); font: inherit; font-size: 0.875rem; font-weight: 600; cursor: pointer; transition: background-color .15s, transform .15s; }
+.pj-share:hover { background: var(--color-ink); transform: translateY(-1px); }
+.pj-share:focus-visible { outline: 2px solid var(--color-graphite); outline-offset: 2px; }
+.pj-share svg { width: 1rem; height: 1rem; }
 .wk-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem 1.25rem; }
 .wk-form .full { grid-column: 1 / -1; }
 .pjh-form { margin-top: 1.25rem; max-width: 52rem; }
@@ -228,6 +234,17 @@ select.pjp-in { appearance: none; padding-right: 2rem; cursor: pointer;
 .co-k.is-zero .co-k-n { color: var(--color-sand-400); }
 .pjo-sec .co-sub-head-top { margin-bottom: 1.25rem; }
 .pjo-sec + .pjo-sec { margin-top: 3.5rem; }
+/* ALMA under the overview's cards, on her side (as on Documents) */
+.pjo-drop { margin: 1.5rem 0 3rem; }
+.co-drop.co-drop-h { height: auto; flex-direction: row; align-items: center; justify-content: flex-start; text-align: left; gap: 1.5rem; padding: 1.25rem 1.75rem; border-radius: 1.25rem; }
+.co-drop-h .alma-media { position: relative; left: auto; top: auto; translate: none; flex: none; width: 6.5rem; max-width: none; margin: 0 2.25rem 0 0.5rem; }
+.co-drop-h.has-file .alma-media { transform: none; }
+.co-drop-w { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
+.co-drop-h .co-drop-t { font-size: 1.25rem; }
+.co-drop-h .co-drop-acts { flex-direction: row; margin: 0 0 0 auto; }
+/* a client's project: your documents for it, ALMA above them (between the cards and the notes) */
+.pjs-mine { margin: 3rem 0; }
+.pjs-mine .pjo-drop { margin: 0 0 1.5rem; }
 @media (max-width: 72rem) { .pjo-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 40rem) { .pjh-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem 1.25rem; } .pjo-kpis { grid-template-columns: minmax(0, 1fr); } .co-k-n { font-size: 2.5rem; } }
 @media (max-width: 60rem) { .pjp-grid { grid-template-columns: minmax(0, 1fr); } }
@@ -456,7 +473,7 @@ select.pjp-in { appearance: none; padding-right: 2rem; cursor: pointer;
     if (own) {
       const people = PJ.peopleOf(p).filter((y) => y.name);
       head.innerHTML = `<span class="eyebrow">Your project</span>
-        <div class="pjh-id pjh-id-ed"><h1 class="co-name">${esc(p.name)}</h1><button type="button" class="btn co-btn-light btn-sm wk-edit-b" data-pj-edit><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m13.5 3.5 3 3L7 16H4v-3l9.5-9.5Z"/></svg>Edit project</button></div>
+        <div class="pjh-id pjh-id-ed"><h1 class="co-name">${esc(p.name)}</h1><span class="pjh-acts"><button type="button" class="btn co-btn-light btn-sm wk-edit-b" data-pj-edit><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m13.5 3.5 3 3L7 16H4v-3l9.5-9.5Z"/></svg>Edit project</button><button type="button" class="pj-share" data-pj-share><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 12.5V3m0 0L6.5 6.5M10 3l3.5 3.5M4 11v4.5A1.5 1.5 0 0 0 5.5 17h9a1.5 1.5 0 0 0 1.5-1.5V11"/></svg>Share project</button></span></div>
         <dl class="pjh-facts">
           ${fact('Project ID', esc(p.id))}
           ${fact('Client', esc(nb(p.client)), esc(p.sector || ''))}
@@ -666,6 +683,7 @@ select.pjp-in { appearance: none; padding-right: 2rem; cursor: pointer;
       const empty = !team.subs.length && !team.workers.length && !team.equipment.length && !team.products.length;
       return `${p.isNotified && empty ? `<p class="pjp-note is-new">${BELL}<span><b>${esc(nb(p.client))} added you to this project.</b> Add the suppliers, workers, machines and materials you&rsquo;re bringing, and choose the documents they see for each.</span></p>` : ''}
         <div class="pj-cards" role="list">${c('suppliers', ICO.sup, 'Your suppliers', team.subs.length, 'You bring them in; each is notified.')}${c('workers', ICO.wk, 'Workers', team.workers.length, 'From your crew.')}${c('equipment', ICO.eq, 'Equipment', team.equipment.length, 'Machines you bring.')}${c('materials', ICO.mat, 'Materials', team.products.length, 'What you supply or use.')}</div>
+        ${supSection()}
         <div class="pjp-grid"><div class="pjp-col">
           <section class="pjp-card"><h3>What you see of this project</h3><p>The project&rsquo;s ID and name, the client, the region and who invited you, as above. ${esc(nb(p.client))} shares only this with its suppliers. The rest of the project, its other suppliers and their teams, stay theirs.</p></section>
         </div><div class="pjp-col">
@@ -831,29 +849,13 @@ select.pjp-in { appearance: none; padding-right: 2rem; cursor: pointer;
   const onSite = (s) => { const a = dayOf(s.entry), b = dayOf(s.exit), now = Date.now(); return !Number.isNaN(a) && a <= now && (Number.isNaN(b) || now < b + 864e5); };
 
   // ---- your own documents for this project (the owner's): the four every works has, wherever it is ----
-  const MYDOCS = [
-    { code: 'PJ-CC', name: 'Construction Contract', section: 'Contract', exp: 'Until the works end', words: /contract|contrato|empreitada/i,
-      desc: 'The contract for the works between you and your client. Every project has one.' },
-    { code: 'PJ-SH', name: 'Site Handover Record', section: 'Contract', exp: 'No expiry', words: /handover|consigna|notice|proceed|replanteo/i,
-      desc: 'The record of the day the site is handed over and the works may start. The auto de consignação in Portugal, the Notice to Proceed in the US and the UK, the acta de comprobación del replanteo in Spain. Above all on public works.' },
-    { code: 'PJ-BP', name: 'Building Permit', section: 'Licensing', words: /permit|licen|alvar/i,
-      desc: 'The municipality’s licence for the works, in any country.' },
-    { code: 'PJ-HS', name: 'Health and Safety Plan (PSS)', section: 'Health and safety', words: /safety|segur|pss|h&s|plan/i, legal: 'Directive 92/57/EEC (EU)',
-      desc: 'The site’s health and safety plan. Mandatory in the EU. The Construction Phase Plan in the UK; in the US a site-specific safety plan, asked for by clients rather than by federal law.' },
-  ];
-  const MY_KEY = 'cm-pj-mydocs-' + p.id;
-  const mySaved = () => { try { return JSON.parse(sessionStorage.getItem(MY_KEY) || '{}') || {}; } catch (e) { return {}; } };
-  const myDocs = () => {
-    const saved = mySaved();
-    return MYDOCS.map((d) => {
-      // to start with: what the project's alerts say (a new project: none on file yet)
-      let status = p.isNew ? 'missing' : 'valid', exp = d.exp || p.deadline || '';
-      if (!p.isNew && d.code === 'PJ-HS' && p.docs.miss) status = 'missing';
-      if (!p.isNew && d.code === 'PJ-BP' && p.docs.look) { status = 'expiring'; exp = fmt(new Date(Date.now() + 21 * 864e5)); }
-      return Object.assign({}, d, { status, exp: status === 'missing' ? '' : exp }, saved[d.code] || {});
-    });
-  };
+  // (js/project-req.js ownDocs; ALMA files them, js/doc-upload.js 'pj:<id>')
+  const myDocs = () => (RQ && RQ.ownDocs ? RQ.ownDocs(p) : []);
+  // what ALMA read on one she filed (its fields, each with a citation in the drawer)
+  const readRec = (d, valid) => (d.file ? () => ({ file: d.file, issuer: d.by, fields: [['Holder', 'Text', ME], ['Reference number', 'Text', d.ref], ['Issued by', 'Text', d.by], ['Issue date', 'Date', d.issued], ['Expiry date', 'Date', valid]]
+    .filter(([, , v]) => v && v !== '—').map(([name, type, value]) => ({ name, type, value })) }) : null);
   const myDrawer = (d) => ({ name: d.name, code: d.code, own: true, status: d.status, tag: `<span class="co-badge ${DOC_ST[d.status][1]}">${DOC_ST[d.status][0]}</span>`, valid: /^\d/.test(d.exp || '') ? d.exp : '',
+    read: readRec(d, d.exp), conf: d.file && d.conf != null ? d.conf : null,
     note: d.status === 'missing' ? 'Not on file yet. Drop it on ALMA, above.' : '', holder: { name: ME, id: 'me' }, bar: `${ME}, on ${p.name}`, section: d.section, desc: d.desc, legal: d.legal,
     factsTitle: 'On this project', facts: [['Project', esc(p.name)], ['Client', esc(nb(p.client))], ['Valid', esc(d.status === 'missing' ? 'Not on file' : d.exp || '—')], ['Where it applies', 'Any country']] });
   const mineTable = () => {
@@ -863,48 +865,39 @@ select.pjp-in { appearance: none; padding-right: 2rem; cursor: pointer;
   };
   // ALMA, under the cards: drop the project's documents on her and she files each against its row
   const ALMA_FIG = '<span class="alma-comp"><span class="alma-sphere" style="left:0.000%;top:28.230%;width:26.240%;height:25.180%;--i:0;--ox:214.83%;--oy:79.97%;--orbit:21.60s"><span class="alma-radial" style="--rx:-53.00%;--ry:-9.64%;--radial:13.00s"><img class="a" src="images/sphere-01.webp" alt="" draggable="false"><img class="b" src="images/sphere-02.webp" alt="" draggable="false"></span></span><span class="alma-sphere" style="left:19.460%;top:13.680%;width:47.050%;height:45.160%;--i:1;--ox:78.45%;--oy:76.81%;--orbit:50.70s"><span class="alma-radial" style="--rx:-18.02%;--ry:-16.98%;--radial:15.90s"><img class="a" src="images/sphere-03.webp" alt="" draggable="false"><img class="b" src="images/sphere-04.webp" alt="" draggable="false"></span></span><span class="alma-sphere" style="left:49.550%;top:0.000%;width:37.780%;height:36.260%;--i:2;--ox:18.06%;--oy:133.39%;--orbit:36.40s"><span class="alma-radial" style="--rx:12.39%;--ry:-32.35%;--radial:18.80s"><img class="a" src="images/sphere-05.webp" alt="" draggable="false"><img class="b" src="images/sphere-06.webp" alt="" draggable="false"></span></span><span class="alma-sphere" style="left:38.350%;top:1.300%;width:52.940%;height:50.810%;--i:3;--ox:34.04%;--oy:92.63%;--orbit:47.70s"><span class="alma-radial" style="--rx:7.33%;--ry:-19.57%;--radial:21.70s"><img class="a" src="images/sphere-07.webp" alt="" draggable="false"><img class="b" src="images/sphere-08.webp" alt="" draggable="false"></span></span><span class="alma-sphere" style="left:66.410%;top:38.550%;width:28.270%;height:27.140%;--i:4;--ox:-35.51%;--oy:36.17%;--orbit:42.50s"><span class="alma-radial" style="--rx:48.43%;--ry:7.83%;--radial:24.60s"><img class="a" src="images/sphere-09.webp" alt="" draggable="false"><img class="b" src="images/sphere-10.webp" alt="" draggable="false"></span></span><span class="alma-sphere" style="left:22.740%;top:36.380%;width:54.290%;height:52.110%;--i:5;--ox:61.95%;--oy:23.00%;--orbit:53.45s"><span class="alma-radial" style="--rx:-8.10%;--ry:18.30%;--radial:27.50s"><img class="a" src="images/sphere-11.webp" alt="" draggable="false"><img class="b" src="images/sphere-12.webp" alt="" draggable="false"></span></span><span class="alma-sphere" style="left:27.150%;top:51.150%;width:38.910%;height:37.340%;--i:6;--ox:75.10%;--oy:-7.45%;--orbit:46.06s"><span class="alma-radial" style="--rx:-13.29%;--ry:30.43%;--radial:30.40s"><img class="a" src="images/sphere-13.webp" alt="" draggable="false"><img class="b" src="images/sphere-14.webp" alt="" draggable="false"></span></span><span class="alma-sphere" style="left:48.650%;top:69.390%;width:31.890%;height:30.610%;--i:7;--ox:24.21%;--oy:-68.68%;--orbit:32.66s"><span class="alma-radial" style="--rx:9.27%;--ry:42.66%;--radial:33.30s"><img class="a" src="images/sphere-15.webp" alt="" draggable="false"><img class="b" src="images/sphere-16.webp" alt="" draggable="false"></span></span><span class="alma-sphere" style="left:70.820%;top:60.160%;width:29.180%;height:28.010%;--i:8;--ox:-49.51%;--oy:-42.10%;--orbit:27.04s"><span class="alma-radial" style="--rx:35.20%;--ry:32.57%;--radial:36.20s"><img class="a" src="images/sphere-17.webp" alt="" draggable="false"><img class="b" src="images/sphere-18.webp" alt="" draggable="false"></span></span></span>';
-  const almaDrop = () => `<div class="co-drop co-drop-h pjo-drop" id="pjo-drop" role="button" tabindex="0" aria-label="Drop this project&rsquo;s documents on ALMA, or press to browse">
+  const almaDrop = () => (window.CMUpload && window.CMUpload.can(`pj:${p.id}`) ? `<div class="co-drop co-drop-h pjo-drop" id="pjo-drop" role="button" tabindex="0" aria-label="Drop this project&rsquo;s documents on ALMA, or press to browse">
       <span class="alma-media" aria-hidden="true">${ALMA_FIG}</span>
-      <span class="co-drop-w"><span class="eyebrow">ALMA</span><span class="co-drop-t" data-pd-t>Drop this project&rsquo;s documents on me.</span><span class="co-muted co-drop-s" data-pd-s>The contract, the handover record, the permit, the safety plan. I read each one, date it and file it below. <a href="#" data-pd-browse>Or browse on your device</a></span></span>
-      <span class="co-drop-acts" data-pd-acts hidden><button type="button" class="btn btn-primary" data-pd-hand>Hand it to ALMA</button><button type="button" class="link-btn" data-pd-again>Choose another</button></span>
-      <input type="file" data-pd-file multiple hidden></div>`;
-  let pdFiles = null;
-  const pdEl = (k) => document.querySelector(`#pjo-drop [data-pd-${k}]`);
-  const pdState = (st) => { const d = document.getElementById('pjo-drop'); if (!d) return; d.classList.toggle('has-file', st === 'file'); d.classList.toggle('is-reading', st === 'reading'); d.classList.toggle('is-filed', st === 'filed'); d.dataset.st = st; };
-  const pdTake = (list) => {
-    const d = document.getElementById('pjo-drop'); if (!d || !list || !list.length || d.dataset.st === 'reading') return;
-    pdFiles = [...list];
-    pdEl('t').textContent = pdFiles.length === 1 ? `Got it: ${pdFiles[0].name}` : `Got ${pdFiles.length} files`;
-    pdEl('s').textContent = 'Hand them over and I will read each one, date it and file it below.';
-    pdEl('acts').hidden = false; pdEl('hand').textContent = 'Hand it to ALMA'; pdState('file');
-    setTimeout(() => pdEl('hand').focus({ preventScroll: true }), 50);
-  };
-  const pdBrowse = () => { const f = pdEl('file'); if (f) { f.value = ''; f.click(); } };
-  const pdHand = () => {
-    if (!pdFiles) return;
-    pdState('reading'); pdEl('acts').hidden = true;
-    pdEl('t').textContent = pdFiles.length === 1 ? `Reading ${pdFiles[0].name}…` : `Reading ${pdFiles.length} files…`;
-    pdEl('s').textContent = 'Checking what each one is, who issued it and until when it holds.';
-    setTimeout(() => {
-      // each file to the document its name says, else to the first not in order yet
-      const saved = mySaved(), done = [];
-      pdFiles.forEach((f) => {
-        const l = myDocs(), d = l.find((x) => x.words.test(f.name) && !done.includes(x.code)) || l.find((x) => x.status !== 'valid' && !done.includes(x.code));
-        if (!d) return;
-        done.push(d.code);
-        saved[d.code] = { status: 'valid', exp: d.code === 'PJ-BP' ? fmt(new Date(Date.now() + 365 * 864e5)) : d.exp || p.deadline || 'No expiry' };
-        if (window.CMFiles && window.CMFiles.put) window.CMFiles.put(d.code, f);
-      });
-      try { sessionStorage.setItem(MY_KEY, JSON.stringify(saved)); } catch (e) {}
-      const box = document.getElementById('pjo-mine'); if (box) box.innerHTML = mineTable();
-      pdState('filed');
-      const names = done.map((c) => MYDOCS.find((x) => x.code === c).name);
-      pdEl('t').textContent = names.length ? `Filed: ${names.join(', ')}.` : 'Nothing to file: every document here is in order.';
-      pdEl('s').textContent = 'Prototype: nothing was uploaded or saved.';
-      pdEl('acts').hidden = false; pdEl('hand').textContent = 'Drop more'; pdFiles = null;
-    }, 1600);
-  };
+      <span class="co-drop-w"><span class="eyebrow">ALMA</span><span class="co-drop-t">Drop this project&rsquo;s documents on me.</span><span class="co-muted co-drop-s">The contract, the handover record, the permit, the safety plan. I read each one, check it and file it below. <a href="#">Or browse on your device</a></span></span></div>` : '');
 
+  // ---- a client's project: your own papers for it (the Project ones it asks of its suppliers) ---------
+  // ALMA reads and files them as any company document (js/doc-upload.js 'pj:<id>': what she read, her
+  // confidence, a citation for each value, to accept or put right); kept with the project (js/project-req.js)
+  const supMine = () => (RQ && RQ.supDocs ? RQ.supDocs(p) : []);
+  const supDrawer = (d) => {
+    const has = d.status !== 'missing', st = DOC_ST[d.status] || DOC_ST.missing;
+    return { name: d.name, code: d.code, own: true, status: d.status, tag: `<span class="co-badge ${st[1]}">${st[0]}</span>`, valid: has && d.valid !== '\u2014' ? d.valid : '',
+      note: has ? '' : 'Not on file yet. Drop it on ALMA, above.', holder: { name: ME, id: 'me' }, bar: `${ME}, for ${nb(p.client)}`, section: d.section, conf: has && d.conf != null ? d.conf : null,
+      read: has ? readRec(Object.assign({ file: `${d.name.replace(/[^A-Za-z0-9]+/g, '-')}.pdf` }, d), d.valid) : null,
+      factsTitle: 'On this project', facts: [['Project', esc(p.name)], ['Client', esc(nb(p.client))], ['Seen by', `${esc(nb(p.client))}, who invited you`], ['Valid', esc(has ? d.valid : 'Not on file')]] };
+  };
+  const supMineTable = () => {
+    const l = supMine(); PJD['pj-sup'] = l.map(supDrawer);
+    return `<div class="co-card co-tbl-card"><table class="co-tbl pjp-tbl pjs-tbl" data-tq-for="pj-sup"><thead><tr><th style="width:52%">Document</th><th style="width:24%">Expiration date</th><th style="width:24%">Status</th></tr></thead><tbody>
+      ${l.map((d, k) => `<tr${docTr('pj-sup', k, d)}><td><span class="n">${esc(d.name)}</span><span class="d">${esc(d.section)}</span></td><td>${d.status === 'missing' ? '<span class="cd-dash">&mdash;</span>' : esc(d.valid)}</td><td><span class="co-badge ${(DOC_ST[d.status] || DOC_ST.missing)[1]}">${(DOC_ST[d.status] || DOC_ST.missing)[0]}</span></td></tr>`).join('')}</tbody></table></div>`;
+  };
+  const supUp = () => !!(window.CMUpload && window.CMUpload.can(`pj:${p.id}`));
+  const supSection = () => {
+    const l = supMine(); if (!l.length) return '';
+    const on = l.filter((d) => d.status !== 'missing').length;
+    return `<section class="pjo-sec pjs-mine"><div class="co-sub-head co-sub-head-top"><h3 class="eyebrow">Your company</h3></div>
+      <div class="co-sec-head co-sec-head-stack"><h2 class="co-h-l">Your documents for this project</h2><p class="co-muted">What ${esc(nb(p.client))} asks of you for ${esc(p.name)} itself: ${on} of ${l.length} on file. Only ${esc(nb(p.client))} sees them.</p></div>
+      ${supUp() ? `<div class="co-drop co-drop-h pjo-drop pjs-drop" id="pjs-drop" role="button" tabindex="0" aria-label="Drop your documents for this project on ALMA, or press to browse">
+        <span class="alma-media" aria-hidden="true">${ALMA_FIG}</span>
+        <span class="co-drop-w"><span class="eyebrow">ALMA</span><span class="co-drop-t">Drop your documents for this project on me.</span><span class="co-muted co-drop-s">The subcontract, the site activity declaration, the safety plan adherence, the RAMS, the insurance. I read each one, check it and file it below. <a href="#" data-pjs-browse>Or browse on your device</a></span></span></div>` : ''}
+      <div id="pjs-mine">${supMineTable()}</div></section>`;
+  };
+  // ALMA's drawer, with the files dropped (or none: it asks for them); the table follows what she filed
+  const supOpen = (files) => { if (!supUp()) return; window.CMUpload.open(`pj:${p.id}`, { files: files ? [...files] : [], onSaved: () => { paint(); } }); };
   const supCss = () => {
     const st = document.createElement('style');
     st.textContent = `
@@ -923,14 +916,6 @@ select.pjp-in { appearance: none; padding-right: 2rem; cursor: pointer;
 .pjs-all { margin-top: 0.75rem; font-size: 0.875rem; }
 .pjs-grp { margin: 2rem 0 0.75rem; }
 .pjs-grp-first { margin-top: 0; }
-/* ALMA under the overview's cards, on her side (as on Documents) */
-.pjo-drop { margin: 1.5rem 0 3rem; }
-.co-drop.co-drop-h { height: auto; flex-direction: row; align-items: center; justify-content: flex-start; text-align: left; gap: 1.5rem; padding: 1.25rem 1.75rem; border-radius: 1.25rem; }
-.co-drop-h .alma-media { position: relative; left: auto; top: auto; translate: none; flex: none; width: 6.5rem; max-width: none; margin: 0 2.25rem 0 0.5rem; }
-.co-drop-h.has-file .alma-media { transform: none; }
-.co-drop-w { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
-.co-drop-h .co-drop-t { font-size: 1.25rem; }
-.co-drop-h .co-drop-acts { flex-direction: row; margin: 0 0 0 auto; }
 .pjs-tools { display: flex; margin: 0 0 0.875rem; }
 .pjs-q { flex: 0 1 20rem; }
 /* sortable heads: css/esg.css .cd-sort */
@@ -1370,20 +1355,18 @@ table[data-tq-for] th.c .cd-sort { justify-content: center; }
   // a supplier's row: its page on this project
   const supHref = (sid) => `project.html?id=${encodeURIComponent(p.id)}&sup=${encodeURIComponent(sid)}`;
   // ---- wiring ----
-  // ALMA's drop on the overview
-  body.addEventListener('dragover', (e) => { const d = e.target.closest('#pjo-drop'); if (!d) return; e.preventDefault(); if (d.dataset.st !== 'reading') d.classList.add('is-over'); });
+  // ALMA's drop on a client's project: your documents for it, in her drawer
+  body.addEventListener('dragover', (e) => { const d = e.target.closest('#pjs-drop'); if (!d) return; e.preventDefault(); d.classList.add('is-over'); });
+  body.addEventListener('dragleave', (e) => { const d = e.target.closest('#pjs-drop'); if (d && !d.contains(e.relatedTarget)) d.classList.remove('is-over'); });
+  body.addEventListener('drop', (e) => { const d = e.target.closest('#pjs-drop'); if (!d) return; e.preventDefault(); d.classList.remove('is-over'); if (e.dataTransfer.files.length) supOpen(e.dataTransfer.files); });
+  body.addEventListener('click', (e) => { if (e.target.closest('#pjs-drop')) { e.preventDefault(); supOpen(); } });
+  body.addEventListener('keydown', (e) => { if (e.target.id === 'pjs-drop' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); supOpen(); } });
+  // ALMA's drop on the overview (yours): the same drawer, with its four documents
+  body.addEventListener('dragover', (e) => { const d = e.target.closest('#pjo-drop'); if (!d) return; e.preventDefault(); d.classList.add('is-over'); });
   body.addEventListener('dragleave', (e) => { const d = e.target.closest('#pjo-drop'); if (d && !d.contains(e.relatedTarget)) d.classList.remove('is-over'); });
-  body.addEventListener('drop', (e) => { const d = e.target.closest('#pjo-drop'); if (!d) return; e.preventDefault(); d.classList.remove('is-over'); pdTake(e.dataTransfer.files); });
+  body.addEventListener('drop', (e) => { const d = e.target.closest('#pjo-drop'); if (!d) return; e.preventDefault(); d.classList.remove('is-over'); if (e.dataTransfer.files.length) supOpen(e.dataTransfer.files); });
   body.addEventListener('click', (e) => {
-    const ad = e.target.closest('#pjo-drop');
-    if (ad) {
-      if (e.target.matches('[data-pd-file]')) return;
-      if (e.target.closest('[data-pd-hand]')) { if (ad.dataset.st === 'filed') { pdState('idle'); pdBrowse(); } else pdHand(); return; }
-      if (e.target.closest('[data-pd-again]')) { pdBrowse(); return; }
-      if (e.target.closest('[data-pd-browse]')) { e.preventDefault(); pdBrowse(); return; }
-      if (!ad.dataset.st || ad.dataset.st === 'idle') pdBrowse();
-      return;
-    }
+    if (e.target.closest('#pjo-drop')) { e.preventDefault(); supOpen(); return; }
     if (e.target.closest('[data-req-save]') && reqPick) {
       RQ.save(p.id, reqPick.get()); M = ownerModel(); applyReq(); paint('[data-tab="required"][role="tab"]');
       toast('Documents required saved. The project’s statuses follow them now.'); return;
@@ -1412,7 +1395,7 @@ table[data-tq-for] th.c .cd-sort { justify-content: center; }
     const row = e.target.closest('tr[data-sup-id]'); if (row && !e.target.closest('a, button, input')) location.href = supHref(row.dataset.supId);
   });
   body.addEventListener('keydown', (e) => {
-    if (e.target.id === 'pjo-drop' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); if (!e.target.dataset.st || e.target.dataset.st === 'idle') pdBrowse(); return; }
+    if (e.target.id === 'pjo-drop' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); supOpen(); return; }
     const tabBtn = e.target.closest('[role="tab"]');
     if (tabBtn && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
       const keys = TABS().map((x) => x[0]), i = keys.indexOf(tab) + (e.key === 'ArrowRight' ? 1 : -1);
@@ -1425,7 +1408,6 @@ table[data-tq-for] th.c .cd-sort { justify-content: center; }
     const row = e.target.closest('tr[data-sup-id]'); if (row && (e.key === 'Enter' || e.key === ' ') && e.target === row) { e.preventDefault(); location.href = supHref(row.dataset.supId); }
   });
   body.addEventListener('change', (e) => {
-    if (e.target.matches('[data-pd-file]')) { pdTake(e.target.files); return; }
     if (e.target.matches('[data-sup]')) { f.sup = e.target.value; paint('[data-sup]'); return; }
     if (e.target.matches('[data-work]')) { const x = team.subs[+e.target.dataset.work]; x.work = e.target.value; save(); const d = e.target.nextElementSibling; if (d) d.placeholder = x.work === 'Other' ? 'Say what they’ll do' : 'Add details (optional)'; return; }
     if (e.target.matches('[data-detail]')) { team.subs[+e.target.dataset.detail].detail = e.target.value.trim(); save(); }

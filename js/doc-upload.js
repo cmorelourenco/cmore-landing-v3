@@ -109,7 +109,27 @@ window.CMUpload = (() => {
   // what the file is. Everything else of the same area is where it can go too, so a worker
   // register, someone's ID or another worker's document goes where it belongs, and she says so
   const widen = (r, area) => { if (!r) return r; const w = resolve(`area:${area}`); if (!w) return r; const have = new Set(r.pool.map((x) => x.key)); return Object.assign(r, { pool: r.pool.concat(w.pool.filter((x) => !have.has(x.key))) }); };
+  // a project's own papers (js/project-req.js): on yours, the four every works has (ownDocs); on a
+  // client's, what it asks of its suppliers (supDocs). Read and checked as any company document, and
+  // kept with the project, not in Documents. Only where the projects are (project.html)
+  const pjOf = (pid) => { const P = window.CMProjects, RQ = window.CMProjectReq; const p = P && RQ && RQ.supDocs && RQ.ownDocs && P.all().find((x) => x.id === pid); return p ? { p, RQ, own: p.own === 'owner' } : null; };
+  const pjSlot = ({ p, RQ, own }, x) => {
+    const r = x.read || {}, valid = own ? x.exp || '—' : x.valid;
+    const by = r.by === 'client' ? plain(p.client || '') : r.by === 'insurer' ? 'The insurer' : r.by === 'municipality' ? 'The municipality' : plain(M.D.company || '');
+    const d = { code: x.code, name: x.name, section: x.section, area: 'project', kind: null, status: x.status, issued: x.issued || '—', valid, ref: x.ref || '', by: x.by || '',
+      cat: { titles: `${r.titles || ''}; ${x.name}`, usuallyIssuedBy: by, fields: [], renewal: r.renewal || '', expiryRule: r.expiryRule || '' } };
+    // yours keep the date they had where none runs out (the contract: until the works end)
+    const save = (rec) => (own ? RQ.ownSave(p.id, x.code, Object.assign(rec, { exp: rec.valid === 'No expiry' ? x.exp || p.deadline || 'No expiry' : rec.valid })) : RQ.supSave(p.id, x.code, rec));
+    return { key: x.code, code: x.code, i: null, d, name: x.name, who: '', status: x.status, exp: valid, pj: { save, file: `pj:${p.id}:${x.code}` } };
+  };
   const resolve = (spec) => {
+    if (/^pj:/.test(String(spec))) {
+      const o = pjOf(String(spec).slice(3)); if (!o) return null;
+      const pool = (o.own ? o.RQ.ownDocs(o.p) : o.RQ.supDocs(o.p)).map((x) => pjSlot(o, x));
+      if (!pool.length) return null;
+      return o.own ? { pool, focus: null, title: 'This project&rsquo;s documents', lead: `Yours for ${esc(plain(o.p.name))}: the contract, the handover record, the permit, the safety plan. ALMA reads each one, checks which it is and until when it holds, and files it.` }
+        : { pool, focus: null, title: 'Your documents for this project', lead: `What ${esc(plain(o.p.client || 'the client'))} asks of you for ${esc(plain(o.p.name))}. ALMA reads each one, checks which it is and until when it holds, and files it.` };
+    }
     const [t, a, b] = String(spec).split(':');
     if ((t === 'rec' || t === 'doc') && !resolve.inner) { resolve.inner = true; try { const r = resolve(spec), d = t === 'doc' ? M.DOCS.find((x) => x.id === +a) : M.DOCS.find((x) => x.code === a); return widen(r, d ? d.area : 'workers'); } finally { resolve.inner = false; } }
     const D = M.DOCS.filter(live);
@@ -1703,6 +1723,7 @@ button.cmu-acc:disabled { opacity: .45; cursor: default; }
         if (s.code === 'ID') { M.saveId(at, { type: s.fresh ? s.fresh.type : plain(M.PERSON[at].id[0]), no: refOf(s, r), valid: r.read.valid, file: r.file.name, on: M.today() }); if (window.CMFiles) window.CMFiles.put(`ID#${at}`, r.file); return; }
         if (EXTRA_D[s.code]) { M.saveExtra(s.code, at, { valid: r.read.valid, file: r.file.name, on: M.today() }); if (window.CMFiles) window.CMFiles.put(`${s.code}#${at}`, r.file); return; }
         if (s.code === 'WK-REG') { M.saveRegister({ file: r.file.name, on: M.today(), n: x && x.list ? x.people.filter(onList).length : 0 }); if (window.CMFiles) window.CMFiles.put('WK-REG', r.file); return; }
+        if (s.pj) { s.pj.save({ status: 'valid', issued: r.read.issued, valid: r.read.valid, ref: refOf(s, r), by: r.by != null ? r.by : issuerFor(s), conf: r.edited ? 98 : r.conf, edited: !!r.edited, file: r.file.name, on: M.today() }); if (window.CMFiles) window.CMFiles.put(s.pj.file, r.file); return; }
         if (s.fresh) { M.saveLater(s.code, at, { status: 'valid', exp: r.read.valid }); if (window.CMFiles) window.CMFiles.put(`${s.code}#${at}`, r.file); return; }
         if (s.i == null) M.saveDoc(s.code, { status: 'valid', issued: r.read.issued, valid: r.read.valid, note: '', ref: refOf(s, r), by: r.by != null ? r.by : issuerFor(s), conf: r.edited ? 98 : r.conf, edited: !!r.edited });
         else M.saveRecord(s.code, s.i, { status: 'valid', exp: r.read.valid });
@@ -2160,6 +2181,10 @@ button.cmu-acc:disabled { opacity: .45; cursor: default; }
   // a job from another page (js/alma-job.js): its files back from the file store, the drawer folded
   // where she is; how: 'open' or 'review' opens it (from the rail or the toast on another page)
   const resume = (job, how) => {
+    // a project's papers come back on that project's page only (its rail elsewhere links there);
+    // and the project's page takes back only those, the rest wait for Documents
+    const pj = /^pj:/.test(job.spec || ''), here = document.getElementById('pjp-body') ? `pj:${new URLSearchParams(location.search).get('id')}` : null;
+    if (pj ? job.spec !== here : here) return;
     if (!can(job.spec)) { if (window.CMAlmaJob) window.CMAlmaJob.clear(); return; }
     // drawn now, before the page first shows, so the move between pages is seamless (css/esg.css)
     const solo = document.querySelector('.cmj'); if (solo) solo.remove();
