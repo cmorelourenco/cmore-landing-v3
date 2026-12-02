@@ -95,6 +95,7 @@
 /* the boxes as on the other pickers (js/cap-new.js .nr-fl): graphite, not the browser's blue */
 .prq input[type="checkbox"] { flex: none; width: 1.0625rem; height: 1.0625rem; margin: 0.0625rem 0 0; accent-color: var(--color-graphite); cursor: pointer; }
 .prq-sec-h input[type="checkbox"] { margin: 0; }
+.prq-dlg .btn.is-danger { background: var(--color-critical) !important; border-color: var(--color-critical) !important; color: #fff !important; }
 .prq-pre { display: flex; flex-wrap: wrap; align-items: center; gap: 0.625rem 0.75rem; margin: 0 0 1rem; padding: 0.875rem 1rem; border: 1px solid var(--color-line); border-radius: 0.875rem; background: var(--color-surface); }
 .prq-pre > label { font-size: 0.875rem; font-weight: 600; color: var(--color-ink); }
 .prq-pre select, .prq-pre input { height: 2.375rem; padding: 0 0.75rem; border: 1px solid var(--color-line); border-radius: 0.625rem; background: var(--color-surface); font: inherit; font-size: 0.875rem; color: var(--color-ink); }
@@ -112,6 +113,30 @@
   document.head.appendChild(css);
 
   // the picker: an area at a time, its sections as cards, a box to tick per document and per section
+  // ---- deleting a preset: a word first (the same dialog as removing people in js/team.js) ----------------
+  let delDlg = null, delGo = null, delBack = null;
+  const delShut = () => { delDlg.hidden = true; document.documentElement.classList.remove('dlg-open'); delGo = null; if (delBack && delBack.isConnected) delBack.focus(); };
+  const askDel = (name, n, go) => {
+    if (!delDlg) {
+      delDlg = document.createElement('div');
+      delDlg.className = 'dlg prq-dlg'; delDlg.hidden = true;
+      delDlg.innerHTML = `<div class="dlg-scrim" data-prq-dx></div><div class="dlg-card" role="alertdialog" aria-modal="true" aria-labelledby="prq-dlg-t" aria-describedby="prq-dlg-p">
+        <button type="button" class="dlg-x" data-prq-dx aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+        <div class="dlg-head"><h2 id="prq-dlg-t"></h2><p id="prq-dlg-p"></p></div>
+        <div class="dlg-foot is-center"><span class="dlg-btns"><button type="button" class="btn btn-quiet" data-prq-dx>Cancel</button><button type="button" class="btn btn-primary is-danger" data-prq-dgo>Delete preset</button></span></div></div>`;
+      document.body.appendChild(delDlg);
+      delDlg.addEventListener('click', (e) => {
+        if (e.target.closest('[data-prq-dgo]')) { const f = delGo; delShut(); if (f) f(); return; }
+        if (e.target.closest('[data-prq-dx]')) delShut();
+      });
+      delDlg.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); delShut(); } });
+    }
+    delGo = go; delBack = document.activeElement;
+    delDlg.querySelector('#prq-dlg-t').textContent = `Delete the preset “${name}”?`;
+    delDlg.querySelector('#prq-dlg-p').textContent = `You won’t be able to pick its ${n} document${n === 1 ? '' : 's'} on your next projects any more. The documents ticked on this project stay as they are. This can’t be undone.`;
+    delDlg.hidden = false; document.documentElement.classList.add('dlg-open');
+    setTimeout(() => delDlg.querySelector('.btn[data-prq-dx]').focus(), 30);
+  };
   const picker = (el, o) => {
     const cat = catalog(o.country), on = new Set(o.selected || defaults(o.country));
     let area = cat[0].area, q = '';
@@ -172,8 +197,13 @@
       if (e.target.closest('[data-prq-pre-no]')) { naming = false; paintPre(); return; }
       if (e.target.closest('[data-prq-pre-ok]')) { savePre(); return; }
       if (e.target.closest('[data-prq-pre-del]')) {
-        const l = presets(), m = matchOf(); if (m < 0) return; const n = l[m].name; l.splice(m, 1); putPresets(l);
-        msg = `&ldquo;${esc(n)}&rdquo; is deleted. The documents ticked stay as they are.`; paintPre(); return;
+        const l = presets(), m = matchOf(); if (m < 0) return; const n = l[m].name;
+        // a word first: a preset can't be brought back once deleted
+        askDel(n, inCat(l[m].codes).length, () => {
+          const l2 = presets(), k = l2.findIndex((x) => x.name === n); if (k < 0) return; l2.splice(k, 1); putPresets(l2);
+          msg = `&ldquo;${esc(n)}&rdquo; is deleted. The documents ticked stay as they are.`; paintPre('[data-prq-pre-save]');
+        });
+        return;
       }
       const a = e.target.closest('[data-prq-area]'); if (a) { area = a.dataset.prqArea; paint(`[data-prq-area="${area}"]`); return; }
       const A = cat.find((x) => x.area === area);

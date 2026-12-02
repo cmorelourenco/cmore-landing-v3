@@ -41,9 +41,15 @@ window.CMUpload = (() => {
   // same: a worker's identity document (citizen card, passport), which is what makes them a worker
   // here (the name and number on it), and the site's worker register (Registo de trabalhadores),
   // which names everyone. Only for a company with a worker list.
-  const crewHere = () => !!(M.saveCrew && M.saveId && M.PERSONA === 'miguel' && !M.ORG && (M.PERSON || []).length);
+  // (Miguel's company and Walmart's; and a company added in this session, the test user's among
+  // them, which starts with none and adds its own)
+  const ownLists = () => !!M.ORG || M.PERSONA === 'miguel' || M.PERSONA === 'walmart';
+  // the sample people, machines and products ALMA finds on the files: American ones for Walmart's
+  const US = M.PERSONA === 'walmart' || !!(M.ORG && M.ORG.country === 'US');
+  const crewHere = () => !!(M.saveCrew && M.saveId && ownLists() && ((M.PERSON || []).length || M.ORG));
   const ID_D = { code: 'ID', name: 'Identity document', section: 'Identity', area: 'workers', kind: 'workers', cat: { usuallyIssuedBy: 'Rep\u00fablica Portuguesa', titles: 'Cart\u00e3o de cidad\u00e3o; Citizen card; Passport; Passaporte; Bilhete de identidade; Identity card', fields: [], renewal: '', expiryRule: '' } };
   const REG_D = { code: 'WK-REG', name: 'Worker register', section: 'For all workers', area: 'workers', kind: null, issued: '—', valid: '—', ref: '', cat: { titles: 'Registo de trabalhadores; Worker register; Lista de trabalhadores; Worker list; Roster', fields: [{ name: 'Workers listed (name, ID document, SS no.)' }], renewal: 'Monthly', expiryRule: 'No expiry' } };
+  if (US) Object.assign(ID_D.cat, { usuallyIssuedBy: 'State DMV; U.S. Department of State', titles: `Driver's license; Driver license; State ID; Identification card; U.S. passport; Permanent resident card; ${ID_D.cat.titles}` });
   const idSlot = (i) => { const p = M.PERSON[i], on = M.idOf(i); return { key: `ID#${i}`, code: 'ID', i, d: ID_D, name: 'Identity document', who: plain(p.name), status: on && on.file ? 'valid' : 'notuploaded', exp: on && on.file ? on.valid : '—' }; };
   const regSlot = () => { const r = M.register(); return { key: 'WK-REG', code: 'WK-REG', i: null, d: Object.assign({}, REG_D, { status: r ? 'valid' : 'notuploaded', cat: Object.assign({}, REG_D.cat, { usuallyIssuedBy: plain(M.D.company || '') }) }), name: 'Worker register', who: '', status: r ? 'valid' : 'notuploaded', exp: '—' }; };
   // a worker's optional documents, outside the catalog: their driving licence, and under Other their
@@ -56,7 +62,7 @@ window.CMUpload = (() => {
   const extrasOf = (i) => (M.saveExtra ? Object.keys(EXTRA_D).map((c) => extraSlot(c, i)) : []);
   // the same for machines: an equipment register (Registo de equipamentos) lists them all, and
   // ALMA finds the ones not on the list yet by their serial number. Only for a company with machines.
-  const eqHere = () => !!(M.saveMachines && M.PERSONA === 'miguel' && !M.ORG && (M.MACHINE || []).length);
+  const eqHere = () => !!(M.saveMachines && ownLists() && ((M.MACHINE || []).length || M.ORG));
   const EQREG_D = { code: 'EQ-REG', name: 'Equipment register', section: 'For all machines', area: 'equipment', kind: null, issued: '—', valid: '—', ref: '', cat: { titles: 'Registo de equipamentos; Equipment register; Lista de equipamentos; Mapa de equipamentos; Equipment list', fields: [{ name: 'Machines listed (name, serial number, year built)' }], renewal: 'Monthly', expiryRule: 'No expiry' } };
   const eqRegSlot = () => { const r = M.eqRegister(); return { key: 'EQ-REG', code: 'EQ-REG', i: null, d: Object.assign({}, EQREG_D, { status: r ? 'valid' : 'notuploaded', cat: Object.assign({}, EQREG_D.cat, { usuallyIssuedBy: plain(M.D.company || '') }) }), name: 'Equipment register', who: '', status: r ? 'valid' : 'notuploaded', exp: '—' }; };
   // the machines a register read in the demo names that aren't on the list yet (from a real site
@@ -64,15 +70,21 @@ window.CMUpload = (() => {
   const EQ_JOIN = [['Plate compactor', '', 'PP 193', '93331', '2005', 'OBR 002'], ['Skid steer loader', 'Caterpillar', '226B', 'CAT0226BJMJH11071', '2007', 'OBR 302'], ['Backhoe loader', 'New Holland', 'LB95', '31053067', '2005', 'OBR 303'],
     ['Crawler excavator', 'Case', 'R220LC-9', 'HHKHZ610JE0000403', '2006', 'OBR 339'], ['Tower crane', 'Soima', 'SGT 5510TL', '6509/2007', '2007', ''], ['Mini excavator', 'Caterpillar', '303CCR', 'CAT0303CJBXT03191', '2007', 'OBR 309'],
     ['Roller', 'Caterpillar', 'CB224D', '8RZ00583', '2000', 'OBR 304'], ['Rammer', 'Ammann', 'ADS70D', '10695172', '2011', 'OBR 224'], ['Rebar cutter', 'Simpedil', 'C32', '32RI674', '2001', ''], ['Rebar bender', '', 'TP30/35', 'CP 440', '1994', '']];
+  if (US) EQ_JOIN.splice(0, EQ_JOIN.length, ['Forklift', 'Toyota', '8FGCU25', '8FGCU25-71842', '2021', 'WM-EQ-061'], ['Electric pallet jack', 'Crown', 'PE 4500', 'CRN6PE4500B19337', '2022', 'WM-EQ-064'],
+    ['Reach truck', 'Raymond', '7700', 'RAY7700-552091', '2020', 'WM-EQ-067'], ['Box truck', 'Hino', 'L6', 'JHHSDM2H8PK004417', '2023', 'WM-TR-0119'], ['Refrigerated trailer', 'Great Dane', 'Everest', '1GRAA0621PB712408', '2023', 'WM-TL-0756'],
+    ['Floor scrubber', 'Nilfisk', 'SC6500', 'NLF6500-33018', '2022', 'WM-EQ-070'], ['Cardboard baler', 'Marathon', 'V-6030', 'MRT6030-14420', '2019', 'WM-EQ-073'], ['Walk-in cooler', 'Kolpak', 'QS7-0810', 'KLP0810-90217', '2021', 'WM-RF-014'],
+    ['Order picker', 'Yale', 'OS030EF', 'YAL030EF-26631', '2020', 'WM-EQ-076'], ['Rooftop HVAC unit', 'Trane', 'Voyager 3', 'TRN-V3-118254', '2018', 'WM-EQ-079']);
   const N_EQ = 6;
   // the machines documents dropped on Equipment name that aren't on the list yet (type, brand, model,
   // serial number, year built): two each time, as two new workers are found among workers' documents
   const EQ_DOCS = [['Telehandler', 'Manitou', 'MT 1440', 'MAN0MT1440K021837', '2021', ''], ['Mini excavator', 'Kubota', 'KX057-5', 'KUB0KX0575A31842', '2022', ''],
     ['Scissor lift', 'Genie', 'GS-3246', 'GS4622A-118734', '2020', ''], ['Concrete mixer truck', 'Volvo', 'FMX 420', 'YV2XTY0G1MA914422', '2019', '']];
+  if (US) EQ_DOCS.splice(0, EQ_DOCS.length, ['Forklift', 'Hyster', 'H50FT', 'HYS0H50FTA44721', '2022', ''], ['Electric pallet jack', 'Crown', 'WP 3200', 'CRN0WP3200B19337', '2021', ''],
+    ['Refrigerated trailer', 'Utility', '3000R', '1UYVS2534K8812', '2020', ''], ['Floor scrubber', 'Tennant', 'T16', 'TNT0T16C55102', '2023', '']);
   const activeMachines = () => (M.MACHINE || []).map((m, i) => ({ m, i })).filter((x) => !x.m.left);
   // the same for products and materials: a product list (Lista de materiais) names them all, and
   // ALMA finds the ones not on the list yet by their name. Only for a company with products.
-  const prHere = () => !!(M.saveProducts && M.PERSONA === 'miguel' && !M.ORG && (M.PRODUCT || []).length);
+  const prHere = () => !!(M.saveProducts && ownLists() && ((M.PRODUCT || []).length || M.ORG));
   const PRREG_D = { code: 'PR-REG', name: 'Product list', section: 'For all products', area: 'products', kind: null, issued: '—', valid: '—', ref: '', cat: { titles: 'Lista de materiais; Lista de produtos; Mapa de materiais; Product list; Materials list; Bill of materials', fields: [{ name: 'Products listed (name, manufacturer, reference)' }], renewal: 'On change', expiryRule: 'No expiry' } };
   const prRegSlot = () => { const r = M.prRegister(); return { key: 'PR-REG', code: 'PR-REG', i: null, d: Object.assign({}, PRREG_D, { status: r ? 'valid' : 'notuploaded', cat: Object.assign({}, PRREG_D.cat, { usuallyIssuedBy: plain(M.D.company || '') }) }), name: 'Product list', who: '', status: r ? 'valid' : 'notuploaded', exp: '—' }; };
   // the products a list read in the demo names that aren't on the list yet (name, manufacturer,
@@ -80,11 +92,17 @@ window.CMUpload = (() => {
   const PR_JOIN = [['Tile adhesive C2TE S1', 'Weber', 'webercol flex', 'Coverings', 'MAT-210'], ['Waterproofing slurry', 'Sika Portugal', 'SikaTop Seal-107', 'Other', 'MAT-214'], ['Welded steel mesh', 'Megasa', 'AQ38 6x6', 'Steel', 'MAT-219'],
     ['Plywood formwork panel', 'Finsa', 'Phenolic 18 mm', 'Other', 'MAT-223'], ['Ceramic floor tile', 'Revigrés', 'Barro 30x60', 'Coverings', 'MAT-227'], ['XPS insulation board', 'Iberfibran', 'Wallmate CW 40', 'Insulation', 'MAT-231'],
     ['Epoxy primer', 'CIN', 'Cinepoxi Primer', 'Coverings', 'MAT-236'], ['Aluminium window frame', 'Navarra', 'C70', 'Windows and doors', 'MAT-240'], ['Hydraulic lime mortar', 'Secil', 'Argamassa HD', 'Cement', 'MAT-244'], ['Nitrile work gloves', 'Ansell', 'HyFlex 11-800', 'Other', 'MAT-249']];
+  if (US) PR_JOIN.splice(0, PR_JOIN.length, ['Great Value 2% Milk, 1 gal', 'Ozark Valley Dairy', 'GV-MLK-2-128', 'Dairy', 'SKU-6402'], ['Great Value Long Grain Rice, 5 lb', 'Delta Grain Mills', 'GV-RCE-05', 'Pantry', 'SKU-6439'],
+    ['Equate Allergy Relief, 30 ct', 'Midwest Pharma Labs', 'EQ-ALG-30', 'Health', 'SKU-6476'], ['Great Value Dish Soap, 24 fl oz', 'Gulf Coast Chemical Co.', 'GV-DSH-24', 'Household', 'SKU-6513'], ['Marketside Baby Spinach, 10 oz', 'Valley Fresh Packers', 'MS-SPN-10', 'Produce', 'SKU-6550'],
+    ['Mainstays Microfiber Sheet Set', 'Carolina Knits', 'MS-SHT-Q', 'Home', 'SKU-6587'], ['Great Value Frozen Waffles, 24 ct', 'Heartland Foods Co.', 'GV-WFL-24', 'Frozen', 'SKU-6624'], ['Parent’s Choice Baby Wipes, 216 ct', 'Northwoods Hygiene', 'PC-WIP-216', 'Baby', 'SKU-6661'],
+    ['Ozark Trail Folding Chair', 'Summit Outdoor Mfg.', 'OT-CHR-01', 'Outdoor', 'SKU-6698'], ['George Men’s Work Boots', 'Summit Outdoor Mfg.', 'GE-BOT-10', 'Apparel', 'SKU-6735']);
   const N_PR = 6;
   // the products documents dropped on Products and materials name that aren't on the list yet (name,
   // manufacturer, reference, family, internal code): two each time, as for machines
   const PR_DOCS = [['Gypsum plasterboard', 'Knauf', 'GKB 12.5 mm', 'Coverings', 'MAT-252'], ['Bituminous waterproofing membrane', 'Imperalum', 'Polyster 40', 'Other', 'MAT-256'],
     ['Self-levelling floor screed', 'Weber', 'weberfloor 4310', 'Cement', 'MAT-261'], ['Cut-resistant work gloves', 'Ansell', 'HyFlex 11-542', 'Other', 'MAT-265']];
+  if (US) PR_DOCS.splice(0, PR_DOCS.length, ['Great Value Sliced White Bread, 20 oz', 'Heartland Bakeries', 'GV-BRD-20', 'Bakery', 'SKU-6210'], ['Equate Sunscreen SPF 50, 8 fl oz', 'Midwest Pharma Labs', 'EQ-SUN-50', 'Health', 'SKU-6247'],
+    ['Great Value Frozen Broccoli, 12 oz', 'Valley Fresh Packers', 'GV-BRC-12', 'Frozen', 'SKU-6284'], ['Mainstays Bath Towel', 'Carolina Knits', 'MS-TWL-01', 'Home', 'SKU-6321']);
   const activeProducts = () => (M.PRODUCT || []).map((x, i) => ({ x, i })).filter((y) => !y.x.left);
   const activeWorkers = () => (M.PERSON || []).map((p, i) => ({ p, i })).filter((x) => !x.p.left);
   // uploaded for one document (its dot, its row): that's the one it's for, but ALMA still reads
@@ -217,6 +235,8 @@ window.CMUpload = (() => {
   const JOIN = [['Ana Ribeiro', 'Laborer'], ['Joana Matos', 'Electrician'], ['In&ecirc;s Couto', 'Surveyor'], ['Rafael Mendes', 'Carpenter'], ['Tom&aacute;s Vieira', 'Laborer'], ['Marco Leite', 'Welder'],
     ['Catarina Antunes', 'Painter'], ['Hugo Carvalho', 'Steel fixer'], ['Sofia Branco', 'Site engineer'], ['Diogo Moreira', 'Scaffolder'], ['Lu&iacute;s Pacheco', 'Mason'], ['Carla Neves', 'Plasterer'],
     ['F&aacute;bio Rocha', 'Machine operator'], ['Patr&iacute;cia Lima', 'Safety officer'], ['Vasco Teixeira', 'Formwork carpenter'], ['Rita Cardoso', 'Tiler'], ['Gon&ccedil;alo Freitas', 'Roofer'], ['Mariana Sousa', 'Laborer']];
+  if (US) JOIN.splice(0, JOIN.length, ['Tasha Williams', 'Stocker'], ['Kayla Brown', 'Cashier'], ['Devon Carter', 'Order filler'], ['Alyssa Reyes', 'Deli associate'], ['Marcus Hill', 'Forklift operator'], ['Grace Sullivan', 'Pharmacy technician'],
+    ['Jamal Thompson', 'Truck driver (CDL)'], ['Brianna Clark', 'Online pickup associate'], ['Ethan Moore', 'Stocker'], ['Sophia Ramirez', 'Bakery associate'], ['Caleb Young', 'Maintenance technician'], ['Lauren Mitchell', 'Produce associate']);
   const N_JOIN = 6;
   const crewDiff = (noJoin) => {
     const here = (M.PERSON || []).map((p, i) => ({ p, i })).filter((x) => !x.p.left && !x.p.isNew);
@@ -238,7 +258,7 @@ window.CMUpload = (() => {
   // new, for the user to add (or not) before anything is filed.
   // Prototype: she reads the name off the file's name ("Citizen card - Ana Ribeiro.pdf", a number on
   // file in it matches by number); a list names everyone on file, and two new people.
-  const ID_RE = /\b(cc|cartao|cidadao|citizen|passport|passaporte|bilhete|identidade|identity|id)\b/;
+  const ID_RE = US ? /\b(cc|citizen|passport|identity|id|license|licence|driver|dmv)\b/ : /\b(cc|cartao|cidadao|citizen|passport|passaporte|bilhete|identidade|identity|id)\b/;
   const NOT_NAME = new Set(['scan', 'copy', 'copia', 'frente', 'verso', 'front', 'back', 'rev', 'nif', 'niss', 'doc', 'docs', 'final', 'signed', 'assinado', 'assinada', 'worker', 'workers', 'trabalhador', 'trabalhadora', 'trabalhadores', 'card', 'cartao', 'cidadao', 'citizen', 'passport', 'passaporte', 'bilhete', 'identidade', 'identity', 'register', 'registo', 'lista', 'list', 'cc', 'bi', 'id', 'pt', 'en', 'new', 'novo', 'nova', 'xls', 'xlsx', 'pdf']);
   const PARTICLE = new Set(['de', 'da', 'do', 'das', 'dos', 'e']);
   let vocab = null;
@@ -252,6 +272,8 @@ window.CMUpload = (() => {
   // the number on someone new's document, as one reads (a citizen card's, a passport's)
   const newId = (name, type) => {
     const h = hash(fold(name)), y = new Date().getFullYear();
+    if (US) return type === 'Passport' ? ['U.S. passport', String(560000000 + (h * 7919) % 9999999), fmt(new Date(y + 3 + h % 6, h % 12, 1 + h % 27))]
+      : ['Driver’s license (Arkansas)', '9' + String(10000000 + (h * 7919) % 89999999), fmt(new Date(y + 2 + h % 5, (h * 5) % 12, 1 + h % 27))];
     if (type === 'Passport') return ['Passport', 'CB' + String(100000 + (h * 7) % 899999), fmt(new Date(y + 2 + h % 4, h % 12, 1 + h % 27))];
     return ['Citizen card', `${String(10000000 + (h * 7919) % 89999999).slice(0, 8)} ${h % 10} ZZ${h % 9}`, fmt(new Date(y + 3 + h % 6, (h * 5) % 12, 1 + h % 27))];
   };
@@ -279,10 +301,12 @@ window.CMUpload = (() => {
     // Prototype: dropped among workers' documents, whatever the files and however many, she always
     // finds the same workers: three new (two of them maybe one person) and two on the list, each with
     // the same ID; the files are shared out among them
-    if (wDrop && here.length) {
+    // (a company with no workers yet: only the new ones)
+    if (wDrop && (here.length || crewHere())) {
       const who = (nm, role) => { const on = here.find((x) => fold(plain(x.p.name)) === fold(nm)); return on ? known(on) : fresh(nm, 'Citizen card', role); };
-      const F = [who('Ana Ribeiro', 'Laborer'), who('Joana Matos', 'Electrician'), who('Carina Silva', 'Painter'), who('Carina Maria Silva', '')]
-        .concat([2, 7].map((i) => here.find((x) => x.i === i) || here[i % here.length]).map(known));
+      const F = (US ? [who('Tasha Williams', 'Stocker'), who('Kayla Brown', 'Cashier'), who('Andre Jackson', 'Forklift operator'), who('Andre Lamar Jackson', '')]
+        : [who('Ana Ribeiro', 'Laborer'), who('Joana Matos', 'Electrician'), who('Carina Silva', 'Painter'), who('Carina Maria Silva', '')])
+        .concat(here.length ? [2, 7].map((i) => here.find((x) => x.i === i) || here[i % here.length]).filter((x, j, a) => a.indexOf(x) === j).map(known) : []);
       const per = files.map((f, k) => { const q = F[k % F.length]; q.files.push(k); return { people: [q] }; });
       const fr = people.filter((q) => q.i == null), unsure = [];
       fr.forEach((a, x) => fr.slice(x + 1).forEach((b) => { const wa = fold(a.name).split(/\s+/), wb = fold(b.name).split(/\s+/); if (wa[0] === wb[0] && wa[wa.length - 1] === wb[wb.length - 1]) unsure.push({ a, b, decision: null }); }));
@@ -290,8 +314,8 @@ window.CMUpload = (() => {
     }
     // Prototype: dropped among machines' documents, she finds two machines not on the list and two on
     // it (by the serial number on each file); an equipment register still reads as a register
-    if (eDrop && activeMachines().length) {
-      const on = activeMachines(), pickM = [on[0], on[Math.min(3, on.length - 1)]].filter((x, j, a) => a.indexOf(x) === j);
+    if (eDrop) {
+      const on = activeMachines(), pickM = on.length ? [on[0], on[Math.min(3, on.length - 1)]].filter((x, j, a) => a.indexOf(x) === j) : [];
       const F = EQ_DOCS.filter((x) => !serials.has(fold(x[3]))).slice(0, 2).map((x) => Object.assign(freshM(x), { byDocs: true }))
         .concat(pickM.map((x) => Object.assign(knownM(x.m, x.i), { byDocs: true, name: plain(M.recordName('equipment', x.i)) })));
       let n = 0;
@@ -304,8 +328,8 @@ window.CMUpload = (() => {
     }
     // Prototype: dropped among products' documents, she finds two products not on the list and two on
     // it (by the manufacturer's reference on each file); a product list still reads as a list
-    if (pDrop && activeProducts().length) {
-      const on = activeProducts(), pickP = [on[0], on[Math.min(4, on.length - 1)]].filter((x, j, a) => a.indexOf(x) === j);
+    if (pDrop) {
+      const on = activeProducts(), pickP = on.length ? [on[0], on[Math.min(4, on.length - 1)]].filter((x, j, a) => a.indexOf(x) === j) : [];
       const F = PR_DOCS.filter((x) => !prNames.has(fold(x[0]))).slice(0, 2).map((x) => Object.assign(freshP(x), { byDocs: true }))
         .concat(pickP.map((y) => Object.assign(knownP(y.x, y.i), { byDocs: true })));
       let n = 0;
@@ -361,7 +385,7 @@ window.CMUpload = (() => {
   };
   // someone new, once added: their identity document, and what every worker is asked for
   const freshSlots = (q) => [{ key: `ID#${q.ni}`, code: 'ID', i: q.ni, d: ID_D, name: 'Identity document', who: q.name, status: 'notuploaded', exp: '—', fresh: q }]
-    .concat(M.DOCS.filter((d) => d.kind === 'workers' && d.roster && (d.req === 'mandatory' || d.req === 'if_applicable') && d.roster.length >= activeWorkers().length)
+    .concat(M.DOCS.concat(M.SPARE || []).filter((d) => d.kind === 'workers' && d.roster && (d.req === 'mandatory' || d.req === 'if_applicable') && d.roster.length >= activeWorkers().length)
       .map((d) => ({ key: `${d.code}#${q.ni}`, code: d.code, i: q.ni, d, name: plain(d.name), who: q.name, status: 'missing', exp: '—', fresh: q })));
 
   // each file to a slot: whose name is on it first, then which document it reads as, then where it
@@ -1197,7 +1221,7 @@ button.cmu-acc:disabled { opacity: .45; cursor: default; }
     // dropped here, ALMA reads and they're checked as any worker's are
     const MG = [['Worker', [['name', 'Full name'], ['role', 'Job category'], ['nationality', 'Nationality'], ['birth', 'Birth date', 'date'], ['tax', 'Tax number'], ['ss', 'Social security number'], ['address', 'Home address', 'wide']]],
       ['Employment', [['employment', 'Contract', ['Permanent contract', 'Fixed-term contract', 'Temporary agency contract']], ['since', 'Start date', 'date']]],
-      ['Identification', [['type', 'ID document', ['Citizen card', 'Passport', 'Residence permit', 'Identity card (EU)']], ['no', 'Document number'], ['valid', 'Valid until', 'date']]]];
+      ['Identification', [['type', 'ID document', US ? ['Driver’s license', 'State ID', 'U.S. passport', 'Permanent resident card'] : ['Citizen card', 'Passport', 'Residence permit', 'Identity card (EU)']], ['no', 'Document number'], ['valid', 'Valid until', 'date']]]];
     // a machine's: the equipment profile's fields; what it is and its serial number are needed
     const MGM = [['Machine', [['type', 'Equipment type'], ['brand', 'Brand'], ['model', 'Model'], ['serial', 'Serial number'], ['year', 'Year built'], ['plate', 'Plate', 'opt'], ['ref', 'Internal code'], ['owned', 'Owned or rented', ['Owned', 'Rented']]]]];
     const mIsM = () => !!(manual && manual.kind === 'equipment');
@@ -1349,7 +1373,7 @@ button.cmu-acc:disabled { opacity: .45; cursor: default; }
       files = files.filter((f) => !f.sim); // (again from the who step: her documents for them are read again)
       const B = chosen().filter(inBatch).sort((a, b) => (a.i == null ? 0 : 1) - (b.i == null ? 0 : 1)); // the new ones first
       numberNew(B);
-      const anyOf = (q) => { const L = isR(q) ? [] : freshSlots(q), have = new Set(L.map((x) => x.code)); return L.concat(M.DOCS.filter((d) => d.kind === kindOf(q) && live(d) && !have.has(d.code)).map((d) => ({ key: `${d.code}#${q.ni}`, code: d.code, i: q.ni, d, name: plain(d.name), who: q.name, status: 'missing', exp: '—', fresh: q }))); };
+      const anyOf = (q) => { const L = isR(q) ? [] : freshSlots(q), have = new Set(L.map((x) => x.code)); return L.concat(M.DOCS.concat(M.SPARE || []).filter((d) => d.kind === kindOf(q) && live(d) && !have.has(d.code)).map((d) => ({ key: `${d.code}#${q.ni}`, code: d.code, i: q.ni, d, name: plain(d.name), who: q.name, status: 'missing', exp: '—', fresh: q }))); };
       pool = R0.pool.concat(B.filter((q) => q.i == null).flatMap(anyOf), regsOf());
       const picks = found.per.map((x) => (x.list ? { list: true } : !x.people[0] ? null : x.people[0].decision === 'ok' ? { who: x.people[0].name } : { off: 'x' }));
       results = place(pool, focus, files, picks);
@@ -1367,7 +1391,7 @@ button.cmu-acc:disabled { opacity: .45; cursor: default; }
         const v = profOf(q), pp = v.type === 'Passport', [, no, valid] = newId(q.name, pp ? 'Passport' : 'Citizen card'), h = hash(q.name);
         if (!v.no) v.no = no; if (!v.valid) v.valid = valid;
         if (!v.birth) v.birth = `${1 + (h % 27)} ${M.MONTHS[(h + 3) % 12]} ${1970 + (h % 33)}`;
-        if (!v.nationality && !pp) v.nationality = 'Portuguese';
+        if (!v.nationality && !pp) v.nationality = US ? 'American' : 'Portuguese';
         Object.assign(q, { no: v.no, valid: v.valid, type: v.type }); ids.forEach((r) => { r.read = readDates(r.slot, r.file); });
       });
       B.forEach((q) => {

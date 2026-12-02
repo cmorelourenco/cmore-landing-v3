@@ -105,6 +105,26 @@ window.DOC_MODEL = (() => {
   // Equipment). Products would appear for a company that supplies materials; this one doesn't.
   // who is signed in (the page's head decides): Miguel's company, or Beatriz's (Veridian Harvest Co.)
   const PERSONA = ({ beatriz: 'beatriz', walmart: 'walmart', ajlee: 'ajlee' }[document.documentElement.dataset.persona] || 'miguel');
+  // the test user (register.html): its company starts empty, like one just added, and is wiped on log out
+  const TEST_ORG = (() => {
+    try {
+      const p = JSON.parse(sessionStorage.getItem('cm-person') || 'null') || {};
+      if (!/^test@c-more\.test$/i.test(p.email || '')) return null;
+      return { id: 'home', name: 'Your company', country: p.country || 'PT', sector: 'Construction', tax: p.nipc || '', state: 'empty' };
+    } catch (e) { return null; }
+  })();
+  const ORG = (() => {
+    try {
+      const id = JSON.parse(sessionStorage.getItem('cm-org') || 'null') || JSON.parse(localStorage.getItem('cm-last-org-' + PERSONA) || 'null');
+      // the test user's own company (register.html) is a new one too: it has only what it uploads to ALMA
+      if ((!id || id === 'home') && TEST_ORG) return TEST_ORG;
+      if (!id || id === 'home') return null;
+      return (JSON.parse(localStorage.getItem('cm-orgs-' + PERSONA) || '[]') || []).find((o) => o.id === id) || null;
+    } catch (e) { return null; }
+  })();
+  // a company added in this session (and the test user's) starts with no workers, machines or
+  // products of its own: it adds them (js/doc-upload.js), kept apart from the demo company's
+  const SUF = (PERSONA !== 'miguel' ? '-' + PERSONA : '') + (ORG ? '-org-' + (ORG === TEST_ORG ? 'test' : ORG.id) : '');
   // Walmart's (the hidden test user, rian@walmart.com): a US retailer with Miguel's areas, its stores
   // and distribution centre as its sites. Its associates, machines and private-brand products, below,
   // in the same shapes as Miguel's; everything of Miguel's stays as it is.
@@ -147,7 +167,7 @@ window.DOC_MODEL = (() => {
   ];
 
   // Miguel's crew: [name, job category]
-  const WORKERS = WM ? WM_WORKERS : [
+  const WORKERS = ORG ? [] : WM ? WM_WORKERS : [
     ['Carlos Pinto', 'Foreman'], ['Miguel Alves', 'Carpenter'], ['Tiago Sousa', 'Electrician'],
     ['Bruno Ferreira', 'Laborer'], ['Ricardo Lopes', 'Crane operator'], ['Andr&eacute; Costa', 'Welder'],
     ['Paulo Martins', 'Laborer'], ['Nuno Silva', 'Safety officer'], ['Diogo Pereira', 'Carpenter'],
@@ -160,7 +180,7 @@ window.DOC_MODEL = (() => {
   // the crew as changed by a new worker list, once the user approved it (js/doc-upload.js): who
   // joined (added at the end, so everyone else keeps their documents), who left, whose job changed.
   // Kept for this tab.
-  const CREW_KEY = 'cm-crew' + (PERSONA !== 'miguel' ? '-' + PERSONA : '');
+  const CREW_KEY = 'cm-crew' + SUF;
   // archived: archived by hand from a worker's page (js/company-details.js), { worker: the day }:
   // off the list like one who left, their documents kept read-only, and back with Unarchive
   const crew = (() => { try { return Object.assign({ added: [], left: [], roles: {}, archived: {}, names: {}, details: {} }, JSON.parse(sessionStorage.getItem(CREW_KEY) || 'null') || {}); } catch (e) { return { added: [], left: [], roles: {}, archived: {}, names: {}, details: {} }; } })();
@@ -185,20 +205,20 @@ window.DOC_MODEL = (() => {
   };
   // ---- what ALMA read about each worker from the files themselves (js/doc-upload.js) ------------
   // their identity document (citizen card, passport): { type, no, valid, file, on }, by worker
-  const IDS_KEY = 'cm-worker-ids' + (PERSONA !== 'miguel' ? '-' + PERSONA : '');
+  const IDS_KEY = 'cm-worker-ids' + SUF;
   const ids = (() => { try { return JSON.parse(sessionStorage.getItem(IDS_KEY) || '{}') || {}; } catch (e) { return {}; } })();
   const saveId = (i, patch) => { ids[i] = Object.assign(ids[i] || {}, patch); try { sessionStorage.setItem(IDS_KEY, JSON.stringify(ids)); } catch (e) {} };
   const idOf = (i) => ids[i] || null;
   // their optional documents, outside the catalog: a driving licence (DRV), a criminal record
   // certificate (CRM). { [code]: { [worker]: { valid, file, on } } }
-  const EXTRA_KEY = 'cm-worker-extra' + (PERSONA !== 'miguel' ? '-' + PERSONA : '');
+  const EXTRA_KEY = 'cm-worker-extra' + SUF;
   const extras = (() => { try { return JSON.parse(sessionStorage.getItem(EXTRA_KEY) || '{}') || {}; } catch (e) { return {}; } })();
   const saveExtra = (code, i, patch) => { extras[code] = extras[code] || {}; extras[code][i] = Object.assign(extras[code][i] || {}, patch); try { sessionStorage.setItem(EXTRA_KEY, JSON.stringify(extras)); } catch (e) {} };
   const extraOf = (code, i) => (extras[code] && extras[code][i]) || null;
   // who a document for all workers names (the payroll insurance, the social security declaration,
   // the emergency designations): by document, the workers on it. Until a new one is read, the ones on
   // file name everyone who was on the list before (not who joined since); the designations, seven
-  const LISTS_KEY = 'cm-wk-lists' + (PERSONA !== 'miguel' ? '-' + PERSONA : '');
+  const LISTS_KEY = 'cm-wk-lists' + SUF;
   const lists = (() => { try { return JSON.parse(sessionStorage.getItem(LISTS_KEY) || '{}') || {}; } catch (e) { return {}; } })();
   const saveList = (code, who) => { lists[code] = who; try { sessionStorage.setItem(LISTS_KEY, JSON.stringify(lists)); } catch (e) {} };
   const DESIGNATED = { 0: 'first aid', 7: 'first aid', 16: 'first aid', 23: 'first aid', 1: 'firefighting and evacuation', 10: 'firefighting and evacuation', 20: 'firefighting and evacuation' };
@@ -208,10 +228,10 @@ window.DOC_MODEL = (() => {
     return i < CREW_BASE;
   };
   // the worker register a site keeps (Registo de trabalhadores): the last one ALMA read, { file, on, n }
-  const REG_KEY = 'cm-wk-register' + (PERSONA !== 'miguel' ? '-' + PERSONA : '');
+  const REG_KEY = 'cm-wk-register' + SUF;
   const register = () => { try { return JSON.parse(sessionStorage.getItem(REG_KEY) || 'null'); } catch (e) { return null; } };
   const saveRegister = (r) => { try { sessionStorage.setItem(REG_KEY, JSON.stringify(r)); } catch (e) {} };
-  const EQUIPMENT = WM ? WM_EQUIPMENT : [
+  const EQUIPMENT = ORG ? [] : WM ? WM_EQUIPMENT : [
     ['Excavator &middot; CAT 320', 'EQ&#8209;014'], ['Tower crane &middot; Liebherr 1060', 'EQ&#8209;002'],
     ['Scissor lift &middot; Genie GS&#8209;1932', 'EQ&#8209;021'], ['Welding set &middot; Lincoln 210', 'EQ&#8209;033'],
     ['Concrete mixer &middot; CM&#8209;500', 'EQ&#8209;009 &middot; built 1991'], ['Plate compactor &middot; CP&#8209;120', 'EQ&#8209;041'],
@@ -222,24 +242,24 @@ window.DOC_MODEL = (() => {
   // machines added from an equipment register ALMA read (js/doc-upload.js): { type, brand, model,
   // serial, year, ref, owned, on }, at the end of the list, with what the register said of them
   const EQ_BASE = EQUIPMENT.length;
-  const EQ_KEY = 'cm-eq-added' + (PERSONA !== 'miguel' ? '-' + PERSONA : '');
+  const EQ_KEY = 'cm-eq-added' + SUF;
   const eqAdded = (() => { try { return JSON.parse(sessionStorage.getItem(EQ_KEY) || '[]') || []; } catch (e) { return []; } })();
   if (PERSONA !== 'beatriz') eqAdded.forEach((m) => EQUIPMENT.push([`${m.type}${m.brand || m.model ? ` &middot; ${[m.brand, m.model].filter(Boolean).join(' ')}` : ''}`, m.ref || `Serial ${esc(m.serial || '')}`]));
   const saveMachines = (list) => { try { sessionStorage.setItem(EQ_KEY, JSON.stringify(eqAdded.concat(list))); } catch (e) {} };
   // machines archived from their own page (js/company-details.js), { machine: the day }: off the list
   // and every site, their documents kept read-only, and back with Unarchive (as workers are)
-  const EQARCH_KEY = 'cm-eq-archived' + (PERSONA !== 'miguel' ? '-' + PERSONA : '');
+  const EQARCH_KEY = 'cm-eq-archived' + SUF;
   const eqArch = (() => { try { return JSON.parse(sessionStorage.getItem(EQARCH_KEY) || '{}') || {}; } catch (e) { return {}; } })();
   const saveEqArchive = (i, day) => { if (day) eqArch[i] = day; else delete eqArch[i]; try { sessionStorage.setItem(EQARCH_KEY, JSON.stringify(eqArch)); } catch (e) {} };
   // the equipment register (Registo de equipamentos): the last one ALMA read, { file, on, n }
-  const EQREG_KEY = 'cm-eq-register' + (PERSONA !== 'miguel' ? '-' + PERSONA : '');
+  const EQREG_KEY = 'cm-eq-register' + SUF;
   const eqRegister = () => { try { return JSON.parse(sessionStorage.getItem(EQREG_KEY) || 'null'); } catch (e) { return null; } };
   const saveEqRegister = (r) => { try { sessionStorage.setItem(EQREG_KEY, JSON.stringify(r)); } catch (e) {} };
   // the products and materials a company supplies or uses, one per row in Products and materials.
   // Miguel's: what his crews build with (the catalog's Product profile form: commercial name,
   // manufacturer, reference, family, harmonised standard), and what the product list's optional
   // documents are about (js/product-docs.js)
-  const PR_BASE_M = WM ? WM_PRODUCTS : [
+  const PR_BASE_M = ORG ? [] : WM ? WM_PRODUCTS : [
     ['Portland cement CEM II/A&#8209;L 42.5R', 'Secil', 'CEM II/A&#8209;L 42.5R', 'Cement', 'EN 197&#8209;1', { ceMarked: true, notifiedBody: true, hazardous: true, cbam: true }],
     ['Ready&#8209;mix concrete C30/37', 'Bet&atilde;o Liz', 'C30/37 XC2 S3', 'Concrete', 'EN 206', { hazardous: true, batch: true }],
     ['Reinforcing steel A500 NR SD', 'Megasa', 'A500 NR SD &Oslash;12', 'Steel', 'LNEC E 460', { cbam: true, batch: true }],
@@ -255,16 +275,16 @@ window.DOC_MODEL = (() => {
   ];
   // products added from a product list ALMA read (js/doc-upload.js): { name, maker, ref, family, code, on },
   // at the end of the list, with what the list said of them
-  const PR_KEY = 'cm-pr-added' + (PERSONA !== 'miguel' ? '-' + PERSONA : '');
+  const PR_KEY = 'cm-pr-added' + SUF;
   const prAdded = (() => { try { return JSON.parse(sessionStorage.getItem(PR_KEY) || '[]') || []; } catch (e) { return []; } })();
   const saveProducts = (list) => { try { sessionStorage.setItem(PR_KEY, JSON.stringify(prAdded.concat(list))); } catch (e) {} };
   // the product list (Lista de materiais): the last one ALMA read, { file, on, n }
-  const PRREG_KEY = 'cm-pr-register' + (PERSONA !== 'miguel' ? '-' + PERSONA : '');
+  const PRREG_KEY = 'cm-pr-register' + SUF;
   const prRegister = () => { try { return JSON.parse(sessionStorage.getItem(PRREG_KEY) || 'null'); } catch (e) { return null; } };
   const savePrRegister = (r) => { try { sessionStorage.setItem(PRREG_KEY, JSON.stringify(r)); } catch (e) {} };
   // products archived from their own page (js/company-details.js), { product: the day }: off the list
   // and every site, their documents kept read-only, and back with Unarchive (as machines are)
-  const PRARCH_KEY = 'cm-pr-archived' + (PERSONA !== 'miguel' ? '-' + PERSONA : '');
+  const PRARCH_KEY = 'cm-pr-archived' + SUF;
   const prArch = (() => { try { return JSON.parse(sessionStorage.getItem(PRARCH_KEY) || '{}') || {}; } catch (e) { return {}; } })();
   const savePrArchive = (i, day) => { if (day) prArch[i] = day; else delete prArch[i]; try { sessionStorage.setItem(PRARCH_KEY, JSON.stringify(prArch)); } catch (e) {} };
   const PR_BASE = PR_BASE_M.length;
@@ -606,23 +626,6 @@ window.DOC_MODEL = (() => {
     return { country: o.country || 'PT', sector: construction ? 'construction' : 'other', entityType: o.people === '0' ? 'self_employed' : 'company',
       employees: n != null ? n : 10, services: construction ? ['construction_work'] : [], equipmentCount: o.ownEquipment === false ? 0 : 1, usClients: false };
   };
-  // the test user (register.html): its company starts empty, like one just added, and is wiped on log out
-  const TEST_ORG = (() => {
-    try {
-      const p = JSON.parse(sessionStorage.getItem('cm-person') || 'null') || {};
-      if (!/^test@c-more\.test$/i.test(p.email || '')) return null;
-      return { id: 'home', name: 'Your company', country: p.country || 'PT', sector: 'Construction', tax: p.nipc || '', state: 'empty' };
-    } catch (e) { return null; }
-  })();
-  const ORG = (() => {
-    try {
-      const id = JSON.parse(sessionStorage.getItem('cm-org') || 'null') || JSON.parse(localStorage.getItem('cm-last-org-' + PERSONA) || 'null');
-      // the test user's own company (register.html) is a new one too: it has only what it uploads to ALMA
-      if ((!id || id === 'home') && TEST_ORG) return TEST_ORG;
-      if (!id || id === 'home') return null;
-      return (JSON.parse(localStorage.getItem('cm-orgs-' + PERSONA) || '[]') || []).find((o) => o.id === id) || null;
-    } catch (e) { return null; }
-  })();
   const COUNTRY_NAME = { PT: 'Portugal (EU)', ES: 'Spain (EU)', FR: 'France (EU)', DE: 'Germany (EU)', IT: 'Italy (EU)', NL: 'Netherlands (EU)', BE: 'Belgium (EU)', IE: 'Ireland (EU)', US: 'United States' };
   if (ORG) {
     const guided = (() => { try { return JSON.parse(sessionStorage.getItem('cm-guided-' + ORG.id) || 'null') || {}; } catch (e) { return {}; } })();
@@ -632,7 +635,7 @@ window.DOC_MODEL = (() => {
       company: esc(ORG.name), profile: profileOf(ORG),
       line: [COUNTRY_NAME[ORG.country] || ORG.countryName || ORG.country, ORG.sector === 'Other' ? ORG.sectorOther || 'Other' : ORG.sector, SIZE[ORG.size] || (ORG.people ? ORG.people + ' people' : '')].filter(Boolean).map(esc).join(' &middot; '),
       facts: ORG.tax ? { 'tax number|nipc': esc(ORG.tax) } : {},
-      records: { workers: [], equipment: [], products: [] }, state, perRecord: {}, archive: [],
+      records: { workers: PERSON, equipment: MACHINE, products: PRODUCT }, state, perRecord: {}, archive: [],
     };
   }
   const D = DEMO[ORG ? 'added' : PERSONA];
@@ -708,18 +711,19 @@ window.DOC_MODEL = (() => {
   if (window.CM_EQUIPMENT_FACTS && R.FACTS) Object.assign(R.FACTS, window.CM_EQUIPMENT_FACTS);
   if (window.CM_PRODUCT_FACTS && R.FACTS) Object.assign(R.FACTS, window.CM_PRODUCT_FACTS);
   const DOCS = [];
-  shown.forEach(({ doc: c, ask }) => {
+  const build = ({ doc: c, ask }, forceKind) => {
     const area = c.category;
     // a company added in this session has no worker or machine records yet: what it uploaded for
     // its workers or machines is one document each, not a roster
-    const kind = ORG ? null : LEVEL_OF[c.level];
+    // (once it has added some, each one's documents are its own, as the demo company's are)
+    const kind = forceKind || (ORG && !(LEVEL_OF[c.level] && D.records[LEVEL_OF[c.level]].length) ? null : LEVEL_OF[c.level]);
     const st = D.state[c.code];
     const base = { id: DOCS.length, code: c.code, name: en(c.name), section: en(c.section), area, cat: c, ask,
       requirement: LBL.requirement[c.requirement], req: c.requirement, sharing: LBL.sharing[c.sharing], level: c.level };
     let doc;
     // a company added in this session: in Company, everything its setup asks for, uploaded or not;
     // anywhere else, only what it has uploaded and accepted
-    if (ORG && !D.state[c.code] && !(area === 'company' && (REGS.has(c.code) || optOf[c.code]))) return;
+    if (ORG && !kind && !D.state[c.code] && !(area === 'company' && (REGS.has(c.code) || optOf[c.code]))) return;
     if (kind) {
       // one per worker, machine or product: the rules say which records it covers
       const all = D.records[kind].map((r, i) => Object.assign({ i }, r));
@@ -759,7 +763,15 @@ window.DOC_MODEL = (() => {
     // optional ones keep their section from the list, next to the required ones of that section)
     doc.group = doc.status === 'notrequested' ? 'On client request' : area === 'company' ? doc.section
       : c.requirement === 'optional' && !['per_worker', 'per_equipment', 'per_product'].includes(c.level) ? 'Optional' : BY_LEVEL[c.level] || doc.section;
-    DOCS.push(doc);
+    return doc;
+  };
+  // what each worker, machine or product would be asked for, for a company that has none of them
+  // yet: the slots ALMA files the documents of the first one it adds (js/doc-upload.js), not shown
+  const SPARE = [];
+  shown.forEach((x) => {
+    const lv = LEVEL_OF[x.doc.level];
+    if (ORG && lv && !D.records[lv].length) { const sp = build(x, lv); if (sp) { sp.id = -1 - SPARE.length; if (sp.status === 'na') { sp.status = 'missing'; sp.note = ''; } SPARE.push(sp); } }
+    const doc = build(x); if (doc) { doc.id = DOCS.length; DOCS.push(doc); }
   });
   // replaced versions, kept read-only for audit
   D.archive.forEach(([code, version, replaced]) => {
@@ -945,5 +957,5 @@ window.DOC_MODEL = (() => {
     if (/\d{4}/.test(t)) return `<span class="cm-exp"><b>${esc(t)}</b></span>`;
     return `<span class="cm-exp is-note">${esc(t)}</span>`;
   };
-  return { admissionOf, saveEqArchive, savePrArchive, saveProducts, PR_BASE, PRODUCT, prRegister, savePrRegister, saveMachines, EQ_BASE, eqRegister, saveEqRegister, saveId, idOf, saveExtra, extraOf, saveList, listedOn, DESIGNATED, register, saveRegister, saveLater, CREW_BASE, versionsOf, allVersionsOf, seenBy, expHtml, ORG, profileOf, companyOptional, saveDoc, saveRecord, saveCrew, crew, needing, URGENCY, CAT, R, LBL, en, esc, byCode, MONTHS, PERSONA, WORKERS, EQUIPMENT, PRODUCTS, NONEU, SPECIAL_RISK, OPERATORS, STREETS, SITES, nif, PERSON, RENTALS, MACHINE, DEMO, D, PROFILE, STATUS, STATUSES, RANK, counted, worstOf, AREA_META, LEVEL_OF, NOUN, BY_LEVEL, recordName, recordSub, recordTag, issuerOf, refOf, shown, DOCS, AREAS, AREA_TITLE, TAIL, GROUPS_OF, isOk, isPend, isBad, fold, textOf, NA_KEY, naMarks, saveNa, me, corrected: () => `Corrected by ${me === "You" ? "you" : esc(me)}`, today, NA_REASONS, reasonsFor, canNa, markNa, undoNa, DATA };
+  return { SPARE, admissionOf, saveEqArchive, savePrArchive, saveProducts, PR_BASE, PRODUCT, prRegister, savePrRegister, saveMachines, EQ_BASE, eqRegister, saveEqRegister, saveId, idOf, saveExtra, extraOf, saveList, listedOn, DESIGNATED, register, saveRegister, saveLater, CREW_BASE, versionsOf, allVersionsOf, seenBy, expHtml, ORG, profileOf, companyOptional, saveDoc, saveRecord, saveCrew, crew, needing, URGENCY, CAT, R, LBL, en, esc, byCode, MONTHS, PERSONA, WORKERS, EQUIPMENT, PRODUCTS, NONEU, SPECIAL_RISK, OPERATORS, STREETS, SITES, nif, PERSON, RENTALS, MACHINE, DEMO, D, PROFILE, STATUS, STATUSES, RANK, counted, worstOf, AREA_META, LEVEL_OF, NOUN, BY_LEVEL, recordName, recordSub, recordTag, issuerOf, refOf, shown, DOCS, AREAS, AREA_TITLE, TAIL, GROUPS_OF, isOk, isPend, isBad, fold, textOf, NA_KEY, naMarks, saveNa, me, corrected: () => `Corrected by ${me === "You" ? "you" : esc(me)}`, today, NA_REASONS, reasonsFor, canNa, markNa, undoNa, DATA };
 })();

@@ -40,7 +40,7 @@
   const f = { step: 1, id: '', name: '', client: '', people: [{ role: 'Project manager', who: me.email || '', name: '', email: '', errs: {} }], country: 'Portugal', district: '', address: '', start: '', end: '', sups: [], pick: [], errs: {}, q: '', open: false };
 
   const css = `
-.np-card { display: flex; flex-direction: column; gap: 1.25rem; padding: 1.75rem; max-width: 52rem; }
+.np-card { display: flex; flex-direction: column; gap: 1.25rem; padding: 1.75rem; }
 .np-card-h { display: flex; flex-direction: column; gap: 0.25rem; }
 .np-card-h h2 { font-size: 1.375rem; font-weight: 600; letter-spacing: -0.01em; }
 .np-card-h p { font-size: 0.9375rem; max-width: 40rem; }
