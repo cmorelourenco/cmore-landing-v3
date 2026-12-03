@@ -46,7 +46,7 @@ window.CMAlmaJob = (() => {
   const st = document.createElement('style'); st.textContent = css; (document.head || document.documentElement).appendChild(st);
 
   // kept per person: Miguel's under the plain key, Beatriz's and Walmart's (the hidden test user) apart
-  const sfx = () => ({ beatriz: '-beatriz', walmart: '-walmart', ajlee: '-ajlee' }[document.documentElement.dataset.persona] || '');
+  const sfx = () => ({ beatriz: '-beatriz', walmart: '-walmart', ajlee: '-ajlee', guest: '-guest' }[document.documentElement.dataset.persona] || '');
   const KEY = () => 'cm-alma-job' + sfx();
   const get = () => { try { return JSON.parse(sessionStorage.getItem(KEY())) || null; } catch (e) { return null; } };
   const save = (job) => { try { sessionStorage.setItem(KEY(), JSON.stringify(job)); } catch (e) {} };

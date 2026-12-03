@@ -9,7 +9,7 @@
    Loaded before each page's notifications script, so its entries are counted like the others.
    window.CMConsents: pending(), forDoc(code), answer(id, yes), hrefOf(request), single(request). */
 window.CMConsents = (() => {
-  const P = window.CO_PROFILE; if (!P) return null;
+  const P = window.CO_PROFILE; if (!P || document.documentElement.dataset.persona === 'guest') return null; // (the supplier user has no company profile here)
   const persona = ({ beatriz: 'beatriz', walmart: 'walmart', ajlee: 'ajlee' }[document.documentElement.dataset.persona] || 'miguel');
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const RKEY = 'cm-consent-read-' + persona;

@@ -104,7 +104,7 @@
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
   // ---- Uncategorized documents: the store -------------------------------------------------------------
-  const KEY = 'cm-uncat' + (DM.ORG ? '-' + DM.ORG.id : '') + (DM.PERSONA !== 'miguel' ? '-' + DM.PERSONA : '');
+  const KEY = 'cm-uncat' + (DM.ORG ? '-' + DM.ORG.id : '') + (DM.PERSONA !== 'miguel' ? '-' + DM.PERSONA : '') + (document.documentElement.dataset.persona === 'guest' ? '-guest' : ''); // (the supplier user's apart)
   const load = () => { try { return JSON.parse(sessionStorage.getItem(KEY) || '[]') || []; } catch (e) { return []; } };
   const save = (l) => { try { sessionStorage.setItem(KEY, JSON.stringify(l)); } catch (e) {} document.dispatchEvent(new CustomEvent('cm-uncat')); };
   const list = () => load();
@@ -116,7 +116,7 @@
   // couldn't place, to sort on Documents. Once per session, so the ones he files stay filed
   const SEED_KEY = KEY + '-seeded';
   const signedIn = (() => { try { return !!JSON.parse(sessionStorage.getItem('cm-person') || 'null'); } catch (e) { return false; } })();
-  if (DM.PERSONA === 'miguel' && !DM.ORG && signedIn && !sessionStorage.getItem(SEED_KEY)) {
+  if (DM.PERSONA === 'miguel' && document.documentElement.dataset.persona !== 'guest' && !DM.ORG && signedIn && !sessionStorage.getItem(SEED_KEY)) {
     try {
       sessionStorage.setItem(SEED_KEY, '1');
       const l = load(), seed = [

@@ -5,7 +5,7 @@
    rest. What you've read is kept for the tab, per person.
    Loaded after js/consent-notify.js and before each page's notifications script, so it is counted. */
 (() => {
-  const P = window.CO_PROFILE; if (!P || !P.subsMissing) return;
+  const P = window.CO_PROFILE; if (!P || !P.subsMissing || document.documentElement.dataset.persona === 'guest') return; // (nor here)
   const persona = ({ beatriz: 'beatriz', walmart: 'walmart', ajlee: 'ajlee' }[document.documentElement.dataset.persona] || 'miguel');
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const RKEY = 'cm-profile-note-read-' + persona;

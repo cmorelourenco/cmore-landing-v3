@@ -17,6 +17,9 @@
   if (document.documentElement.dataset.persona === 'beatriz') { location.replace('my-company.html?filled#products'); return; }
   // the hidden test users (Walmart, AJ Lee) have no projects
   if (['walmart', 'ajlee'].includes(document.documentElement.dataset.persona)) { location.replace('my-company.html?filled'); return; }
+  // the supplier user (a project shared with it by link): that project only, and only its part of it
+  const GUEST = document.documentElement.dataset.persona === 'guest';
+  if (GUEST && new URLSearchParams(location.search).get('id') !== PJ.GUEST_ID) { location.replace(`project.html?id=${PJ.GUEST_ID}`); return; }
 
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const hash = (t) => { let h = 0; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return Math.abs(h); };
@@ -28,7 +31,7 @@
   const fmt = (d) => `${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}`;
   const addM = (d, m) => { const x = new Date(d); x.setMonth(x.getMonth() + m); return x; };
   const today = () => fmt(new Date());
-  const ME = 'CCER Construções';
+  const ME = GUEST ? 'Caixilharia Ribeiro' : 'CCER Construções'; // (the supplier user's company, js/company-switcher.js)
 
   const id = new URLSearchParams(location.search).get('id');
   const p = PJ.all().find((x) => x.id === id);
@@ -77,6 +80,7 @@
 .pjp-tbl tbody tr.is-link:hover, .pjp-tbl tbody tr.is-link:focus-visible { background: var(--color-light-beige); }
 .pjp-tbl .w { font-size: 0.8125rem; color: var(--color-ink-subtle); }
 .pjp-tbl td .co-badge + .d { margin-top: 0.25rem; }
+.pjp-tbl .pjs-st { display: inline-flex; align-items: center; justify-content: flex-end; gap: 0.5rem; }
 .pjp-tbl .pjp-x { text-align: right; white-space: nowrap; }
 .pjp-in { width: 100%; height: 2.25rem; padding: 0 0.75rem; border: 1px solid var(--color-line); border-radius: 0.5rem; background: var(--color-surface); font: inherit; font-size: 0.875rem; color: var(--color-ink); }
 select.pjp-in { appearance: none; padding-right: 2rem; cursor: pointer;
@@ -159,6 +163,17 @@ select.pjp-in { appearance: none; padding-right: 2rem; cursor: pointer;
 .pjp-pick .n { display: block; font-size: 0.875rem; font-weight: 500; }
 .pjp-pick .d { display: block; font-size: 0.8125rem; color: var(--color-ink-subtle); }
 .pjp-dq { margin-bottom: 0.875rem; }
+.shr-sec + .shr-sec { margin-top: 2rem; padding-top: 1.75rem; border-top: 1px solid var(--color-line); }
+.shr-sec > h4 { margin: 0 0 0.25rem; }
+.shr-sec > p { margin: 0 0 1rem; font-size: 0.875rem; color: var(--color-ink-subtle); }
+/* the suppliers scroll on their own, so the emails stay in sight */
+.shr-sec .pjp-pick { max-height: 18rem; overflow-y: auto; padding: 0.125rem; }
+.shr-mail { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; min-height: 2.75rem; padding: 0.375rem 0.5rem; border: 1px solid var(--color-line); border-radius: 0.75rem; background: var(--color-surface); cursor: text; }
+.shr-mail:focus-within { border-color: var(--color-ink-subtle); }
+.shr-mail .sty-pill.is-bad { background: var(--color-critical-subtle, #fbe9e7); color: var(--color-critical); }
+.shr-in { flex: 1 1 12rem; min-width: 8rem; height: 1.875rem; padding: 0 0.375rem; border: 0; background: transparent; font: inherit; font-size: 0.875rem; color: var(--color-ink); outline: none; }
+.shr-hint { margin: 0.5rem 0 0; font-size: 0.8125rem; color: var(--color-ink-subtle); }
+.shr-hint.is-err { color: var(--color-critical); }
 /* the drawer's footer line when it can't go on (nothing picked): the error red */
 .docd-foot .pjp-err { color: var(--color-critical); font-weight: 500; }
 .docd-foot .btn[aria-disabled="true"] { background: var(--color-mid-beige); border-color: transparent; color: var(--color-sand-500); box-shadow: none; cursor: not-allowed; transform: none; }
@@ -483,6 +498,17 @@ select.pjp-in { appearance: none; padding-right: 2rem; cursor: pointer;
           ${fact('Owner', ME, p.isNew ? `Started by ${esc(p.owner || 'you')}${p.on ? ` on ${esc(p.on)}` : ''}` : 'You run the site')}
         </dl>
         ${people.length ? `<div class="pjh-people" aria-label="People on this project"><ul>${pplCards(people)}</ul></div>` : ''}`;
+    } else if (GUEST) {
+      head.innerHTML = `<span class="eyebrow">Shared with you by ${esc(nb(p.client))}</span>
+        <div class="pjh-id"><h1 class="co-name">${esc(p.name)}</h1></div>
+        <dl class="pjh-facts">
+          ${fact('Project ID', esc(p.id))}
+          ${fact('Client', esc(nb(p.forClient)))}
+          ${fact('Region', esc(p.region))}
+          ${dates()}
+          ${fact('Status', PJ.statusHtml(p), PJ.statusOf(p) === 'hold' ? `${esc(nb(p.client))} put it on hold` : '')}
+          ${fact('Shared by', esc(nb(p.client)), 'Who runs the works')}
+        </dl>`;
     } else {
       head.innerHTML = `<span class="eyebrow">You supply ${esc(nb(p.client))}</span>
         <div class="pjh-id"><h1 class="co-name">${esc(p.name)}</h1></div>
@@ -569,6 +595,7 @@ select.pjp-in { appearance: none; padding-right: 2rem; cursor: pointer;
   };
   head.addEventListener('click', (e) => {
     if (e.target.closest('[data-pj-edit]')) { editHead(); return; }
+    if (e.target.closest('[data-pj-share]')) { openShareProject(); return; }
     if (e.target.closest('[data-pj-ppl]')) { editSupPeople(); return; }
     if (e.target.closest('[data-pje-add]')) { pplSync(); const used = new Set(eppl.map((y) => y.role)); eppl.push({ role: PROLES.find((r) => !used.has(r)) || PROLES[0], v: '' }); pplPaint(); const w = head.querySelector(`[data-pp-who="${eppl.length - 1}"]`); if (w) w.focus(); return; }
     const rmP = e.target.closest('[data-pp-rm]'); if (rmP) { pplSync(); eppl.splice(+rmP.dataset.ppRm, 1); pplPaint(); const a = head.querySelector('[data-pje-add]'); if (a) a.focus(); return; }
@@ -883,7 +910,29 @@ select.pjp-in { appearance: none; padding-right: 2rem; cursor: pointer;
   const supMineTable = () => {
     const l = supMine(); PJD['pj-sup'] = l.map(supDrawer);
     return `<div class="co-card co-tbl-card"><table class="co-tbl pjp-tbl pjs-tbl" data-tq-for="pj-sup"><thead><tr><th style="width:52%">Document</th><th style="width:24%">Expiration date</th><th style="width:24%">Status</th></tr></thead><tbody>
-      ${l.map((d, k) => `<tr${docTr('pj-sup', k, d)}><td><span class="n">${esc(d.name)}</span><span class="d">${esc(d.section)}</span></td><td>${d.status === 'missing' ? '<span class="cd-dash">&mdash;</span>' : esc(d.valid)}</td><td><span class="co-badge ${(DOC_ST[d.status] || DOC_ST.missing)[1]}">${(DOC_ST[d.status] || DOC_ST.missing)[0]}</span></td></tr>`).join('')}</tbody></table></div>`;
+      ${l.map((d, k) => `<tr${docTr('pj-sup', k, d)}><td><span class="n">${esc(d.name)}</span><span class="d">${esc(d.section)}${d.code === TPL ? ` &middot; from ${esc(nb(p.client))}: download it, sign it and drop it on ALMA` : ''}</span></td><td>${d.status === 'missing' ? '<span class="cd-dash">&mdash;</span>' : esc(d.valid)}</td><td>${d.code === TPL ? `<span class="pjs-st"><button type="button" class="cd-up pjs-tpl" data-pj-tpl>${DL_I}<span>Download</span></button>` : ''}<span class="co-badge ${(DOC_ST[d.status] || DOC_ST.missing)[1]}">${(DOC_ST[d.status] || DOC_ST.missing)[0]}</span>${d.code === TPL ? '</span>' : ''}</td></tr>`).join('')}</tbody></table></div>`;
+  };
+  // the safety plan's adherence declaration is the owner's form: the supplier downloads it, signs it, and
+  // gives it back on ALMA. Prototype: a one-page PDF of the form, with the project filled in
+  const TPL = 'PJ-03';
+  const DL_I = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>';
+  const tplPdf = () => {
+    const tx = (t) => String(t).replace(/[\u2010-\u2015\u2212]/g, '-').replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\u00a0/g, ' ').split('')
+      .map((c) => { const n = c.charCodeAt(0); return n === 40 || n === 41 || n === 92 ? '\\' + c : n >= 32 && n < 127 ? c : n < 256 ? '\\' + n.toString(8).padStart(3, '0') : '?'; }).join('');
+    const who = nb(p.client), L = [[18, 'Safety Plan Adherence Declaration'], [11, 'Declaração de adesão ao Plano de Segurança e Saúde'], [11, ''],
+      [11, `Project: ${p.name} (${p.id})`], [11, `Issued by: ${who}, who runs the works`], [11, ''],
+      [11, 'The company below declares it has received the Health and Safety Plan for this project,'], [11, 'has read it, and will follow it in all the work it does on site.'], [11, ''],
+      [11, 'Company: ______________________________________________'], [11, 'Tax number: ___________________________________________'],
+      [11, 'Name of who signs: ____________________________________'], [11, 'Role: _________________________________________________'],
+      [11, 'Date: ____ / ____ / ________      Signature: ______________________'], [11, ''],
+      [9, `Sign it and give it back to ${who} on C-MORE: drop it on ALMA, on the project's page.`]];
+    let y = 780; const body = L.map(([sz, t], k) => { y -= k ? (sz > 11 ? 30 : 22) : 0; return `BT /F1 ${sz} Tf 56 ${y} Td (${tx(t)}) Tj ET`; }).join('\n');
+    const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>',
+      `<< /Length ${body.length} >>\nstream\n${body}\nendstream`, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'];
+    let out = '%PDF-1.4\n'; const at = objs.map((o, k) => { const n = out.length; out += `${k + 1} 0 obj\n${o}\nendobj\n`; return n; });
+    const xref = out.length; out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${at.map((n) => String(n).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([out], { type: 'application/pdf' })), download: `Safety-Plan-Adherence-Declaration-${p.id}.pdf` });
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   };
   const supUp = () => !!(window.CMUpload && window.CMUpload.can(`pj:${p.id}`));
   const supSection = () => {
@@ -896,6 +945,25 @@ select.pjp-in { appearance: none; padding-right: 2rem; cursor: pointer;
         <span class="co-drop-w"><span class="eyebrow">ALMA</span><span class="co-drop-t">Drop your documents for this project on me.</span><span class="co-muted co-drop-s">The subcontract, the site activity declaration, the safety plan adherence, the RAMS, the insurance. I read each one, check it and file it below. <a href="#" data-pjs-browse>Or browse on your device</a></span></span></div>` : ''}
       <div id="pjs-mine">${supMineTable()}</div></section>`;
   };
+  // ---- the supplier user's page: what the project asks of it (ALMA files them, as above), and the
+  // project's own papers its owner shares with every supplier on it (js/project-req.js shared) ----
+  const sharedDocs = () => (RQ && RQ.sharedDocs ? RQ.sharedDocs(p) : []);
+  const sharedDrawer = (d) => ({ name: d.name, code: d.code, own: false, status: d.status, tag: `<span class="co-badge ${DOC_ST[d.status][1]}">${DOC_ST[d.status][0]}</span>`, valid: /^\d/.test(d.exp || '') ? d.exp : '',
+    read: d.file ? () => ({ file: d.file, issuer: d.by, fields: [['Holder', 'Text', p.client], ['Reference number', 'Text', d.ref], ['Issued by', 'Text', d.by], ['Issue date', 'Date', d.issued], ['Expiry date', 'Date', d.exp]]
+      .filter(([, , v]) => v && v !== '—').map(([name, type, value]) => ({ name, type, value })) }) : null, conf: d.file && d.conf != null ? d.conf : null,
+    holder: { name: p.client, id: 'owner' }, bar: `Shared with you by ${nb(p.client)}`, section: d.section, desc: d.desc, legal: d.legal,
+    factsTitle: 'On this project', facts: [['Project', esc(p.name)], ['Shared by', esc(nb(p.client))], ['Seen by', 'Every supplier on the project'], ['Valid', esc(d.exp || '—')]] });
+  const sharedTable = () => {
+    const l = sharedDocs(); PJD['pj-shared'] = l.map(sharedDrawer);
+    return `<div class="co-card co-tbl-card"><table class="co-tbl pjp-tbl pjs-tbl" data-tq-for="pj-shared"><thead><tr><th style="width:52%">Document</th><th style="width:24%">Expiration date</th><th style="width:24%">Status</th></tr></thead><tbody>
+      ${l.length ? l.map((d, k) => `<tr${docTr('pj-shared', k, d)}><td><span class="n">${esc(d.name)}</span><span class="d">${esc(d.section)}</span></td><td>${esc(d.exp || '—')}</td><td><span class="co-badge ${DOC_ST[d.status][1]}">${DOC_ST[d.status][0]}</span></td></tr>`).join('')
+        : `<tr><td colspan="3" class="pjp-none co-tbl-empty"><b>Nothing shared yet.</b>${esc(nb(p.client))} shares the project&rsquo;s own documents here.</td></tr>`}</tbody></table></div>`;
+  };
+  const guestBody = () => `<p class="pjp-note is-new">${BELL}<span><b>${esc(nb(p.client))} shared this project with you.</b> Add the documents it asks of you for ${esc(p.name)}: drop them on ALMA and she reads, checks and files each one.</span></p>
+    ${supSection()}
+    <section class="pjo-sec pjs-mine"><div class="co-sub-head co-sub-head-top"><h3 class="eyebrow">${esc(nb(p.client))}</h3></div>
+      <div class="co-sec-head co-sec-head-stack"><h2 class="co-h-l">Shared with every supplier</h2><p class="co-muted">The project&rsquo;s own documents ${esc(nb(p.client))} shares with all its suppliers on ${esc(p.name)}. Open one to see it.</p></div>
+      ${sharedTable()}</section>`;
   // ALMA's drawer, with the files dropped (or none: it asks for them); the table follows what she filed
   const supOpen = (files) => { if (!supUp()) return; window.CMUpload.open(`pj:${p.id}`, { files: files ? [...files] : [], onSaved: () => { paint(); } }); };
   const supCss = () => {
@@ -1091,6 +1159,7 @@ table[data-tq-for] th.c .cd-sort { justify-content: center; }
   const panel = () => (own ? OWNER : SUPPLIER)[tab]();
   let reqPick = null;
   const paint = (focus) => {
+    if (GUEST) { body.innerHTML = guestBody(); applySort(body); applyTQ(body); if (focus) { const b = body.querySelector(focus); if (b) b.focus({ preventScroll: true }); } return; }
     body.innerHTML = `${segOf()}<div id="pjp-panel" role="tabpanel" aria-labelledby="pjp-t-${tab}">${panel()}</div>`;
     // Documents required: the picker, and Save once something changed
     if (own && tab === 'required' && RQ) {
@@ -1157,6 +1226,67 @@ table[data-tq-for] th.c .cd-sort { justify-content: center; }
     if (pre) pre.forEach((k) => { const c = dw.querySelector(`[data-pick="${CSS.escape(k)}"]`); if (c) c.checked = true; });
     count();
   };
+  // ---- Share project: with suppliers in your ecosystem and/or by email, as many of each as you like ----
+  const EMAIL_RE = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]{2,}$/;
+  let shrMails = [];
+  const shrPill = (m) => `<span class="co-badge b-neu sty-pill${EMAIL_RE.test(m) ? '' : ' is-bad'}"${EMAIL_RE.test(m) ? '' : ' title="Not an email address"'}>${esc(m)}<button type="button" class="sty-x" data-shr-x="${esc(m)}" aria-label="Remove ${esc(m)}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7m0-7l-7 7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button></span>`;
+  const shrCount = () => {
+    if (!dw) return;
+    const sups = dw.querySelectorAll('[data-shr-pick]:checked').length, ok = shrMails.filter((m) => EMAIL_RE.test(m)).length, bad = shrMails.length - ok;
+    const n = dw.querySelector('[data-shr-n]'), go = dw.querySelector('[data-shr-go]'), hint = dw.querySelector('[data-shr-hint]');
+    dw.querySelectorAll('[data-shr-pick]').forEach((c) => c.closest('label').classList.toggle('is-on', c.checked));
+    if (n) n.textContent = sups || ok ? [sups && pl(sups, 'supplier'), ok && pl(ok, 'email')].filter(Boolean).join(' and ') + ' selected' : 'No one selected yet';
+    // nothing yet (or a wrong address): Share looks off (aria-disabled, so a click still reaches us and says why)
+    if (go) go.setAttribute('aria-disabled', String(!(sups || ok) || !!bad));
+    if (n) n.classList.remove('pjp-err');
+    if (hint) { hint.classList.toggle('is-err', !!bad); hint.textContent = bad ? `${bad === 1 ? 'One isn’t an email address' : `${bad} aren’t email addresses`}. Fix or remove ${bad === 1 ? 'it' : 'them'} to share.` : 'Press Enter or a comma after each one. You can paste several at once.'; }
+  };
+  const shrPaint = () => { const b = dw && dw.querySelector('[data-shr-chips]'); if (b) b.innerHTML = shrMails.map(shrPill).join(''); shrCount(); };
+  // what's typed, as addresses: split on commas, semicolons and spaces; each once
+  const shrTake = (inp) => {
+    const add = inp.value.split(/[\s,;]+/).map((x) => x.trim().toLowerCase()).filter(Boolean);
+    if (!add.length) return;
+    add.forEach((m) => { if (!shrMails.includes(m)) shrMails.push(m); });
+    inp.value = ''; shrPaint(); inp.focus();
+  };
+  const openShareProject = () => {
+    dwKind = 'share'; shrMails = [];
+    const sups = (S ? S.list() : []).filter((s) => s.status !== 'invited');
+    const onPj = new Set((own && M ? M.sups.map((s) => s.id) : []).concat(team ? team.subs.map((s) => s.id) : []));
+    const rows = sups.map((s) => `<li><label data-text="${esc(fold(s.name + ' ' + (s.services || []).join(' ') + ' ' + (s.city || '')))}"><input type="checkbox" data-shr-pick="${esc(s.id)}"><span class="t"><span class="n">${esc(nb(s.name))}</span><span class="d">${esc([onPj.has(s.id) ? 'On this project' : (s.services || [])[0], s.city].filter(Boolean).join(' · '))}</span></span></label></li>`).join('');
+    drawer(`Share ${esc(p.name)}`, 'Choose who you share it with: suppliers in your ecosystem, people by email, or both.',
+      `<section class="shr-sec"><h4 class="eyebrow">In your ecosystem</h4><p>Suppliers you work with on C&#8209;MORE. It shows in their Projects.</p>
+        ${rows ? `<label class="co-search pjp-dq">${QI}<input type="search" class="pjp-q" placeholder="Search by name or work" aria-label="Search your suppliers" autocomplete="off"></label><ul class="pjp-pick">${rows}</ul><p class="pjp-none" data-pick-none hidden>Nothing matches that.</p>` : '<p class="pjp-none">No suppliers in your ecosystem yet.</p>'}</section>
+      <section class="shr-sec"><h4 class="eyebrow">By email</h4><p>Anyone else. Each gets an email with a link to the project.</p>
+        <label class="shr-mail" for="shr-in"><span class="sty-pills" data-shr-chips style="display:contents"></span><input id="shr-in" class="shr-in" type="text" inputmode="email" autocomplete="off" placeholder="name@company.com" aria-label="Email addresses" aria-describedby="shr-hint" data-shr-in></label>
+        <p class="shr-hint" id="shr-hint" data-shr-hint></p></section>`,
+      `<span data-shr-n>No one selected yet</span><span class="pjp-foot-r"><button type="button" class="btn btn-quiet btn-sm" data-dx>Cancel</button><button type="button" class="btn btn-primary btn-sm" data-shr-go aria-disabled="true">Share</button></span>`);
+    shrCount();
+  };
+  document.addEventListener('change', (e) => { if (dw && dwKind === 'share' && dw.contains(e.target) && e.target.matches('[data-shr-pick]')) shrCount(); });
+  document.addEventListener('keydown', (e) => {
+    if (!dw || !e.target.matches('[data-shr-in]')) return;
+    if (e.key === 'Enter' || e.key === ',' || e.key === ';' || (e.key === ' ' && e.target.value.trim())) { e.preventDefault(); shrTake(e.target); return; }
+    // Backspace in an empty box takes the last one off
+    if (e.key === 'Backspace' && !e.target.value && shrMails.length) { shrMails.pop(); shrPaint(); }
+  });
+  document.addEventListener('paste', (e) => { if (!dw || !e.target.matches('[data-shr-in]')) return; const t = (e.clipboardData || window.clipboardData).getData('text'); if (!/[\s,;]/.test(t.trim())) return; e.preventDefault(); e.target.value += t; shrTake(e.target); });
+  document.addEventListener('focusout', (e) => { if (dw && e.target.matches('[data-shr-in]') && e.target.value.trim() && !(e.relatedTarget && e.relatedTarget.matches('[data-dx]'))) shrTake(e.target); });
+  document.addEventListener('click', (e) => {
+    if (!dw || dwKind !== 'share' || !dw.contains(e.target)) return;
+    const x = e.target.closest('[data-shr-x]'); if (x) { e.preventDefault(); shrMails = shrMails.filter((m) => m !== x.dataset.shrX); shrPaint(); dw.querySelector('[data-shr-in]').focus(); return; }
+    if (e.target.closest('[data-shr-go]')) {
+      const inp = dw.querySelector('[data-shr-in]'); if (inp.value.trim()) shrTake(inp);
+      if (dw.querySelector('[data-shr-go]').getAttribute('aria-disabled') === 'true') {
+        const n = dw.querySelector('[data-shr-n]'), bad = shrMails.some((m) => !EMAIL_RE.test(m));
+        n.textContent = bad ? 'Fix or remove the addresses in red first' : 'Choose a supplier or add an email first'; n.classList.add('pjp-err'); return;
+      }
+      const names = [...dw.querySelectorAll('[data-shr-pick]:checked')].map((c) => nb(plain(c.closest('label').querySelector('.n').textContent))), mails = shrMails.filter((m) => EMAIL_RE.test(m));
+      close();
+      const who = [names.length && (names.length === 1 ? names[0] : pl(names.length, 'supplier')), mails.length && (mails.length === 1 ? mails[0] : pl(mails.length, 'email'))].filter(Boolean).join(' and ');
+      toast(`${p.name} is shared with ${who}.${names.length ? ` ${names.length === 1 ? `${names[0]} sees it in its Projects.` : `The ${names.length} suppliers see it in their Projects.`}` : ''}${mails.length ? ` ${mails.length === 1 ? `${mails[0]} gets` : `The ${mails.length} addresses each get`} an email with a link to it.` : ''}`);
+    }
+  });
   // step 2, Consents: for each worker picked, the documents this project asks of each worker (set when
   // it was created), and two switches each: share it with the client, let them download it. All off to
   // start with; downloading needs sharing (Download on turns Share on, Share off turns Download off)
@@ -1360,6 +1490,7 @@ table[data-tq-for] th.c .cd-sort { justify-content: center; }
   body.addEventListener('dragleave', (e) => { const d = e.target.closest('#pjs-drop'); if (d && !d.contains(e.relatedTarget)) d.classList.remove('is-over'); });
   body.addEventListener('drop', (e) => { const d = e.target.closest('#pjs-drop'); if (!d) return; e.preventDefault(); d.classList.remove('is-over'); if (e.dataTransfer.files.length) supOpen(e.dataTransfer.files); });
   body.addEventListener('click', (e) => { if (e.target.closest('#pjs-drop')) { e.preventDefault(); supOpen(); } });
+  body.addEventListener('click', (e) => { if (e.target.closest('[data-pj-tpl]')) { e.preventDefault(); tplPdf(); } });
   body.addEventListener('keydown', (e) => { if (e.target.id === 'pjs-drop' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); supOpen(); } });
   // ALMA's drop on the overview (yours): the same drawer, with its four documents
   body.addEventListener('dragover', (e) => { const d = e.target.closest('#pjo-drop'); if (!d) return; e.preventDefault(); d.classList.add('is-over'); });
@@ -1462,6 +1593,7 @@ table[data-tq-for] th.c .cd-sort { justify-content: center; }
   addEventListener('hashchange', () => { if (!curSup && !curWk && tabFromHash() !== tab) go(tabFromHash()); });
 
   if (own) { M = ownerModel(); applyReq(); supCss(); }
+  if (GUEST) { supCss(); paintHead(); paint(); return; }
   // one of your suppliers on it: their page on this project
   const curSup = own && supId ? M.sups.find((x) => x.id === supId) : null;
   if (curSup) { paintSupplier(curSup); return; }

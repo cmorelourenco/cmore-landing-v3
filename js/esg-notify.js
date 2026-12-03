@@ -4,7 +4,7 @@
    entry that is already there at load is counted like the others. Logging out forgets the
    questionnaire along with the rest of the demo session. */
 window.ESG_NOTIFY = (() => {
-  if (!window.ESG) return null;
+  if (!window.ESG || document.documentElement.dataset.persona === 'guest') return null; // (the supplier user has no questionnaire)
   const nt = document.getElementById('nt'), list = nt && nt.querySelector('.nt-list');
   const onPage = !!document.getElementById('qd-stick'); // the questionnaire shows it happening itself
   let item = null;

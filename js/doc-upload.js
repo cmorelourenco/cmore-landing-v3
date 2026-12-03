@@ -297,7 +297,7 @@ window.CMUpload = (() => {
     if (type === 'Passport') return ['Passport', 'CB' + String(100000 + (h * 7) % 899999), fmt(new Date(y + 2 + h % 4, h % 12, 1 + h % 27))];
     return ['Citizen card', `${String(10000000 + (h * 7919) % 89999999).slice(0, 8)} ${h % 10} ZZ${h % 9}`, fmt(new Date(y + 3 + h % 6, (h * 5) % 12, 1 + h % 27))];
   };
-  const identify = (files, pool) => {
+  const identify = (files, pool, adding) => {
     const people = [], byKey = {}, here = activeWorkers(), everyone = here.map((x) => plain(x.p.name));
     const wDrop = pool.some((sl) => sl.d && sl.d.area === 'workers');
     // dropped among machines' documents (and not workers'): the machines on them, the same way
@@ -327,10 +327,14 @@ window.CMUpload = (() => {
       const F = (US ? [who('Tasha Williams', 'Stocker'), who('Kayla Brown', 'Cashier'), who('Andre Jackson', 'Forklift operator'), who('Andre Lamar Jackson', '')]
         : [who('Ana Ribeiro', 'Laborer'), who('Joana Matos', 'Electrician'), who('Carina Silva', 'Painter'), who('Carina Maria Silva', '')])
         .concat(here.length ? [2, 7].map((i) => here.find((x) => x.i === i) || here[i % here.length]).filter((x, j, a) => a.indexOf(x) === j).map(known) : []);
-      const per = files.map((f, k) => { const q = F[k % F.length]; q.files.push(k); return { people: [q] }; });
+      // Prototype: adding workers, one file she can't tell whose it is (one with no name on it if
+      // there is one, else the last): it's for the user to say, among the workers she found
+      const noName = files.map((f, k) => k).filter((k) => !nameIn(files[k])), lost = adding === 'workers' && files.length ? (noName.length ? noName[noName.length - 1] : files.length - 1) : -1;
+      let n = 0;
+      const per = files.map((f, k) => { if (k === lost) return { people: [] }; const q = F[n++ % F.length]; q.files.push(k); return { people: [q] }; });
       const fr = people.filter((q) => q.i == null), unsure = [];
       fr.forEach((a, x) => fr.slice(x + 1).forEach((b) => { const wa = fold(a.name).split(/\s+/), wb = fold(b.name).split(/\s+/); if (wa[0] === wb[0] && wa[wa.length - 1] === wb[wb.length - 1]) unsure.push({ a, b, decision: null }); }));
-      return { people, per, unsure };
+      return { people, per, unsure, whose: lost < 0 ? [] : [{ k: lost, q: null, sel: '' }] };
     }
     // Prototype: dropped among machines' documents, she finds two machines not on the list and two on
     // it (by the serial number on each file); an equipment register still reads as a register
@@ -1152,7 +1156,7 @@ button.cmu-acc:disabled { opacity: .45; cursor: default; }
         }
         if (reading >= files.length) {
           // who is on them first: anyone new, or a list, is for the user to confirm before she files
-          found = crewCtx ? identify(files, R0.pool) : null;
+          found = crewCtx ? identify(files, R0.pool, R0.adding) : null;
           // only someone new is asked about; who's already on the list is matched without asking
           // (and no one new is ticked to start: the user picks who to add)
           // workers only (no machines or products): every worker found, new or on the list, is for
@@ -1358,6 +1362,7 @@ button.cmu-acc:disabled { opacity: .45; cursor: default; }
     const mergeSame = () => {
       (found.unsure || []).filter((u) => u.decision === 'same').forEach(({ a, b }) => {
         a.files.push(...b.files); found.per.forEach((x) => { if (!x.list && x.people[0] === b) x.people[0] = a; });
+        (found.whose || []).forEach((w) => { if (w.q === b) w.q = a; });
         if (b.decision === 'ok') a.decision = 'ok'; found.people.splice(found.people.indexOf(b), 1);
       });
       found.unsure = (found.unsure || []).filter((u) => u.decision !== 'same');
@@ -1366,26 +1371,34 @@ button.cmu-acc:disabled { opacity: .45; cursor: default; }
     // or on the list, for the user to pick; two names she can't tell apart, for them to say
     const whoStepW = () => {
       const every = pickable(), all = every.filter(inBatch), other = every.filter((q) => !inBatch(q)), nw = all.filter((q) => q.i == null), U = found.unsure || [], open = U.filter((u) => !u.decision), nOn = every.filter((q) => q.decision === 'ok').length;
+      const WH = found.whose || [], wOpenN = WH.filter((w) => !w.q).length, asks = open.length + wOpenN;
       const MC = all.length && all.every(isM), PC = all.length && all.every(isP), N1 = MC ? 'machine' : PC ? 'product' : 'worker', NN = MC ? 'machines' : PC ? 'products' : 'workers';
       head('ALMA', `I found ${all.length === 1 ? `one ${N1}` : `${all.length} ${NN}`}${nw.length ? `, ${nw.length === all.length ? (all.length === 1 ? 'new' : 'all new') : `${nw.length} of them new`}` : all.length === 1 ? ', already on your list' : ', all on your list'}${other.length ? `, and ${nounsOf(other)}` : ''}`,
         PC ? `Matched across your ${files.length === 1 ? 'file' : `${files.length} files`} by name and manufacturer&rsquo;s reference. New means not on your product list yet. Select the ones to check: I&rsquo;ll read their details and documents, and you check one product at a time.`
         : MC ? `Matched across your ${files.length === 1 ? 'file' : `${files.length} files`} by serial number. New means not on your equipment list yet. Select the ones to check: I&rsquo;ll read their details and documents, and you check one machine at a time.`
-        : `Matched across your ${files.length === 1 ? 'file' : `${files.length} files`} by name, ID and social security numbers. New means not on your worker list yet. ${open.length ? `First, tell me if ${open.length === 1 ? 'two of them are' : 'these are'} the same person. Then select` : 'Select'} the ones to check: I&rsquo;ll read their details and documents, and you check one worker at a time.`);
+        : `Matched across your ${files.length === 1 ? 'file' : `${files.length} files`} by name, ID and social security numbers. New means not on your worker list yet. ${asks ? `First, tell me ${[open.length && `if ${open.length === 1 ? 'two of them are' : 'these are'} the same person`, wOpenN && `whose ${wOpenN === 1 ? 'one file is' : `${wOpenN} files are`}`].filter(Boolean).join(', and ')}. Then select` : 'Select'} the ones to check: I&rsquo;ll read their details and documents, and you check one worker at a time.`);
       const side = (q) => `<div><b>${esc(q.name)}</b><small>${esc(q.type)} &middot; ${esc(q.no)}</small><small>${q.files.map((k) => esc(files[k].name)).join(', ')}</small></div>`;
       const uCard = (u, j) => (u.decision ? `<section class="cmu-r is-off"><div class="cmu-r-h"><div class="cmu-r-t"><h3>${esc(u.a.name)} and ${esc(u.b.name)}</h3><p>${u.decision === 'same' ? 'The same person: their files are together' : 'Two different people'}</p></div><button type="button" class="link-btn" data-uundo="${j}">Undo</button></div></section>`
         : `<section class="cmu-r is-ask"><div class="cmu-r-h"><div class="cmu-r-t"><h3>The same person?</h3><p>The names are close, but I can&rsquo;t tell if this is one worker or two.</p></div><span class="co-badge b-pend">Needs you</span></div><div class="cmu-same">${side(u.a)}${side(u.b)}</div><footer class="cmu-r-acts"><span></span><span><button class="cmu-acc" type="button" data-utwo="${j}">Two people</button><button class="cmu-acc" type="button" data-usame="${j}">${TICK}Same person</button></span></footer></section>`);
       const row = (q) => `<tr class="${q.decision === 'ok' ? 'is-picked' : ''}" data-wrow="${q.key}"${wMatch(q) ? '' : ' hidden'}><td class="c"><input type="checkbox" class="cmu-pck" id="cmu-pk-${q.key}" data-pck="${q.key}" aria-label="Check ${esc(q.name)}"${q.decision === 'ok' ? ' checked' : ''}></td>
         <td><label class="cmu-wp" for="cmu-pk-${q.key}"><span class="cmu-pic" aria-hidden="true">${esc(initials(q.name))}</span><span class="cmu-wp-t"><b>${esc(q.name)}</b><small>${esc(q.type)} &middot; ${esc(q.no)}</small></span></label></td>
         <td class="cmu-wn">${nDocs(q) ? `${nDocs(q)} document${nDocs(q) === 1 ? '' : 's'}` : isM(q) ? 'On the equipment list' : isP(q) ? 'On the product list' : 'On the register'}</td><td><span class="co-badge ${q.i == null ? 'b-info' : 'b-neu'}">${q.i != null ? 'On your list' : isM(q) ? 'New machine' : isP(q) ? 'New product' : 'New'}</span></td></tr>`;
+      // a file she couldn't tell whose it is: the user says, among the workers she found
+      const whoOf = every.filter((q) => !isM(q) && !isP(q));
+      const wCard = (w, j) => (w.q ? `<section class="cmu-r is-off"><div class="cmu-r-h"><div class="cmu-r-t"><h3>${esc(files[w.k].name)}</h3><p>${esc(w.q.name)}&rsquo;s, as you said</p></div><button type="button" class="link-btn" data-whundo="${j}">Change</button></div></section>`
+        : `<section class="cmu-r is-ask"><div class="cmu-r-h"><div class="cmu-r-t"><h3>Whose is this?</h3><p>${esc(files[w.k].name)}</p></div><span class="co-badge b-pend">Needs you</span></div>
+          <p class="cmu-note">I can&rsquo;t read a name or an ID number on it, so I can&rsquo;t tell which worker it belongs to. Choose who it&rsquo;s for.</p>
+          <label class="cmu-to"><span>Worker</span><select data-whsel="${j}"><option value="">Choose a worker</option>${whoOf.map((q) => `<option value="${esc(q.key)}"${w.sel === q.key ? ' selected' : ''}>${esc(q.name)} &middot; ${q.i == null ? 'new' : 'on your list'}</option>`).join('')}</select></label>
+          <footer class="cmu-r-acts"><span></span><span><button class="cmu-acc" type="button" data-whok="${j}"${w.sel ? '' : ' disabled'}>${TICK}Confirm</button></span></footer></section>`);
       const search = all.length > 5 ? `<label class="co-search cmu-wq">${SEARCH_I}<input type="search" placeholder="${MC ? 'Search by name or serial number' : PC ? 'Search by name or reference' : 'Search by name or ID number'}" aria-label="Search the ${NN}" data-wq value="${esc(wq)}"></label>` : '';
       const addOne = `<div class="cmu-lib"><button type="button" class="btn btn-quiet btn-sm cm-lib-b" data-manual>${ADDP}<span>Add a ${N1} manually</span></button></div>`;
       // only who's ticked is touched: said before the list
       const only = PC ? '<div class="cmu-only"><h3>Select products to update</h3><p>ALMA only updates <b>the products you select</b>. Any not selected stays as it is on your list, and its documents aren&rsquo;t saved.</p></div>'
         : MC ? '<div class="cmu-only"><h3>Select machines to update</h3><p>ALMA only updates <b>the machines you select</b>. Any not selected stays as it is on your list, and its documents aren&rsquo;t saved.</p></div>'
         : '<div class="cmu-only"><h3>Select workers to update</h3><p>ALMA only updates <b>the workers you select</b>. Anyone not selected stays as they are on your list, and their documents aren&rsquo;t saved.</p></div>';
-      $('cmu-body').innerHTML = U.map(uCard).join('') + only + search + `<div class="cmu-wt"><table><thead><tr><th class="c"><input type="checkbox" class="cmu-pck" data-pall="n" aria-label="Select everyone shown"></th><th>${other.length ? 'Worker, machine or product' : MC ? 'Machine' : PC ? 'Product' : 'Worker'}</th><th>Documents</th><th></th></tr></thead><tbody>${nw.concat(all.filter((q) => q.i != null), other).map(row).join('')}<tr class="cmu-wnone"${every.some(wMatch) ? ' hidden' : ''}><td colspan="4">No one matches that.</td></tr></tbody></table></div>${addOne}`;
+      $('cmu-body').innerHTML = WH.map(wCard).join('') + U.map(uCard).join('') + only + search + `<div class="cmu-wt"><table><thead><tr><th class="c"><input type="checkbox" class="cmu-pck" data-pall="n" aria-label="Select everyone shown"></th><th>${other.length ? 'Worker, machine or product' : MC ? 'Machine' : PC ? 'Product' : 'Worker'}</th><th>Documents</th><th></th></tr></thead><tbody>${nw.concat(all.filter((q) => q.i != null), other).map(row).join('')}<tr class="cmu-wnone"${every.some(wMatch) ? ' hidden' : ''}><td colspan="4">No one matches that.</td></tr></tbody></table></div>${addOne}`;
       wAll();
-      $('cmu-foot').innerHTML = `<button type="button" class="link-btn" data-back>Add or change files</button><span class="cmu-foot-l">${open.length ? `Tell me about ${open.length === 1 ? 'the possible match' : `the ${open.length} possible matches`} first` : `${nOn} of ${every.length} selected`}</span><button type="button" class="btn btn-primary btn-sm" data-pgo${open.length || !nOn ? ' disabled' : ''}>Continue</button>`;
+      $('cmu-foot').innerHTML = `<button type="button" class="link-btn" data-back>Add or change files</button><span class="cmu-foot-l">${open.length ? `Tell me about ${open.length === 1 ? 'the possible match' : `the ${open.length} possible matches`} first` : wOpenN ? `Tell me whose ${wOpenN === 1 ? 'the file is' : 'the files are'} first` : `${nOn} of ${every.length} selected`}</span><button type="button" class="btn btn-primary btn-sm" data-pgo${asks || !nOn ? ' disabled' : ''}>Continue</button>`;
     };
     // the files to the workers picked: each file to its worker, under its type; a worker who wasn't
     // picked has their files left out
@@ -1883,6 +1896,9 @@ button.cmu-acc:disabled { opacity: .45; cursor: default; }
       }
       // the worker step's: two names one person or two; Continue; open a detail or a document; Confirm; move on
       if (t('[data-usame]') || t('[data-utwo]') || t('[data-uundo]')) { const b = t('[data-usame]') || t('[data-utwo]') || t('[data-uundo]'), u = found.unsure[+(b.dataset.usame || b.dataset.utwo || b.dataset.uundo)]; u.decision = b.dataset.usame ? 'same' : b.dataset.utwo ? 'two' : null; keep(); return; }
+      // whose a file is: theirs, with their files (and they're among those checked); Change undoes it
+      if (t('[data-whok]')) { const w = found.whose[+t('[data-whok]').dataset.whok], q = found.people.find((x) => x.key === w.sel); if (!q) return; w.q = q; q.files.push(w.k); found.per[w.k] = { people: [q] }; q.decision = 'ok'; keep(); return; }
+      if (t('[data-whundo]')) { const w = found.whose[+t('[data-whundo]').dataset.whundo], q = w.q; if (q) q.files = q.files.filter((k) => k !== w.k); found.per[w.k] = { people: [] }; w.q = null; keep(); return; }
       if (t('[data-pgo]') && found && found.w) { mergeSame(); if (chosen().length) readDetails(); return; }
       if (t('[data-wopen]')) { const v = t('[data-wopen]').dataset.wopen, key = v === 'p' ? 'p' : +v; wOpen = wOpen === key ? null : key; keep(); if (wOpen == null) closePeek(); else peekFor(wOpen); return; }
       if (t('[data-wnmedit]')) { batch[wi].nameEdit = true; keep(); const i = el.querySelector('.cmu-wk-nm'); if (i) { i.focus(); i.select(); } return; }
@@ -1984,6 +2000,7 @@ button.cmu-acc:disabled { opacity: .45; cursor: default; }
     el.addEventListener('keydown', (e) => { const i = e.target.closest('[data-newexp]'); if (i && e.key === 'Enter') { e.preventDefault(); newDate(i); } });
     el.addEventListener('change', (e) => {
       if (e.target.id === 'cmu-file') { add(e.target.files); return; }
+      const whs = e.target.closest('[data-whsel]'); if (whs) { found.whose[+whs.dataset.whsel].sel = whs.value; keep(); return; }
       const fna = e.target.closest('[data-fna]');
       if (fna) {
         // the box empties and locks the date; untick it and the date it had comes back

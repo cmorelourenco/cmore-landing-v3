@@ -254,7 +254,7 @@
     'PJ-04': { titles: 'RAMS; Avaliação de riscos; Método de trabalho; Risk assessment; Method statement', expiryRule: 'No expiry', by: 'self' },
     'PJ-06': { titles: 'Seguro; Apólice; Certificado de seguro; Insurance certificate; Certificate of insurance; COI; Policy', renewal: '1 year', by: 'insurer' },
   };
-  const SKEY = (pid) => KEY.replace('cm-pj-req', 'cm-pj-supdocs') + '-' + pid;
+  const SKEY = (pid) => KEY.replace('cm-pj-req', 'cm-pj-supdocs') + (persona === 'guest' ? '-guest' : '') + '-' + pid; // the supplier user's own (it reads CCER's requirements)
   const supSaved = (pid) => { try { return JSON.parse(sessionStorage.getItem(SKEY(pid)) || '{}') || {}; } catch (e) { return {}; } };
   const supSave = (pid, code, rec) => { const s = supSaved(pid); s[code] = rec; try { sessionStorage.setItem(SKEY(pid), JSON.stringify(s)); } catch (e) {} };
   // the ones this project asks of its suppliers, as each stands for yours: on file (what ALMA read) or missing
@@ -272,9 +272,9 @@
       desc: 'The contract for the works between you and your client. Every project has one.' },
     { code: 'PJ-SH', name: 'Site Handover Record', section: 'Contract', exp: 'No expiry', read: { titles: 'Auto de consignação; Consignação; Site handover record; Handover; Notice to proceed; Acta de comprobación del replanteo; Replanteo', expiryRule: 'No expiry', by: 'client' },
       desc: 'The record of the day the site is handed over and the works may start. The auto de consignação in Portugal, the Notice to Proceed in the US and the UK, the acta de comprobación del replanteo in Spain. Above all on public works.' },
-    { code: 'PJ-BP', name: 'Building Permit', section: 'Licensing', read: { titles: 'Alvará de licença de construção; Alvará; Licença de construção; Building permit; Permit', renewal: '1 year', by: 'municipality' },
+    { code: 'PJ-BP', name: 'Building Permit', section: 'Licensing', shared: true, read: { titles: 'Alvará de licença de construção; Alvará; Licença de construção; Building permit; Permit', renewal: '1 year', by: 'municipality' },
       desc: 'The municipality’s licence for the works, in any country.' },
-    { code: 'PJ-HS', name: 'Health and Safety Plan (PSS)', section: 'Health and safety', legal: 'Directive 92/57/EEC (EU)', read: { titles: 'Plano de segurança e saúde; PSS; Health and safety plan; Construction phase plan; Site-specific safety plan; Safety plan', expiryRule: 'No expiry', by: 'self' },
+    { code: 'PJ-HS', name: 'Health and Safety Plan (PSS)', section: 'Health and safety', shared: true, legal: 'Directive 92/57/EEC (EU)', read: { titles: 'Plano de segurança e saúde; PSS; Health and safety plan; Construction phase plan; Site-specific safety plan; Safety plan', expiryRule: 'No expiry', by: 'self' },
       desc: 'The site’s health and safety plan. Mandatory in the EU. The Construction Phase Plan in the UK; in the US a site-specific safety plan, asked for by clients rather than by federal law.' },
   ];
   const OKEY = (pid) => 'cm-pj-mydocs-' + pid;
@@ -291,5 +291,9 @@
     });
   };
 
-  window.CMProjectReq = { EXTRA, AREAS, REQ, LEVEL, catalog, defaults, reqOf, save, picker, en, supDocs, supSave, ownDocs, ownSave };
+  // the ones every supplier on the project sees (shared: the permit and the site's safety plan, which each
+  // supplier adheres to), once they're on file: what the supplier user gets of the owner's (js/project.js)
+  const sharedDocs = (p) => ownDocs(p).filter((d) => d.shared && d.status !== 'missing');
+
+  window.CMProjectReq = { EXTRA, AREAS, REQ, LEVEL, catalog, defaults, reqOf, save, picker, en, supDocs, supSave, ownDocs, ownSave, sharedDocs };
 })();

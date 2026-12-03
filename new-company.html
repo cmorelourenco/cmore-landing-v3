@@ -18,7 +18,8 @@
   // who is signed in: Miguel (CCER Construções) by default, or Beatriz (Veridian Harvest Co.)
   // (or Rian at Walmart, a hidden test user: only by the email rian@walmart.com; or AJ Lee at Carolina
   // Knits, one of Walmart's suppliers, reached from Rian's account menu)
-  document.documentElement.dataset.persona = (cmPerson && /^rian@walmart\.com$/i.test((cmPerson.email || '').trim())) ? 'walmart' : (cmPerson && /^aj\.lee@carolinaknits\.com$/i.test((cmPerson.email || '').trim())) ? 'ajlee' : (cmPerson && /beatriz/i.test((cmPerson.email || '') + ' ' + (cmPerson.name || ''))) ? 'beatriz' : 'miguel';
+  if (cmPerson && /^supplier@c-more\.test$/i.test((cmPerson.email || '').trim()) && !/(^|\/)project\.html$/.test(location.pathname)) location.replace('project.html?id=FC-2026-023'); // the supplier user sees only the project shared with it
+  document.documentElement.dataset.persona = (cmPerson && /^supplier@c-more\.test$/i.test((cmPerson.email || '').trim())) ? 'guest' : (cmPerson && /^rian@walmart\.com$/i.test((cmPerson.email || '').trim())) ? 'walmart' : (cmPerson && /^aj\.lee@carolinaknits\.com$/i.test((cmPerson.email || '').trim())) ? 'ajlee' : (cmPerson && /beatriz/i.test((cmPerson.email || '') + ' ' + (cmPerson.name || ''))) ? 'beatriz' : 'miguel';
 </script>
 <style>
 /* The account creation page's look (register.html): same tokens, steps, stepper and controls. */

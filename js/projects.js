@@ -44,8 +44,10 @@
   // whose projects these are: Miguel's demo company; not Beatriz, not a company added in this session
   const ss = (k) => { try { return sessionStorage.getItem(k); } catch (e) { return null; } };
   const persona = () => document.documentElement.dataset.persona === 'beatriz' ? 'beatriz' : 'miguel';
+  // the supplier user (register.html, "Supplier user"): one project only, the one CCER shared with it by link
+  const GUEST = document.documentElement.dataset.persona === 'guest', GUEST_ID = 'FC-2026-023', GUEST_BY = 'CCER Construções';
   const hasProjects = () => {
-    if (persona() === 'beatriz' || ['beatriz', 'walmart', 'ajlee'].includes(document.documentElement.dataset.persona)) return false; // (nor the hidden test users)
+    if (persona() === 'beatriz' || ['beatriz', 'walmart', 'ajlee', 'guest'].includes(document.documentElement.dataset.persona)) return false; // (nor the hidden test users, nor the supplier user)
     let org = 'home', email = '';
     try { org = JSON.parse(ss('cm-org') || '"home"') || 'home'; } catch (e) {}
     try { email = (JSON.parse(ss('cm-person') || 'null') || {}).email || ''; } catch (e) {}
@@ -60,7 +62,7 @@
     const test = /^test@c-more\.test$/i.test(email);
     return 'cm-pj-added' + (org === 'home' && !test ? '' : `-${test ? 'test-' : ''}${org}`);
   })();
-  const added = () => { if (['beatriz', 'walmart', 'ajlee'].includes(document.documentElement.dataset.persona)) return []; try { return JSON.parse(ss(ADD_KEY) || '[]') || []; } catch (e) { return []; } };
+  const added = () => { if (['beatriz', 'walmart', 'ajlee', 'guest'].includes(document.documentElement.dataset.persona)) return []; try { return JSON.parse(ss(ADD_KEY) || '[]') || []; } catch (e) { return []; } };
 
   // ---- each project's documents ----
   const DOCST = { ok: 'Valid', look: 'Needs a look', miss: 'Not compliant' };
@@ -115,6 +117,10 @@
       forClient: FOR[p.id] || p.client, isNotified: NOTIFIED.includes(p.id), ...(mine ? { suppliers: mine.subs.length, workers: mine.workers.length } : {}),
       text: fold([p.id, p.name, p.client, p.sector, p.city, p.district].join(' ')) });
   }));
+  // the supplier user's: CCER's project as its suppliers see it. CCER invited it (the share link), the
+  // work is for CCER's client; its name and dates as CCER keeps them
+  if (GUEST) PROJECTS.filter((p) => p.id === GUEST_ID).map(ed).forEach((p) => all.push(Object.assign({}, p, { h: hash(p.id), own: 'supplier', client: GUEST_BY, forClient: p.client,
+    docs: { asked: 0, ok: 0, look: 0, miss: 0 }, ongoing: !p.deadline, region: `${p.city}, ${p.district}`, role: 'Supplier', shared: true, suppliers: 0, workers: 0, text: fold([p.id, p.name, p.client].join(' ')) })));
   // what needs doing, for the drawer: the missing and expired ones, then those expiring before the work ends
   const itemsOf = (p) => {
     const out = [], end = p.ongoing ? NaN : Date.parse(p.deadline);
@@ -477,5 +483,5 @@ html[data-theme="dark"] .pj-tbl .pj-role.is-owner { background: #66508c; color: 
     'Electrical installations', 'Plumbing and drainage', 'HVAC', 'Fire protection', 'Lifts and escalators', 'Telecoms and security systems',
     'Scaffolding', 'Crane and lifting services', 'Landscaping', 'Site cleaning', 'Site security', 'Waste management', 'Transport and logistics', 'Other'];
   const workText = (x) => { const t = (x && x.work) || '', d = ((x && x.detail) || '').trim(); return t === 'Other' ? d || 'Other' : [t, d].filter(Boolean).join(' · '); };
-  window.CMProjects = { saveEdit, statusOf, statusHtml, setHold, STATUS, WORK_TYPES, workText, all: () => all.slice(), open: (id) => { const p = all.find((x) => x.id === id); if (p) open(p); }, teamOf, saveTeam, NOTIFIED, where, peopleOf, itemsOf, hasProjects, pl };
+  window.CMProjects = { GUEST_ID, GUEST_BY, saveEdit, statusOf, statusHtml, setHold, STATUS, WORK_TYPES, workText, all: () => all.slice(), open: (id) => { const p = all.find((x) => x.id === id); if (p) open(p); }, teamOf, saveTeam, NOTIFIED, where, peopleOf, itemsOf, hasProjects, pl };
 })();
