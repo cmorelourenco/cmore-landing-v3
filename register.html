@@ -372,7 +372,7 @@ a { color: var(--color-ink); text-decoration-color: var(--color-activation); tex
           <button type="button" class="btn btn-sso" data-login-sso="Microsoft"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#F25022" d="M1 1h10.5v10.5H1z"/><path fill="#7FBA00" d="M12.5 1H23v10.5H12.5z"/><path fill="#00A4EF" d="M1 12.5h10.5V23H1z"/><path fill="#FFB900" d="M12.5 12.5H23V23H12.5z"/></svg>Continue with Microsoft</button>
         </div>
         <div class="back-row" style="margin-top:1.5rem"><a class="link-btn" href="index.html" data-back>Back</a></div>
-        <p class="hint" style="margin-top:0.75rem;text-align:center;line-height:1.6">Prototype: any password works. Log in as<br><button type="button" class="link-btn" data-login-try="m">Miguel Ferreira</button><br><button type="button" class="link-btn" data-login-try="f">Beatriz Nogueira</button><br><button type="button" class="link-btn" data-login-try="t">Test user</button> <span style="white-space:nowrap">(starts empty)</span><br><button type="button" class="link-btn" data-login-try="i">Invited supplier</button> <span style="white-space:nowrap">(test, onboarding)</span><br><button type="button" class="link-btn" data-login-try="s">Supplier user</button> <span style="white-space:nowrap">(a shared project)</span></p>
+        <p class="hint" style="margin-top:0.75rem;text-align:center;line-height:1.6">Prototype: any password works. Log in as<br><button type="button" class="link-btn" data-login-try="m">Miguel Ferreira</button><br><button type="button" class="link-btn" data-login-try="f">Beatriz Nogueira</button><br><button type="button" class="link-btn" data-login-try="t">Test user</button> <span style="white-space:nowrap">(starts empty)</span><br><button type="button" class="link-btn" data-login-try="i">Invited supplier</button> <span style="white-space:nowrap">(test, onboarding)</span><br><button type="button" class="link-btn" data-login-try="s">VexCivil</button> <span style="white-space:nowrap">(a shared link, no account)</span></p>
         <p class="hint" style="margin-top:0.5rem;text-align:center">New here? <a class="link-btn" href="register.html" data-to-signup>Join now</a></p>
       </section>
 
@@ -591,7 +591,7 @@ a { color: var(--color-ink); text-decoration-color: var(--color-activation); tex
     a: { name: 'AJ Lee', email: 'aj.lee@carolinaknits.com' }, i: { name: 'Invited Supplier', email: 'invited@c-more.test' },
     // a supplier who got a project's share link by email (project.html, Share project): no account of its
     // own, it sees only that project (js/guest.js)
-    s: { name: 'Supplier User', email: 'supplier@c-more.test' } };
+    s: { name: 'VexCivil', email: 'link@vexcivil.test' } };
   // the test user: a new account every time. Whatever it did is wiped when it logs out (js/company-switcher.js),
   // and again when it starts, so its company always opens empty
   const isTest = (email) => (email || '').toLowerCase() === EXAMPLES.t.email;
@@ -599,7 +599,6 @@ a { color: var(--color-ink); text-decoration-color: var(--color-activation); tex
   // instead of the app, the invitation's onboarding; joining from it comes back here, to sign up
   const isInvited = (email) => (email || '').toLowerCase() === EXAMPLES.i.email;
   const INVITE = { by: 'CCER Construções', full: 'CCER Construções, Lda.' };
-  const SHARED_PJ = 'FC-2026-023'; // the project shared with the supplier user (js/projects.js GUEST)
   const wipeAll = () => { try { [sessionStorage, localStorage].forEach((st) => Object.keys(st).filter((k) => /^cm-/.test(k) && !['cm-cookies', 'cm-lang', 'cm-sn-closed'].includes(k)).forEach((k) => st.removeItem(k))); if (window.indexedDB) indexedDB.deleteDatabase('cm-files'); } catch (e) {} };
   const initials = (s) => (s.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('') || 'C').toUpperCase();
 
@@ -1057,11 +1056,11 @@ a { color: var(--color-ink); text-decoration-color: var(--color-activation); tex
     try { sessionStorage.setItem('cm-invite', JSON.stringify(Object.assign({}, INVITE, EXAMPLES.i))); } catch (err) {}
     toCompany('invite.html#step-1');
   };
-  // the supplier user: no email or password either, straight into the project shared with it
+  // VexCivil: no account, no email or password, straight to the documents shared with it by link (shared.html)
   const isGuest = (email) => (email || '').toLowerCase() === EXAMPLES.s.email;
   const toGuest = () => {
     try { const who = JSON.stringify({ ...EXAMPLES.s, via: 'Link' }); sessionStorage.setItem('cm-person', who); sessionStorage.removeItem('cm-esg'); sessionStorage.setItem('cm-company', 'filled'); forgetCompanies(); localStorage.setItem('cm-last-person', who); localStorage.setItem('cm-last-company', 'filled'); } catch (err) {}
-    toCompany('project.html?id=' + SHARED_PJ);
+    toCompany('shared.html');
   };
   document.querySelectorAll('[data-login-try]').forEach((b) => b.addEventListener('click', () => {
     if (b.dataset.loginTry === 'i') { toInvite(); return; }

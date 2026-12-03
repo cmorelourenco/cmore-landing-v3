@@ -44,8 +44,8 @@
   // whose projects these are: Miguel's demo company; not Beatriz, not a company added in this session
   const ss = (k) => { try { return sessionStorage.getItem(k); } catch (e) { return null; } };
   const persona = () => document.documentElement.dataset.persona === 'beatriz' ? 'beatriz' : 'miguel';
-  // the supplier user (register.html, "Supplier user"): one project only, the one CCER shared with it by link
-  const GUEST = document.documentElement.dataset.persona === 'guest', GUEST_ID = 'FC-2026-023', GUEST_BY = 'CCER Construções';
+  // VexCivil (register.html; shared.html): no account, a link from CCER to its documents on one client's project
+  const GUEST = document.documentElement.dataset.persona === 'guest', GUEST_ID = 'CF-2026-027', GUEST_BY = 'CCER Construções';
   const hasProjects = () => {
     if (persona() === 'beatriz' || ['beatriz', 'walmart', 'ajlee', 'guest'].includes(document.documentElement.dataset.persona)) return false; // (nor the hidden test users, nor the supplier user)
     let org = 'home', email = '';
@@ -117,10 +117,10 @@
       forClient: FOR[p.id] || p.client, isNotified: NOTIFIED.includes(p.id), ...(mine ? { suppliers: mine.subs.length, workers: mine.workers.length } : {}),
       text: fold([p.id, p.name, p.client, p.sector, p.city, p.district].join(' ')) });
   }));
-  // the supplier user's: CCER's project as its suppliers see it. CCER invited it (the share link), the
-  // work is for CCER's client; its name and dates as CCER keeps them
-  if (GUEST) PROJECTS.filter((p) => p.id === GUEST_ID).map(ed).forEach((p) => all.push(Object.assign({}, p, { h: hash(p.id), own: 'supplier', client: GUEST_BY, forClient: p.client,
-    docs: { asked: 0, ok: 0, look: 0, miss: 0 }, ongoing: !p.deadline, region: `${p.city}, ${p.district}`, role: 'Supplier', shared: true, suppliers: 0, workers: 0, text: fold([p.id, p.name, p.client].join(' ')) })));
+  // VexCivil's (shared.html, by a link, no account): the client's project CCER works on, as CCER has
+  // it (its team, its documents), shared by CCER; its name and dates as CCER keeps them
+  if (GUEST) PROJECTS.filter((p) => p.id === GUEST_ID).map(ed).forEach((p) => all.push(Object.assign({}, p, { h: hash(p.id), own: 'supplier', by: GUEST_BY, forClient: FOR[p.id] || p.client,
+    docs: { asked: 0, ok: 0, look: 0, miss: 0 }, ongoing: !p.deadline, region: `${p.city}, ${p.district}`, role: 'Supplier', shared: true, text: fold([p.id, p.name, p.client].join(' ')) })));
   // what needs doing, for the drawer: the missing and expired ones, then those expiring before the work ends
   const itemsOf = (p) => {
     const out = [], end = p.ongoing ? NaN : Date.parse(p.deadline);

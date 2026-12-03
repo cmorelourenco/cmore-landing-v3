@@ -1,0 +1,112 @@
+/* What a company shares by link (shared.html): someone with no account (VexCivil, register.html) opens a
+   link CCER Construções sent from a project's Share (js/project.js, By email). It shows CCER's valid
+   documents on that one project: its workers', machines' and materials', nothing expired, missing or
+   expiring. What the link lets them do is what CCER chose when it shared (localStorage cm-share-link):
+   view each document (its file), download it, see what ALMA read on it with her citations; never
+   citations and download together. With none of view or ALMA's reading, a document only downloads. */
+(() => {
+  const PJ = window.CMProjects, DM = window.DOC_MODEL, head = document.getElementById('shl-head'), body = document.getElementById('shl-body');
+  if (!PJ || !DM || !head || !body) return;
+  const p = PJ.all().find((x) => x.id === PJ.GUEST_ID); if (!p) return;
+  const BY = PJ.GUEST_BY, TO = 'VexCivil';
+  const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const plain = (html) => { const d = document.createElement('div'); d.innerHTML = html; return d.textContent; };
+  const nb = (t) => String(t).replace(/-/g, '‑');
+  const slug = (t) => String(t).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  document.title = `${p.name} · Shared by ${BY} · C-MORE`;
+
+  // what the link lets them do, as CCER shared it (a link sent before there was a choice: view and download)
+  let can = { view: true, dl: true, cite: false };
+  try { const v = (JSON.parse(localStorage.getItem('cm-share-link') || '{}') || {})[p.id]; if (v) can = { view: !!v.view, dl: !!v.dl, cite: !!v.cite, on: v.on }; } catch (e) {}
+  if (can.dl && can.cite) can.cite = false;
+  const opens = can.view || can.cite;
+
+  // CCER's on the project: its workers, machines and materials (as on its project page), each one's valid documents
+  const team = PJ.teamOf(p);
+  const AREAS = [
+    { key: 'workers', title: 'Workers', one: 'Worker', list: team.workers || [], names: DM.WORKERS },
+    { key: 'equipment', title: 'Equipment', one: 'Machine', list: team.equipment || [], names: DM.EQUIPMENT },
+    { key: 'products', title: 'Materials', one: 'Material', list: team.products || [], names: DM.PRODUCTS },
+  ];
+  const rowsOf = (A) => A.list.filter((x) => !x.off && A.names[x.i]).flatMap((x) => {
+    const [n, sub] = A.names[x.i], who = plain(n), whoSub = plain(sub || '');
+    return DM.DOCS.filter((d) => d.kind === A.key && d.roster).flatMap((d) => d.roster.filter((r) => r.i === x.i && r.status === 'valid')
+      .map((r) => ({ code: d.code, name: plain(d.name), section: plain(d.section || ''), exp: r.exp && r.exp !== '—' ? r.exp : '', who, whoSub, kind: A.key })));
+  });
+  AREAS.forEach((A) => { A.rows = rowsOf(A); });
+  const total = AREAS.reduce((a, A) => a + A.rows.length, 0);
+
+  // ---- a copy to download: one page saying what the document is (the demo's documents have no files) ----
+  const pdf = (d) => {
+    const tx = (t) => String(t).replace(/[‐-―−]/g, '-').replace(/[‘’]/g, "'").replace(/ /g, ' ').split('')
+      .map((c) => { const n = c.charCodeAt(0); return n === 40 || n === 41 || n === 92 ? '\\' + c : n >= 32 && n < 127 ? c : n < 256 ? '\\' + n.toString(8).padStart(3, '0') : '?'; }).join('');
+    const L = [[18, d.name], [11, d.code], [11, `For: ${d.who}${d.whoSub ? ` (${d.whoSub})` : ''}`], [11, `Supplier: ${BY}`], [11, `Valid until: ${d.exp || 'No expiry'}`], [11, `Project: ${p.name} (${p.id})`],
+      [9, `Shared by ${BY} on C-MORE. C-MORE prototype: a stand-in for the file on record.`]];
+    let y = 780; const txt = L.map(([sz, t], k) => { y -= k ? (sz > 11 ? 30 : 22) : 0; return `BT /F1 ${sz} Tf 56 ${y} Td (${tx(t)}) Tj ET`; }).join('\n');
+    const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>',
+      `<< /Length ${txt.length} >>\nstream\n${txt}\nendstream`, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'];
+    let out = '%PDF-1.4\n'; const at = objs.map((o, k) => { const n = out.length; out += `${k + 1} 0 obj\n${o}\nendobj\n`; return n; });
+    const xref = out.length; out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${at.map((n) => String(n).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+    return new Blob([out], { type: 'application/pdf' });
+  };
+  const download = (d) => {
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(pdf(d)), download: `${slug(d.name)}-${slug(d.who)}.pdf` });
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  };
+
+  // ---- the head: the project, who shared it and what the link lets them do ----
+  const fact = (t, v, sm) => `<div><dt>${t}</dt><dd>${v}${sm ? `<small>${sm}</small>` : ''}</dd></div>`;
+  const CAN = [can.view && 'view them', can.dl && 'download them', can.cite && 'see what ALMA read on each, with her citations'].filter(Boolean);
+  const said = CAN.length > 1 ? `${CAN.slice(0, -1).join(', ')} and ${CAN[CAN.length - 1]}` : CAN[0] || 'see them';
+  head.innerHTML = `<span class="eyebrow">Shared with you by ${esc(nb(BY))}</span>
+    <div class="pjh-id"><h1 class="co-name">${esc(p.name)}</h1></div>
+    <dl class="pjh-facts">
+      ${fact('Project ID', esc(p.id))}
+      ${fact('Client', esc(nb(p.forClient || p.client)))}
+      ${fact('Region', esc(p.region))}
+      ${fact('Dates', p.start ? esc(p.start) : '&mdash;', p.deadline ? `to ${esc(p.deadline)}` : 'No end date set')}
+      ${fact('Supplier', esc(nb(BY)), 'Its workers, equipment and materials')}
+      ${fact('Shared with', esc(TO), can.on ? `On ${esc(can.on)}` : 'By a link, no account')}
+    </dl>`;
+
+  // ---- the documents: one table for each of workers, equipment and materials ----
+  const DL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>';
+  const EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z"/><path d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg>';
+  const table = (A) => `<section class="shl-sec" aria-labelledby="shl-h-${A.key}">
+      <div class="co-sec-head co-sec-head-stack"><h2 class="co-h-l" id="shl-h-${A.key}">${A.title}</h2><p class="co-muted">${A.rows.length ? `${A.rows.length} valid document${A.rows.length === 1 ? '' : 's'}, for ${A.list.filter((x) => !x.off && A.names[x.i]).length} ${A.title === 'Equipment' ? 'machine' : A.one.toLowerCase()}${A.list.filter((x) => !x.off && A.names[x.i]).length === 1 ? '' : 's'}.` : `Nothing valid shared here yet.`}</p></div>
+      <div class="co-card co-tbl-card"><table class="co-tbl shl-tbl" data-shl="${A.key}"><thead><tr><th style="width:38%">Document</th><th style="width:28%">${A.one}</th><th style="width:16%">Expiration date</th><th style="width:18%" class="r">${opens || can.dl ? '<span class="sr">Actions</span>' : ''}</th></tr></thead><tbody>
+      ${A.rows.length ? A.rows.map((d, k) => `<tr${opens ? ` class="is-link" tabindex="0" role="button" data-shl-open="${A.key}:${k}" aria-label="Open ${esc(d.name)}, ${esc(d.who)}"` : ''}><td><span class="n">${esc(d.name)}</span><span class="d">${esc(d.section)}</span></td><td><span class="n">${esc(d.who)}</span><span class="d">${esc(d.whoSub)}</span></td><td>${d.exp ? esc(d.exp) : '<span class="co-subtle">No expiry</span>'}</td>
+        <td class="r"><span class="shl-acts">${opens ? `<button type="button" class="link-btn" data-shl-open="${A.key}:${k}">${can.view ? 'View' : 'ALMA&rsquo;s reading'}</button>` : ''}${can.dl ? `<button type="button" class="shl-dl" data-shl-dl="${A.key}:${k}" title="Download" aria-label="Download ${esc(d.name)}, ${esc(d.who)}">${DL}</button>` : ''}</span></td></tr>`).join('')
+        : `<tr><td colspan="4" class="co-tbl-empty"><b>Nothing here.</b>${esc(nb(BY))} has no valid ${A.title.toLowerCase()} documents on this project to share.</td></tr>`}</tbody></table></div></section>`;
+  body.innerHTML = `<p class="pjp-note shl-note">${EYE}<span><b>${esc(nb(BY))} shared its valid documents on ${esc(p.name)} with you.</b> ${total} in all, for its workers, equipment and materials. With this link you can ${said}. No account needed.</span></p>
+    ${AREAS.map(table).join('')}`;
+
+  // ---- a document: in the drawer, as the link allows (its file, what ALMA read, Download) ----
+  const OF = (key) => AREAS.find((A) => A.key === key);
+  // own: what ALMA read on it, all of it: CCER chose to share her reading (a worker's included)
+  const drawerDoc = (d) => ({ name: d.name, code: d.code, own: true, status: 'valid', tag: '<span class="co-badge b-ok">Valid</span>', valid: d.exp, section: d.section,
+    holder: Object.assign({ name: d.who, id: `${p.id}:${d.kind}:${d.who}` }, d.kind === 'workers' ? { employer: BY } : {}), bar: `Shared with you by ${nb(BY)}`, factsTitle: 'On this project',
+    facts: [['Project', esc(p.name)], [d.kind === 'workers' ? 'Worker' : d.kind === 'equipment' ? 'Machine' : 'Material', esc(d.who)], ['Supplier', esc(nb(BY))]],
+    noFile: !can.view, noRead: !can.cite, download: can.dl ? () => download(d) : null });
+  const open = (ref) => {
+    const [key, k] = ref.split(':'), A = OF(key); if (!A || !window.CMDocDrawer || !opens) return;
+    const tb = body.querySelector(`[data-shl="${key}"] tbody`), shown = [...tb.querySelectorAll('tr[data-shl-open]')].filter((r) => !r.hidden && !r.classList.contains('pg-x'));
+    const idx = shown.map((r) => +r.dataset.shlOpen.split(':')[1]);
+    const list = idx.map((j) => drawerDoc(A.rows[j]));
+    window.CMDocDrawer.open(list, Math.max(0, idx.indexOf(+k)), { nav: (i, n) => `${i + 1} of ${n}` });
+  };
+  body.addEventListener('click', (e) => {
+    const dl = e.target.closest('[data-shl-dl]'); if (dl) { const [key, k] = dl.dataset.shlDl.split(':'); download(OF(key).rows[+k]); return; }
+    const o = e.target.closest('[data-shl-open]'); if (o) open(o.dataset.shlOpen);
+  });
+  body.addEventListener('keydown', (e) => { const r = e.target.closest('tr[data-shl-open]'); if (r && e.target === r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(r.dataset.shlOpen); } });
+
+  // ---- leaving: there's no account to sign out of; the demo goes back to its start ----
+  const leave = document.querySelector('[data-shl-leave]');
+  if (leave) leave.addEventListener('click', (e) => {
+    e.preventDefault();
+    ['cm-person', 'cm-photo', 'cm-done', 'cm-company'].forEach((k) => { try { sessionStorage.removeItem(k); } catch (err) {} });
+    ['cm-last-person', 'cm-last-company'].forEach((k) => { try { localStorage.removeItem(k); } catch (err) {} });
+    location.href = 'index.html';
+  });
+})();

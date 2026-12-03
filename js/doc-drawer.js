@@ -10,7 +10,10 @@
               desc, legal (for a document the catalog doesn't have: its About this document),
               read: () => ({ fields: [{ name, type, value }], file, issuer }) (what ALMA read, when the record says: js/record-vals.js),
               sharing: () => ({ title, rows: [[label, html], …], btn, open }) (a card of its own: who it's shared with,
-                and a button that opens a panel beside, as the file's preview: open(api) calls api.side(…)) }]
+                and a button that opens a panel beside, as the file's preview: open(api) calls api.side(…)),
+              noFile (its file isn't shown: what ALMA read only, with citations, nothing to open on the page),
+              noRead (its file only: nothing of what ALMA read, and the preview has nothing highlighted),
+              download: () => {} (a Download button by the file) }]
      opts.nav(i, n): the line between Previous and Next.
      opts.all: { title, sub, bar } (a worker's, machine's or product's documents): it opens on all of them
        at once, closed: each one's name, status, confidence and Preview (its file beside). Its name opens it
@@ -78,13 +81,18 @@ window.CMDocDrawer = (() => {
 .cdd-all-back{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;font-size:13.5px;font-weight:500;margin:0 0 12px}
 .cdd-all-back svg{width:16px;height:16px}
 .cdd-all-back:hover{text-decoration:underline}
-.docd-nav.is-all .docd-step{visibility:hidden}`;
+.docd-nav.is-all .docd-step{visibility:hidden}
+.cdd-file{position:relative}
+.cdd-file .cmf-file{padding-right:7.25rem}
+.cdd-dl{all:unset;position:absolute;top:50%;right:1rem;transform:translateY(-50%);cursor:pointer;font-size:.8125rem;font-weight:600;color:var(--color-ink);text-decoration:underline;text-decoration-color:var(--color-coral);text-underline-offset:.2em}
+.cdd-dl:focus-visible{outline:2px solid var(--color-graphite);outline-offset:2px;border-radius:2px}`;
       document.head.appendChild(st);
     }
     dw.addEventListener('click', (e) => {
       if (!at) return;
       if (e.target.closest('[data-x]')) { close(); return; }
       if (e.target.closest('[data-cmf-peek]')) { if (at.pv) { sideClose(); window.CMFiles.openPeek(dw, at.pv); } return; }
+      if (e.target.closest('[data-cmdd-dl]')) { const d = at.list[at.i]; if (d.download) d.download(); return; }
       if (e.target.closest('[data-cmdd-share]')) { const sh = at.list[at.i].sharing; if (sh) sh().open(); return; }
       // a citation: opened in place; Show on the page opens the preview beside, at that value
       const all = e.target.closest('[data-cmdd-doc]'); if (all) { at.i = +all.dataset.cmddDoc; sideClose(); draw(); return; }
@@ -141,11 +149,11 @@ window.CMDocDrawer = (() => {
     const priv = !d.own && !!h.employer; // a person's papers, from someone else's company
     const src = priv ? [] : cat.fields && cat.fields.length ? cat.fields.filter((x) => d.own || x.visibleToClients !== false) : BASIC;
     const fields = !has ? [] : (rd ? rd.fields : src).map((x) => ({ name: x.name, type: x.type, value: rd ? x.value : valOf(x.name), conf: Math.min(99, cn + ([...x.name].reduce((a, ch) => a + ch.charCodeAt(0), 0) % 7) - 3) })).filter((x) => x.value);
-    const pv = !has || !window.CMFiles ? null : { title: d.name, sub: `${h.name || ''} · ${file}`, noFile: true, spec: { title: d.name, file, holder: h.name || '', issuer, fields: fields.map((x, k) => ({ name: x.name, value: x.value, i: k })) } };
+    const pv = !has || !window.CMFiles || d.noFile ? null : { title: d.name, sub: `${h.name || ''} · ${file}`, noFile: true, spec: { title: d.name, file, holder: h.name || '', issuer, fields: d.noRead ? [] : fields.map((x, k) => ({ name: x.name, value: x.value, i: k })) } };
     // its fields' table; j: which document, when the drawer shows them all (its citations' ids)
     const table = (j) => { const id = (k) => (j == null ? k : `${j}-${k}`), at2 = (k) => (j == null ? k : `${j}:${k}`);
       return `<table class="cd-fields"><tbody>${fields.map((x, k) => `<tr><td><span class="n">${esc(x.name)}</span><span class="d">${esc(x.type || '')}</span></td><td>${esc(x.value)}<button type="button" class="esgq-src-btn" data-cite="${id(k)}" aria-expanded="false" aria-controls="cmdd-cite-${id(k)}">View citation</button></td><td>${confB(x.conf)}</td></tr>
-      <tr class="cdd-cite-row" id="cmdd-cite-${id(k)}" hidden><td colspan="3"><figure class="esgq-src cdd-src"><figcaption><b>${esc(file)}</b><span>Page 1 &middot; ${partOf(x.name)}</span></figcaption><blockquote>&ldquo;${esc(x.name)}: <mark>${esc(x.value)}</mark>&rdquo;</blockquote><button type="button" class="esgq-src-open" data-cite-show="${at2(k)}">Show on the page</button></figure></td></tr>`).join('')}</tbody></table>`; };
+      <tr class="cdd-cite-row" id="cmdd-cite-${id(k)}" hidden><td colspan="3"><figure class="esgq-src cdd-src"><figcaption><b>${esc(file)}</b><span>Page 1 &middot; ${partOf(x.name)}</span></figcaption><blockquote>&ldquo;${esc(x.name)}: <mark>${esc(x.value)}</mark>&rdquo;</blockquote>${d.noFile ? '' : `<button type="button" class="esgq-src-open" data-cite-show="${at2(k)}">Show on the page</button>`}</figure></td></tr>`).join('')}</tbody></table>`; };
     const privNote = has && !fields.length && !src.length ? `<p class="cdd-desc">ALMA checked it against the catalog. What&rsquo;s on it is personal data, so it stays with ${esc(h.employer || h.name || 'them')}: you see its status and dates.</p>` : '';
     return { d, cat, h, has, cn, file, issuer, fields, pv, table, privNote };
   };
@@ -180,11 +188,13 @@ window.CMDocDrawer = (() => {
     dq('t').textContent = d.name;
     dq('sub').innerHTML = [h.name && esc(h.name), esc(d.code), d.requirement && esc(d.requirement), d.tag].filter(Boolean).join(' &middot; ');
     dq('bar').textContent = d.bar || '';
-    dq('st').innerHTML = has ? confB(cn) : '';
+    dq('st').innerHTML = has && !d.noRead ? confB(cn) : ''; // her confidence: part of what she read
     const fileHtml = !has ? `<div class="cmf-none">${DOCI}<h4>${d.status === 'na' ? 'Not applicable' : d.status === 'missing' || d.status === 'notuploaded' ? 'Missing: not uploaded yet' : 'Not on file yet'}</h4><p>${esc(d.note || 'ALMA has asked for it.')}</p></div>`
-      : window.CMFiles && window.CMFiles.fileRow ? window.CMFiles.fileRow(file, 'Simulated: the demo&rsquo;s documents have no files') : '';
+      : d.noFile ? `<div class="cmf-none">${DOCI}<h4>Its file isn&rsquo;t shared with you</h4><p>What ALMA read on it is: each value, with a citation from the page.</p></div>`
+      : window.CMFiles && window.CMFiles.fileRow ? (d.download ? `<div class="cdd-file">${window.CMFiles.fileRow(file, d.noRead ? 'The file, as it was filed' : 'Simulated: the demo&rsquo;s documents have no files')}<button type="button" class="cdd-dl" data-cmdd-dl aria-label="Download ${esc(file)}">Download</button></div>`
+        : window.CMFiles.fileRow(file, d.noRead ? 'The file, as it was filed' : 'Simulated: the demo&rsquo;s documents have no files')) : '';
     at.pv = pv;
-    const read = fields.length ? `<section class="cdd-card"><h4 class="eyebrow">What ALMA read</h4>${table(null)}</section>`
+    const read = d.noRead ? '' : fields.length ? `<section class="cdd-card"><h4 class="eyebrow">What ALMA read</h4>${table(null)}</section>`
       : privNote ? `<section class="cdd-card"><h4 class="eyebrow">What ALMA read</h4>${privNote}</section>` : '';
     if (window.CMFiles) window.CMFiles.closePeek(dw);
     const kv = (k, v) => (v ? `<div class="pd-kv"><dt>${k}</dt><dd>${v}</dd></div>` : '');

@@ -970,9 +970,6 @@ html[data-persona="beatriz"] [data-only="miguel"] { display: none !important; }
 html:is([data-persona="walmart"], [data-persona="ajlee"]) :is(.persona-miguel-only, [data-only="miguel"]) { display: none !important; }
 html:not([data-persona="walmart"]) .persona-walmart-only { display: none !important; }
 html:not([data-persona="ajlee"]) .persona-ajlee-only { display: none !important; }
-/* the supplier user (a project shared by link, js/guest.js): its own notification, not Miguel's */
-html:not([data-persona="guest"]) .persona-guest-only { display: none !important; }
-html[data-persona="guest"] .nt-list.persona-miguel-only { display: none !important; }
 /* (and a few words that are everyone else's, Beatriz's included, in place of theirs) */
 html:is([data-persona="walmart"], [data-persona="ajlee"]) .persona-walmart-hide { display: none !important; }
 
