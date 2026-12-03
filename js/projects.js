@@ -183,11 +183,13 @@
 .pj-tbl .n, .pj-tbl .d { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Owner or Supplier, beside the project's ID: a small tag */
 .pj-tbl .pj-role { height: 1.25rem; margin-left: 0.375rem; padding: 0 0.375rem; font-size: 0.6875rem; line-height: 1.25rem; vertical-align: 1px; }
-/* your own projects in a soft lilac, a client's in the grey: as light as each other, and no status's colour */
+/* your own projects in a soft lilac, a client's in a soft teal: as light as each other, and no status's colour (as js/project.js's head) */
 html .pj-tbl .pj-role.is-owner { background: #ebe4f3; color: #5b3f86; }
+html .pj-tbl .pj-role.is-supplier { background: #dcefed; color: #1f615b; }
 /* a new project (added recently, or you were just added to it): a coral edge down the row's left */
 .pj-tbl tbody tr.is-new td:first-child { box-shadow: inset 3px 0 0 var(--color-coral); }
 html[data-theme="dark"] .pj-tbl .pj-role.is-owner { background: #66508c; color: #f4efff; }
+html[data-theme="dark"] .pj-tbl .pj-role.is-supplier { background: #2e6e68; color: #ebfaf8; }
 /* every column head sorts the table, as the project page's tables (.cd-sort, css/esg.css) */
 .pj-tbl th .cd-sort { white-space: nowrap; }
 .pj-tbl tbody tr.pj-row { cursor: pointer; transition: background-color .14s ease; }
@@ -251,7 +253,7 @@ html[data-theme="dark"] .pj-tbl .pj-role.is-owner { background: #66508c; color: 
   // the Documents column, as the Documents tables' Status: the worst first, and the chevron
   const badgeOf = (x) => (!x.asked ? '<span class="co-badge b-neu">None asked yet</span>' : x.miss ? `<span class="co-badge b-over">${x.miss} missing</span>` : x.look ? `<span class="co-badge b-pend">${x.look} to look at</span>` : '<span class="co-badge b-ok">All valid</span>');
   const rowOf = (p) => `<tr class="pj-row${p.isNew || p.isNotified ? ' is-new' : ''}" tabindex="0" role="link" data-pj="${esc(p.id)}" aria-label="${esc(p.name)}, ${esc(p.id)}${p.isNew || p.isNotified ? ', new' : ''}: open the project">`
-    + `<td${p.isNew || p.isNotified ? ` title="${p.isNotified ? 'New: you were just added to it' : 'New: added recently'}"` : ''}><span class="n">${esc(p.name)}${p.isNew || p.isNotified ? '<span class="sr-only"> (new)</span>' : ''}</span><span class="d">${esc(p.id)}<span class="co-badge pj-role ${p.role === 'Owner' ? 'is-owner' : 'b-neu'}">${p.role}</span></span></td>`
+    + `<td${p.isNew || p.isNotified ? ` title="${p.isNotified ? 'New: you were just added to it' : 'New: added recently'}"` : ''}><span class="n">${esc(p.name)}${p.isNew || p.isNotified ? '<span class="sr-only"> (new)</span>' : ''}</span><span class="d">${esc(p.id)}<span class="co-badge pj-role ${p.role === 'Owner' ? 'is-owner' : 'is-supplier'}">${p.role}</span></span></td>`
     + `<td><span class="n">${esc(p.client)}</span><span class="d">${esc(p.sector || '')}</span></td>`
     + `<td>${p.start ? esc(p.start) : '<span class="cd-dash">&mdash;</span>'}</td>`
     + `<td>${p.deadline ? esc(p.deadline) : '<span class="cd-dash" title="No end date set">&mdash;</span>'}</td>`

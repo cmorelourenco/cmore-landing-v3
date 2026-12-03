@@ -203,6 +203,12 @@ select.pjp-in { appearance: none; padding-right: 2rem; cursor: pointer;
 .pjh-you { color: var(--color-ink-subtle); font-weight: 400; }
 .pjh-people .pj-role { height: 1.25rem; margin-left: 0.25rem; padding: 0 0.375rem; font-size: 0.6875rem; vertical-align: 1px; }
 .pjh-id-ed { flex-direction: row; align-items: center; justify-content: space-between; gap: 1rem; }
+/* the project's name, with Owner or Supplier under it, in the colours of the Projects table (js/projects.js) */
+.pjh-name { display: flex; flex-direction: column; align-items: flex-start; gap: 0.625rem; min-width: 0; }
+html .pjh-role.is-owner { background: #ebe4f3; color: #5b3f86; }
+html .pjh-role.is-supplier { background: #dcefed; color: #1f615b; }
+html[data-theme="dark"] .pjh-role.is-owner { background: #66508c; color: #f4efff; }
+html[data-theme="dark"] .pjh-role.is-supplier { background: #2e6e68; color: #ebfaf8; }
 .wk-edit-b { display: inline-flex; align-items: center; gap: 0.375rem; flex: none; }
 .wk-edit-b svg { width: 0.9375rem; height: 0.9375rem; }
 /* Share project: as the overview's New project (js/projects.js .pj-add); the flow comes later */
@@ -493,7 +499,7 @@ select.pjp-in { appearance: none; padding-right: 2rem; cursor: pointer;
     if (own) {
       const people = PJ.peopleOf(p).filter((y) => y.name);
       head.innerHTML = `<span class="eyebrow">Your project</span>
-        <div class="pjh-id pjh-id-ed"><h1 class="co-name">${esc(p.name)}</h1><span class="pjh-acts"><button type="button" class="btn co-btn-light btn-sm wk-edit-b" data-pj-edit><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m13.5 3.5 3 3L7 16H4v-3l9.5-9.5Z"/></svg>Edit project</button><button type="button" class="pj-share" data-pj-share><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 12.5V3m0 0L6.5 6.5M10 3l3.5 3.5M4 11v4.5A1.5 1.5 0 0 0 5.5 17h9a1.5 1.5 0 0 0 1.5-1.5V11"/></svg>Share project</button></span></div>
+        <div class="pjh-id pjh-id-ed"><span class="pjh-name"><h1 class="co-name">${esc(p.name)}</h1><span class="co-badge pjh-role is-owner">Owner</span></span><span class="pjh-acts"><button type="button" class="btn co-btn-light btn-sm wk-edit-b" data-pj-edit><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m13.5 3.5 3 3L7 16H4v-3l9.5-9.5Z"/></svg>Edit project</button><button type="button" class="pj-share" data-pj-share><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 12.5V3m0 0L6.5 6.5M10 3l3.5 3.5M4 11v4.5A1.5 1.5 0 0 0 5.5 17h9a1.5 1.5 0 0 0 1.5-1.5V11"/></svg>Share project</button></span></div>
         <dl class="pjh-facts">
           ${fact('Project ID', esc(p.id))}
           ${fact('Client', esc(nb(p.client)), esc(p.sector || ''))}
@@ -505,7 +511,7 @@ select.pjp-in { appearance: none; padding-right: 2rem; cursor: pointer;
         ${people.length ? `<div class="pjh-people" aria-label="People on this project"><ul>${pplCards(people)}</ul></div>` : ''}`;
     } else {
       head.innerHTML = `<span class="eyebrow">You supply ${esc(nb(p.client))}</span>
-        <div class="pjh-id pjh-id-ed"><h1 class="co-name">${esc(p.name)}</h1><span class="pjh-acts"><button type="button" class="pj-share" data-pj-share><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 12.5V3m0 0L6.5 6.5M10 3l3.5 3.5M4 11v4.5A1.5 1.5 0 0 0 5.5 17h9a1.5 1.5 0 0 0 1.5-1.5V11"/></svg>Share project</button></span></div>
+        <div class="pjh-id pjh-id-ed"><span class="pjh-name"><h1 class="co-name">${esc(p.name)}</h1><span class="co-badge pjh-role is-supplier">Supplier</span></span><span class="pjh-acts"><button type="button" class="pj-share" data-pj-share><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 12.5V3m0 0L6.5 6.5M10 3l3.5 3.5M4 11v4.5A1.5 1.5 0 0 0 5.5 17h9a1.5 1.5 0 0 0 1.5-1.5V11"/></svg>Share project</button></span></div>
         <dl class="pjh-facts">
           ${fact('Project ID', esc(p.id))}
           ${fact('Client', esc(nb(p.forClient)))}
@@ -607,7 +613,7 @@ select.pjp-in { appearance: none; padding-right: 2rem; cursor: pointer;
   // ---- the tabs ----
   const TABS = () => own
     ? [['overview', 'Overview'], ['company', 'Company documents', reqOf('company', false).length], ['suppliers', 'Suppliers', M.sups.length], ['workers', 'Workers', M.workers.length], ['equipment', 'Equipment', M.equipment.length], ['materials', 'Materials', M.materials.length], ['exports', 'Exports']]
-    : [['about', 'About'], ['suppliers', 'Your suppliers', team.subs.length], ['workers', 'Workers', team.workers.length], ['equipment', 'Equipment', team.equipment.length], ['materials', 'Materials', team.products.length]];
+    : [['about', 'About'], ['company', 'Company documents', reqOf('company', false).length], ['suppliers', 'Your suppliers', team.subs.length], ['workers', 'Workers', team.workers.length], ['equipment', 'Equipment', team.equipment.length], ['materials', 'Materials', team.products.length]];
   const segOf = () => `<div class="pjp-seg" role="tablist" aria-label="${own ? 'Project' : 'Your part of the project'}">${TABS().map(([k, l, n]) => `<button type="button" role="tab" id="pjp-t-${k}" aria-controls="pjp-panel" aria-selected="${k === tab}" tabindex="${k === tab ? 0 : -1}" data-tab="${k}">${l}${n != null ? ` <span>${n}</span>` : ''}</button>`).join('')}</div>`;
 
   // a status filter over a list, with each status's count (only the ones there are)
@@ -621,29 +627,31 @@ select.pjp-in { appearance: none; padding-right: 2rem; cursor: pointer;
   };
   const keep = (x) => (f.st === 'all' || x.st === f.st) && (!f.sup || x.sup === f.sup);
 
+  // ---- the overview's cards: a card for each part of the project, how many need you, and how the rest stand ----
+  const KIND = { suppliers: ['Suppliers', ICO.sup, 'supplier', 'Supplier'], workers: ['Workers', ICO.wk, 'worker', 'Worker'], equipment: ['Equipment', ICO.eq, 'machine', 'Machine'], materials: ['Materials', ICO.mat, 'material', 'Material'] };
+  const kCard = ([k, l, label0, none]) => {
+    const [label, ico, one] = KIND[k], t = tally(l), n = t.miss + t.soon;
+    const chip = (cls, m, w) => (m ? `<span class="co-k-chip ${cls}"><b>${m}</b> ${w}</span>` : '');
+    const chips = chip('co-k-exp', t.miss, 'need attention') + chip('co-k-miss', t.soon, 'expiring soon') + chip('co-k-ok', t.ok, 'in order');
+    const d = !l.length ? none : `${pl(l.length, one)} on the project.`;
+    return `<button type="button" class="co-k${n ? '' : ' is-zero'}" data-tab="${k}" role="listitem"><span class="co-k-h">${SVG(ico)}<span>${label0 || label}</span></span>
+      <span class="co-k-big"><span class="co-k-n">${n}</span><span class="co-k-nl">${n === 1 ? 'needs' : 'need'} your attention</span></span>
+      <span class="co-k-d">${d}</span>${chips ? `<span class="co-k-chips">${chips}</span>` : ''}</button>`;
+  };
+  const kBand = (need) => `<div class="pjo-band"><span class="eyebrow">On this project</span>
+      <h2 class="co-h-xl" style="font-weight:300">${need ? `${pl(need, 'thing')}<br><span style="font-weight:600">${need === 1 ? 'needs' : 'need'} your attention.</span>` : `Nothing<br><span style="font-weight:600">needs your attention.</span>`}</h2></div>`;
+
   // ---- your project's panels ----
   const OWNER = {
     overview: () => {
-      // a card for each part of the project: how many need you, and how the rest stand
-      const KIND = { suppliers: ['Suppliers', ICO.sup, 'supplier', 'Supplier'], workers: ['Workers', ICO.wk, 'worker', 'Worker'], equipment: ['Equipment', ICO.eq, 'machine', 'Machine'], materials: ['Materials', ICO.mat, 'material', 'Material'] };
-      const parts = [['suppliers', M.sups], ['workers', M.workers], ['equipment', M.equipment], ['materials', M.materials]];
-      const card = ([k, l]) => {
-        const [label, ico, one] = KIND[k], t = tally(l), n = t.miss + t.soon;
-        const chip = (cls, m, w) => (m ? `<span class="co-k-chip ${cls}"><b>${m}</b> ${w}</span>` : '');
-        const chips = chip('co-k-exp', t.miss, 'need attention') + chip('co-k-miss', t.soon, 'expiring soon') + chip('co-k-ok', t.ok, 'in order');
-        const d = !l.length ? (k === 'suppliers' ? 'None on it yet.' : 'Your suppliers add them.') : `${pl(l.length, one)} on the project.`;
-        return `<button type="button" class="co-k${n ? '' : ' is-zero'}" data-tab="${k}" role="listitem"><span class="co-k-h">${SVG(ico)}<span>${label}</span></span>
-          <span class="co-k-big"><span class="co-k-n">${n}</span><span class="co-k-nl">${n === 1 ? 'needs' : 'need'} your attention</span></span>
-          <span class="co-k-d">${d}</span>${chips ? `<span class="co-k-chips">${chips}</span>` : ''}</button>`;
-      };
+      const parts = [['suppliers', M.sups, '', 'None on it yet.'], ['workers', M.workers, '', 'Your suppliers add them.'], ['equipment', M.equipment, '', 'Your suppliers add them.'], ['materials', M.materials, '', 'Your suppliers add them.']];
       const issues = parts.flatMap(([k, l]) => l.filter((x) => x.st !== 'ok').map((x) => Object.assign({ k }, x))).sort(byWorst);
       const need = issues.length;
       const sub = (i) => (i.k === 'suppliers' ? i.work : i.k === 'workers' ? i.role : i.ref);
       const its = PJ.itemsOf(p), x = p.docs;
       const stat = (cls, n, label) => `<div class="pjd-stat${cls}"><b>${n}</b><span>${label}</span></div>`;
-      return `<div class="pjo-band"><span class="eyebrow">On this project</span>
-          <h2 class="co-h-xl" style="font-weight:300">${need ? `${pl(need, 'thing')}<br><span style="font-weight:600">${need === 1 ? 'needs' : 'need'} your attention.</span>` : `Nothing<br><span style="font-weight:600">needs your attention.</span>`}</h2></div>
-        <div class="pjo-kpis" role="list">${parts.map(card).join('')}</div>
+      return `${kBand(need)}
+        <div class="pjo-kpis" role="list">${parts.map(kCard).join('')}</div>
         ${almaDrop()}
         <section class="pjo-sec"><div class="co-sub-head co-sub-head-top"><h3 class="eyebrow">Needs attention</h3></div>
           <div class="co-sec-head co-sec-head-stack"><h2 class="co-h-l">What&rsquo;s holding the project up</h2><p class="co-muted">${issues.length ? `${pl(issues.length, 'supplier, worker, machine or material', 'suppliers, workers, machines and materials')} not in order yet, the most urgent first.` : 'Every supplier, worker, machine and material on this project is in order.'}</p></div>
@@ -709,10 +717,14 @@ select.pjp-in { appearance: none; padding-right: 2rem; cursor: pointer;
   const sharedOf = (kind, x) => { const all = docsOf(kind, x.i); const on = x.share ? all.filter((d) => x.share.includes(d.code)) : all; return { all, on }; };
   const SUPPLIER = {
     about: () => {
-      const c = (k, ico, label, n, d) => `<button type="button" class="pj-card${n ? ' is-ok' : ''}" data-tab="${k}" role="listitem"><span class="pj-card-h">${SVG(ico)}<span>${label}</span></span><span class="pj-card-n">${n}</span><span class="pj-card-d">${d}</span></button>`;
+      // each worker, machine and material as what you share of it stands (none shared, or off site: not counted)
+      const st = (T) => team[T.key].map((x) => { const { on } = sharedOf(T.kind, x); return { st: x.off || !on.length ? null : stOf(on) }; });
+      const parts = [['suppliers', team.subs, 'Your suppliers', 'None on it yet.'], ['workers', st(TEAM.workers), '', 'Add the ones you bring.'], ['equipment', st(TEAM.equipment), '', 'Add the ones you bring.'], ['materials', st(TEAM.materials), '', 'Add what you supply or use.']];
+      const need = parts.reduce((n, [, l]) => n + l.filter((x) => x.st === 'miss' || x.st === 'soon').length, 0);
       const empty = !team.subs.length && !team.workers.length && !team.equipment.length && !team.products.length;
       return `${p.isNotified && empty ? `<p class="pjp-note is-new">${BELL}<span><b>${esc(nb(p.client))} added you to this project.</b> Add the suppliers, workers, machines and materials you&rsquo;re bringing, and choose the documents they see for each.</span></p>` : ''}
-        <div class="pj-cards" role="list">${c('suppliers', ICO.sup, 'Your suppliers', team.subs.length, 'You bring them in; each is notified.')}${c('workers', ICO.wk, 'Workers', team.workers.length, 'From your crew.')}${c('equipment', ICO.eq, 'Equipment', team.equipment.length, 'Machines you bring.')}${c('materials', ICO.mat, 'Materials', team.products.length, 'What you supply or use.')}</div>
+        ${kBand(need)}
+        <div class="pjo-kpis" role="list">${parts.map(kCard).join('')}</div>
         ${supSection()}
         <div class="pjp-grid"><div class="pjp-col">
           <section class="pjp-card"><h3>What you see of this project</h3><p>The project&rsquo;s ID and name, the client, the region and who invited you, as above. ${esc(nb(p.client))} shares only this with its suppliers. The rest of the project, its other suppliers and their teams, stay theirs.</p></section>
@@ -727,6 +739,7 @@ select.pjp-in { appearance: none; padding-right: 2rem; cursor: pointer;
         : '<tr><td colspan="6" class="pjp-none co-tbl-empty"><b>None of your suppliers on it yet.</b>Add one and they&rsquo;re notified, with what you need them to do.</td></tr>'}</tbody></table></div>`,
     workers: () => teamPanel(TEAM.workers),
     equipment: () => teamPanel(TEAM.equipment),
+    company: () => compPanel(),
     materials: () => teamPanel(TEAM.materials),
   };
   // a worker's consents, as the matrices: of what the project asks of each worker, how many shared and
@@ -907,7 +920,7 @@ select.pjp-in { appearance: none; padding-right: 2rem; cursor: pointer;
   };
   const compDrawer = (d) => ({ name: d.name, code: d.code, own: true, status: d.status, tag: `<span class="co-badge ${C_ST[d.status][1]}">${C_ST[d.status][0]}</span>`, valid: /^\d/.test(d.exp || '') ? d.exp : '',
     note: d.status === 'missing' ? 'Not on file yet. Add it in Documents, Company.' : d.status === 'na' ? 'Marked as not applicable to your company, in Documents.' : '', holder: { name: ME, id: 'me' }, bar: `${ME}, on ${p.name}`, section: d.section,
-    factsTitle: 'On this project', facts: [['Project', esc(p.name)], ['Asked for', 'In Documents required, Company'], ['Valid', esc(d.status === 'missing' ? 'Not on file' : d.status === 'na' ? 'Not applicable' : d.exp || '—')]] });
+    factsTitle: 'On this project', facts: [['Project', esc(p.name)], ['Asked for', own ? 'In Documents required, Company' : `By ${esc(nb(p.client))}`], ['Valid', esc(d.status === 'missing' ? 'Not on file' : d.status === 'na' ? 'Not applicable' : d.exp || '—')]] });
   const compPanel = () => {
     const l = compDocs(); PJD['pj-comp'] = l.map(compDrawer);
     return `<section class="pjs-sec"><div class="co-sec-head co-sec-head-stack"><h2 class="co-h-l">Your company&rsquo;s documents</h2><p class="co-muted">${l.length ? 'The company documents required for this project.' : 'This project requires no company documents.'}</p></div>
