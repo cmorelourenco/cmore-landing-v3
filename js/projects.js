@@ -11,6 +11,8 @@
    alerts it had. */
 (() => {
   const PROJECTS = [
+    // the reference project: asks for every document there is (all: js/project-req.js), and everything on it is valid
+    {id: 'FC-2026-100', name: 'Reference project, all documents valid', own: 'owner', client: 'Câmara Municipal de Matosinhos', sector: 'Civic', city: 'Matosinhos', district: 'Porto', suppliers: 11, workers: 40, start: '5 Jan 2026', deadline: '', miss: 0, all: true, asked: 125},
     {id: 'FC-2026-031', name: 'São João Hospital, east wing', own: 'owner', client: 'ULS São João', sector: 'Hospital', city: 'Porto', district: 'Porto', suppliers: 6, workers: 42, start: '12 Jan 2026', deadline: '18 Dec 2026', miss: 2},
     {id: 'FC-2026-018', name: 'EN13 resurfacing, Vila do Conde', own: 'owner', client: 'Infraestruturas de Portugal', sector: 'Roads & Bridges', city: 'Vila do Conde', district: 'Porto', suppliers: 4, workers: 28, start: '3 Mar 2026', deadline: '', miss: 0},
     {id: 'FC-2025-047', name: 'Garcia de Orta secondary school renovation', own: 'owner', client: 'Parque Escolar', sector: 'Education', city: 'Porto', district: 'Porto', suppliers: 3, workers: 19, start: '8 Sep 2025', deadline: '15 Jan 2027', miss: 1},
@@ -109,7 +111,8 @@
   const all = added().map(ed).map((p) => Object.assign({}, p, { h: hash(p.id), own: 'owner', isNew: true, docs: { asked: 0, ok: 0, look: 0, miss: 0 }, ongoing: !p.deadline, region: where(p), role: 'Owner',
     suppliers: (p.sups || []).length, workers: 0, text: fold([p.id, p.name, p.client, ...peopleOf(p).map((x) => x.name), p.city, p.district, p.country].concat((p.sups || []).map((x) => x.name)).join(' ')) }))
     .concat((hasProjects() ? PROJECTS : []).map(ed).map((p) => {
-    const h = hash(p.id), miss = p.miss, look = (h % 3 === 0 ? 1 : 0) + (miss && h % 2 ? 1 : 0), asked = 9 + (h % 9);
+    const h = hash(p.id), miss = p.miss, look = p.all ? 0 : (h % 3 === 0 ? 1 : 0) + (miss && h % 2 ? 1 : 0);
+    const asked = p.all ? (window.CMProjectReq ? window.CMProjectReq.reqOf(p).length : p.asked) : 9 + (h % 9);
     const docs = { asked, ok: asked - miss - look, look, miss };
     // a client's project: the Team column counts what you put on it (you don't see the rest of the team)
     const mine = p.own === 'supplier' ? teamOf(p) : null;
