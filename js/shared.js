@@ -34,6 +34,17 @@
       .map((r) => ({ code: d.code, name: plain(d.name), section: plain(d.section || ''), exp: r.exp && r.exp !== '—' ? r.exp : '', who, whoSub, kind: A.key })));
   });
   AREAS.forEach((A) => { A.rows = rowsOf(A); });
+  // CCER's own company documents that the project asks for (its Company ones, in Documents required): the valid ones
+  const RQ = window.CMProjectReq, CAT = Object.fromEntries(((window.DOC_CATALOG || {}).docs || []).map((d) => [d.code, d]));
+  const COMP = { key: 'company', title: 'Company', one: 'Company', list: [{}], names: [] };
+  COMP.rows = (RQ ? RQ.reqOf(p) : []).filter((c) => CAT[c] && CAT[c].category === 'company').flatMap((c) => {
+    const d = DM.DOCS.find((x) => x.area === 'company' && !x.kind && x.code === c);
+    const ok = d && (d.status === 'valid' || (DM.RANK[d.status] === 0 && !['na', 'notuploaded', 'notrequested'].includes(d.status)));
+    return ok ? [{ code: c, name: plain(d.name), section: plain(d.section || ''), exp: d.valid && d.valid !== '—' ? d.valid : '', who: BY, whoSub: 'The supplier', kind: 'company' }] : [];
+  });
+  AREAS.unshift(COMP);
+
+
   const total = AREAS.reduce((a, A) => a + A.rows.length, 0);
 
   // ---- a copy to download: one page saying what the document is (the demo's documents have no files) ----
@@ -65,7 +76,7 @@
       ${fact('Client', esc(nb(p.forClient || p.client)))}
       ${fact('Region', esc(p.region))}
       ${fact('Dates', p.start ? esc(p.start) : '&mdash;', p.deadline ? `to ${esc(p.deadline)}` : 'No end date set')}
-      ${fact('Supplier', esc(nb(BY)), 'Its workers, equipment and materials')}
+      ${fact('Supplier', esc(nb(BY)), 'Its company, workers, equipment and materials')}
       ${fact('Shared with', esc(TO), can.on ? `On ${esc(can.on)}` : 'By a link, no account')}
     </dl>`;
 
@@ -73,12 +84,12 @@
   const DL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>';
   const EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z"/><path d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg>';
   const table = (A) => `<section class="shl-sec" aria-labelledby="shl-h-${A.key}">
-      <div class="co-sec-head co-sec-head-stack"><h2 class="co-h-l" id="shl-h-${A.key}">${A.title}</h2><p class="co-muted">${A.rows.length ? `${A.rows.length} valid document${A.rows.length === 1 ? '' : 's'}, for ${A.list.filter((x) => !x.off && A.names[x.i]).length} ${A.title === 'Equipment' ? 'machine' : A.one.toLowerCase()}${A.list.filter((x) => !x.off && A.names[x.i]).length === 1 ? '' : 's'}.` : `Nothing valid shared here yet.`}</p></div>
+      <div class="co-sec-head co-sec-head-stack"><h2 class="co-h-l" id="shl-h-${A.key}">${A.title}</h2><p class="co-muted">${A === COMP ? (A.rows.length ? `${A.rows.length} valid document${A.rows.length === 1 ? '' : 's'} the project asks of ${esc(nb(BY))} itself.` : 'Nothing valid shared here yet.') : A.rows.length ? `${A.rows.length} valid document${A.rows.length === 1 ? '' : 's'}, for ${A.list.filter((x) => !x.off && A.names[x.i]).length} ${A.title === 'Equipment' ? 'machine' : A.one.toLowerCase()}${A.list.filter((x) => !x.off && A.names[x.i]).length === 1 ? '' : 's'}.` : `Nothing valid shared here yet.`}</p></div>
       <div class="co-card co-tbl-card"><table class="co-tbl shl-tbl" data-shl="${A.key}"><thead><tr><th style="width:38%">Document</th><th style="width:28%">${A.one}</th><th style="width:16%">Expiration date</th><th style="width:18%" class="r">${opens || can.dl ? '<span class="sr">Actions</span>' : ''}</th></tr></thead><tbody>
       ${A.rows.length ? A.rows.map((d, k) => `<tr${opens ? ` class="is-link" tabindex="0" role="button" data-shl-open="${A.key}:${k}" aria-label="Open ${esc(d.name)}, ${esc(d.who)}"` : ''}><td><span class="n">${esc(d.name)}</span><span class="d">${esc(d.section)}</span></td><td><span class="n">${esc(d.who)}</span><span class="d">${esc(d.whoSub)}</span></td><td>${d.exp ? esc(d.exp) : '<span class="co-subtle">No expiry</span>'}</td>
         <td class="r"><span class="shl-acts">${opens ? `<button type="button" class="link-btn" data-shl-open="${A.key}:${k}">${can.view ? 'View' : 'ALMA&rsquo;s reading'}</button>` : ''}${can.dl ? `<button type="button" class="shl-dl" data-shl-dl="${A.key}:${k}" title="Download" aria-label="Download ${esc(d.name)}, ${esc(d.who)}">${DL}</button>` : ''}</span></td></tr>`).join('')
         : `<tr><td colspan="4" class="co-tbl-empty"><b>Nothing here.</b>${esc(nb(BY))} has no valid ${A.title.toLowerCase()} documents on this project to share.</td></tr>`}</tbody></table></div></section>`;
-  body.innerHTML = `<p class="pjp-note shl-note">${EYE}<span><b>${esc(nb(BY))} shared its valid documents on ${esc(p.name)} with you.</b> ${total} in all, for its workers, equipment and materials. With this link you can ${said}. No account needed.</span></p>
+  body.innerHTML = `<p class="pjp-note shl-note">${EYE}<span><b>${esc(nb(BY))} shared its valid documents on ${esc(p.name)} with you.</b> ${total} in all, for the company itself and its workers, equipment and materials. With this link you can ${said}. No account needed.</span></p>
     ${AREAS.map(table).join('')}`;
 
   // ---- a document: in the drawer, as the link allows (its file, what ALMA read, Download) ----
@@ -86,7 +97,7 @@
   // own: what ALMA read on it, all of it: CCER chose to share her reading (a worker's included)
   const drawerDoc = (d) => ({ name: d.name, code: d.code, own: true, status: 'valid', tag: '<span class="co-badge b-ok">Valid</span>', valid: d.exp, section: d.section,
     holder: Object.assign({ name: d.who, id: `${p.id}:${d.kind}:${d.who}` }, d.kind === 'workers' ? { employer: BY } : {}), bar: `Shared with you by ${nb(BY)}`, factsTitle: 'On this project',
-    facts: [['Project', esc(p.name)], [d.kind === 'workers' ? 'Worker' : d.kind === 'equipment' ? 'Machine' : 'Material', esc(d.who)], ['Supplier', esc(nb(BY))]],
+    facts: [['Project', esc(p.name)]].concat(d.kind === 'company' ? [['Asked for', `By ${esc(nb(p.forClient || p.client))}`]] : [[d.kind === 'workers' ? 'Worker' : d.kind === 'equipment' ? 'Machine' : 'Material', esc(d.who)]], [['Supplier', esc(nb(BY))]]),
     noFile: !can.view, noRead: !can.cite, download: can.dl ? () => download(d) : null });
   const open = (ref) => {
     const [key, k] = ref.split(':'), A = OF(key); if (!A || !window.CMDocDrawer || !opens) return;
@@ -101,12 +112,73 @@
   });
   body.addEventListener('keydown', (e) => { const r = e.target.closest('tr[data-shl-open]'); if (r && e.target === r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(r.dataset.shlOpen); } });
 
-  // ---- leaving: there's no account to sign out of; the demo goes back to its start ----
-  const leave = document.querySelector('[data-shl-leave]');
-  if (leave) leave.addEventListener('click', (e) => {
-    e.preventDefault();
+})();
+
+/* The side menu (shared.html): an account's places, locked. Without an account only this project opens;
+   any other place asks them to create one (a free C-MORE account, register.html). Leave ends the visit. */
+(() => {
+  // no account to sign out of: the demo login goes, then the start page (or sign-up, to create one)
+  const leave = (to) => {
     ['cm-person', 'cm-photo', 'cm-done', 'cm-company'].forEach((k) => { try { sessionStorage.removeItem(k); } catch (err) {} });
     ['cm-last-person', 'cm-last-company'].forEach((k) => { try { localStorage.removeItem(k); } catch (err) {} });
-    location.href = 'index.html';
-  });
+    location.href = to;
+  };
+  const out = document.querySelector('[data-shl-leave]');
+  if (out) out.addEventListener('click', (e) => { e.preventDefault(); leave('index.html'); });
+
+  const sn = document.getElementById('sn'); if (!sn) return;
+  const root = document.documentElement, collapseBtn = document.getElementById('sn-collapse');
+  const toggle = document.getElementById('sn-toggle'), scrim = document.getElementById('sn-scrim');
+  let closed = false;
+  try { closed = localStorage.getItem('cm-sn-closed') === '1'; } catch (e) {}
+  const narrow = () => innerWidth < 104.5 * 16; // the open menu fits beside the page's column from here up
+  let over = false;
+  const mode = () => {
+    const m = innerWidth <= 640 ? 'drawer' : narrow() ? (over ? 'full' : 'rail') : closed ? 'rail' : 'full';
+    root.dataset.sn = m; root.classList.toggle('sn-over', m === 'full' && narrow());
+    const open = m === 'full';
+    collapseBtn.setAttribute('aria-expanded', String(open));
+    collapseBtn.setAttribute('aria-label', open ? 'Collapse menu' : 'Expand menu');
+    collapseBtn.title = open ? 'Collapse menu' : 'Expand menu';
+    scrim.hidden = !(m === 'drawer' && sn.classList.contains('is-open'));
+  };
+  collapseBtn.addEventListener('click', () => { if (narrow()) { over = !over; mode(); return; } closed = !closed; try { localStorage.setItem('cm-sn-closed', closed ? '1' : '0'); } catch (e) {} mode(); });
+  const drawer = (open) => { sn.classList.toggle('is-open', open); toggle.setAttribute('aria-expanded', String(open)); mode(); };
+  toggle.addEventListener('click', () => drawer(!sn.classList.contains('is-open')));
+  scrim.addEventListener('click', () => drawer(false));
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && !(dlg && !dlg.hidden)) drawer(false); });
+  addEventListener('resize', mode);
+  document.addEventListener('click', (e) => { if (over && !sn.contains(e.target) && !(dlg && dlg.contains(e.target))) { over = false; mode(); } });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && over && !(dlg && !dlg.hidden)) { over = false; mode(); } });
+  mode();
+
+  // a locked place: the same centred dialog as the rest (Cancel, and the way in)
+  let dlg = null, back = null;
+  const shut = () => { dlg.hidden = true; root.classList.remove('dlg-open'); if (back && back.isConnected) back.focus(); };
+  const ask = (place) => {
+    if (!dlg) {
+      dlg = document.createElement('div'); dlg.className = 'dlg'; dlg.hidden = true;
+      dlg.innerHTML = `<div class="dlg-scrim" data-shl-dx></div><div class="dlg-card" role="dialog" aria-modal="true" aria-labelledby="shl-dlg-t" aria-describedby="shl-dlg-p">
+        <button type="button" class="dlg-x" data-shl-dx aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+        <div class="dlg-head"><h2 id="shl-dlg-t"></h2><p id="shl-dlg-p"></p></div>
+        <div class="dlg-foot is-center"><span class="dlg-btns"><button type="button" class="btn btn-quiet" data-shl-dx>Cancel</button><button type="button" class="btn btn-primary" data-shl-join>Create account</button></span></div></div>`;
+      document.body.appendChild(dlg);
+      dlg.addEventListener('click', (e) => {
+        if (e.target.closest('[data-shl-join]')) { leave('register.html'); return; }
+        if (e.target.closest('[data-shl-dx]')) shut();
+      });
+      dlg.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); shut(); } });
+    }
+    dlg.querySelector('#shl-dlg-t').textContent = `Create an account to use ${place}`;
+    dlg.querySelector('#shl-dlg-p').textContent = 'Without an account you can only see the project shared with you. A free C-MORE account opens the rest: your own documents, projects and suppliers.';
+    back = document.activeElement; dlg.hidden = false; root.classList.add('dlg-open');
+    dlg.querySelector('[data-shl-join]').focus();
+  };
+  sn.querySelectorAll('.sn-item').forEach((a) => a.addEventListener('click', (e) => {
+    e.preventDefault();
+    const key = a.dataset.sn;
+    if (key === 'here') { drawer(false); scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    if (key === 'leave') { leave('index.html'); return; }
+    if (key === 'locked') { drawer(false); ask(a.title); }
+  }));
 })();
