@@ -19,6 +19,8 @@
        at once, closed: each one's name, status, confidence and Preview (its file beside). Its name opens it
        in place (what ALMA read, the citations; missing ones say so), and "Open this document" shows it
        alone, with its sharing; "All documents" goes back.
+       opts.all.drop: { html, go(files) } (an ALMA drop zone above them: html is the .co-drop's inner
+       markup; a drop, a click or Enter/Space calls go with the files dropped, or none to browse).
    window.CMDocDrawer.side({ title, sub, bar, body, foot, wire(aside) }): the panel beside; sideClose(); redraw(). */
 window.CMDocDrawer = (() => {
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -63,7 +65,11 @@ window.CMDocDrawer = (() => {
     new MutationObserver(syncPv).observe(dw, { attributes: true, attributeFilter: ['class'], subtree: true });
     if (!document.getElementById('cmdd-css')) {
       const st = document.createElement('style'); st.id = 'cmdd-css';
-      st.textContent = `.cdd-all-h{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+      st.textContent = `.cdd-drop{margin:0 0 1rem}
+.docd.is-all .docd-body{background:var(--color-surface)}
+.docd.is-all .cdd-card{box-shadow:0 1px 2px rgba(52,52,52,.06),0 4px 14px rgba(52,52,52,.08)}
+html[data-theme="dark"] .docd.is-all .cdd-card{box-shadow:0 1px 2px rgba(0,0,0,.35),0 4px 14px rgba(0,0,0,.3)}
+.cdd-all-h{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
 .cdd-all-n{all:unset;cursor:pointer;display:inline-flex;align-items:flex-start;gap:6px;padding-top:3px;font-weight:600;font-size:15px;line-height:1.35;color:var(--ink,inherit);text-decoration:underline;text-decoration-color:transparent;text-underline-offset:3px}
 .cdd-all-n svg{width:18px;height:18px;flex:none;margin-top:1px;transform:rotate(-90deg);transition:transform .15s}
 .cdd-all.is-open .cdd-all-n svg{transform:none}
@@ -95,6 +101,7 @@ window.CMDocDrawer = (() => {
       if (e.target.closest('[data-cmdd-dl]')) { const d = at.list[at.i]; if (d.download) d.download(); return; }
       if (e.target.closest('[data-cmdd-share]')) { const sh = at.list[at.i].sharing; if (sh) sh().open(); return; }
       // a citation: opened in place; Show on the page opens the preview beside, at that value
+      if (e.target.closest('[data-cmdd-drop]')) { e.preventDefault(); if (at.all && at.all.drop) at.all.drop.go([]); return; }
       const all = e.target.closest('[data-cmdd-doc]'); if (all) { at.i = +all.dataset.cmddDoc; sideClose(); draw(); return; }
       // all of them: a document's name opens or closes its card; Preview opens its file beside
       const tg = e.target.closest('[data-cmdd-tog]');
@@ -109,8 +116,14 @@ window.CMDocDrawer = (() => {
       if (sh) { const [j, k] = String(sh.dataset.citeShow).includes(':') ? sh.dataset.citeShow.split(':').map(Number) : [null, +sh.dataset.citeShow]; const pv = j == null ? at.pv : at.pvs && at.pvs[j]; if (pv) window.CMFiles.openPeek(dw, pv, k); return; }
       const st = e.target.closest('[data-step]'); if (st && !st.disabled) { at.i += +st.dataset.step; sideClose(); draw(); }
     });
+    // the ALMA drop zone (opts.all.drop): files dropped on it, or Enter / Space to browse
+    dw.addEventListener('dragover', (e) => { const d = e.target.closest('[data-cmdd-drop]'); if (!d) return; e.preventDefault(); d.classList.add('is-over'); });
+    dw.addEventListener('dragleave', (e) => { const d = e.target.closest('[data-cmdd-drop]'); if (d && !d.contains(e.relatedTarget)) d.classList.remove('is-over'); });
+    dw.addEventListener('drop', (e) => { const d = e.target.closest('[data-cmdd-drop]'); if (!d) return; e.preventDefault(); d.classList.remove('is-over'); if (at && at.all && at.all.drop && e.dataTransfer.files.length) at.all.drop.go([...e.dataTransfer.files]); });
+    dw.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[data-cmdd-drop]')) { e.preventDefault(); if (at && at.all && at.all.drop) at.all.drop.go([]); } });
     document.addEventListener('keydown', (e) => {
       if (!at) return;
+      if (document.querySelector('.cmu:not([hidden])')) return; // ALMA's upload is open over it: its keys are hers
       if (e.key === 'Escape') { e.stopPropagation(); close(); }
       else if (e.target.closest && e.target.closest('input, textarea')) return;
       else if (side && !side.hidden) return;
@@ -166,7 +179,8 @@ window.CMDocDrawer = (() => {
     dq('st').innerHTML = `<span class="co-badge ${on === n ? 'b-ok' : 'b-neu'}">${on} of ${n} on file</span>`;
     if (window.CMFiles) window.CMFiles.closePeek(dw);
     at.pvs = [];
-    dq('body').innerHTML = at.list.map((d0, j) => {
+    const drop = o.drop ? `<div class="co-drop co-drop-h cdd-drop" data-cmdd-drop role="button" tabindex="0" aria-label="${esc(o.drop.aria || 'Drop documents on ALMA, or press to browse')}">${o.drop.html}</div>` : '';
+    dq('body').innerHTML = drop + at.list.map((d0, j) => {
       const r = readOf(d0); at.pvs[j] = r.pv;
       const open = at.open.has(j), CHEV = '<svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.17l3.71-3.94a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06Z" clip-rule="evenodd"/></svg>';
       const head = `<div class="cdd-all-h"><button type="button" class="cdd-all-n" data-cmdd-tog="${j}" aria-expanded="${open}" aria-controls="cmdd-all-${j}">${CHEV}<span>${esc(r.d.name)}</span></button><span class="cdd-all-b"><span class="cdd-all-bb">${r.d.tag || ''}${r.has ? confB(r.cn) : ''}</span>${r.pv ? `<button type="button" class="cdd-all-pv" data-cmdd-pv="${j}" aria-pressed="false"><span>Preview</span></button>` : '<span class="cdd-all-pv is-none" aria-hidden="true"><span>Preview</span></span>'}</span></div>`;
@@ -178,12 +192,12 @@ window.CMDocDrawer = (() => {
     dq('n').textContent = `${n} document${n === 1 ? '' : 's'}`;
     dw.querySelector('[data-step="-1"]').disabled = true;
     dw.querySelector('[data-step="1"]').disabled = true;
-    dw.querySelector('.docd-nav').classList.add('is-all');
+    dw.querySelector('.docd-nav').classList.add('is-all'); dw.classList.add('is-all');
     dq('body').scrollTop = 0;
   };
   const draw = () => {
     if (at.i < 0) { drawAll(); return; }
-    dw.querySelector('.docd-nav').classList.remove('is-all');
+    dw.querySelector('.docd-nav').classList.remove('is-all'); dw.classList.remove('is-all');
     const { d, cat, h, has, cn, file, issuer, fields, pv, table, privNote } = readOf(at.list[at.i]);
     dq('t').textContent = d.name;
     dq('sub').innerHTML = [h.name && esc(h.name), esc(d.code), d.requirement && esc(d.requirement), d.tag].filter(Boolean).join(' &middot; ');

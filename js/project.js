@@ -192,6 +192,8 @@ select.pjp-in { appearance: none; padding-right: 2rem; cursor: pointer;
 .pjh-id .co-subtle { font-size: 0.9375rem; }
 /* who has each role on your project (set when it was created) */
 .pjh-people { margin-top: 1.5rem; }
+.pjh-people[data-sup-ppl] { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; }
+.pjh-none { margin: 0; font-size: 0.875rem; color: var(--color-ink-subtle); }
 .pje-l { font-size: 0.8125rem; font-weight: 600; }
 .pje-people ul { display: flex; flex-direction: column; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
 .pje-people li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 5rem; align-items: center; gap: 0.75rem; }
@@ -374,9 +376,11 @@ html[data-theme="dark"] .pjh-role.is-supplier { background: #2e6e68; color: #ebf
 
   // the documents a worker, machine or material of yours has on file (js/doc-model.js), each with its status
   const docsOf = (kind, i) => (DM ? DM.DOCS.filter((d) => d.kind === kind && d.roster).flatMap((d) => d.roster.filter((r) => r.i === i && (p.all || r.status !== 'notuploaded')).map((r) => ({ code: d.code, name: d.name, status: r.status, exp: r.exp })))
+    // a worker's identity document, once a file of it is in Documents (js/doc-upload.js)
+    .concat(kind === 'workers' && DM && DM.idOf && DM.idOf(i) && DM.idOf(i).file ? [{ code: 'ID', name: 'Identity document', status: 'valid', exp: DM.idOf(i).valid || '—' }] : [])
     // the reference project (all): every one of them on file and valid, a dated one with 45+ days to run
     // and whatever else it asks of each one, on file too
-    .concat(p.all && DM ? reqOf(kind === 'products' ? 'materials' : kind, true).filter((c) => !DM.DOCS.some((d) => d.kind === kind && d.code === c && d.roster && d.roster.some((r) => r.i === i))).map((c) => ({ code: c, name: docName(c), status: 'valid', exp: '' })) : [])
+    .concat(p.all && DM ? reqOf(kind === 'products' ? 'materials' : kind, true).filter((c) => !DM.DOCS.some((d) => d.kind === kind && d.code === c && d.roster && d.roster.some((r) => r.i === i)) && !(c === 'ID' && kind === 'workers' && DM.idOf && DM.idOf(i) && DM.idOf(i).file)).map((c) => ({ code: c, name: docName(c), status: 'valid', exp: '' })) : [])
     .map((d) => (p.all ? Object.assign(d, { status: 'valid', exp: /^\d/.test(plain(d.exp || '')) && Date.parse(plain(d.exp)) > Date.now() + 45 * 864e5 ? d.exp : /^\d/.test(plain(d.exp || '')) || !d.exp ? fmt(new Date(Date.now() + (60 + (hash(`${p.id}:${kind}:${i}:${d.code}`) % 600)) * 864e5)) : d.exp }) : d)) : []);
   const stOf = (docs) => { const w = DM ? DM.worstOf(docs.map((d) => d.status)) : 'valid'; const r = DM ? DM.RANK[w] : 0; return r >= 2 ? 'miss' : r === 1 ? 'soon' : 'ok'; };
   const whyOf = (docs) => { const st = stOf(docs); if (st === 'ok') return docs.length ? `${pl(docs.length, 'document')}, all valid` : 'Nothing asked for yet'; const d = docs.find((x) => stOf([x]) === st); return d ? `${plain(d.name)}: ${DM.STATUS[d.status][0].toLowerCase()}` : ''; };
@@ -475,6 +479,28 @@ html[data-theme="dark"] .pjh-role.is-supplier { background: #2e6e68; color: #ebf
     const isMe = !!PJ_ME && y.name === PJ_ME;
     return `<li><span class="pjh-av" aria-hidden="true">${esc(initials(y.name))}</span><span class="t"><span class="d">${esc(y.role)}</span><span class="n">${esc(y.name)}${isMe ? ' <span class="pjh-you">(you)</span>' : ''}${y.invited ? ' <span class="co-badge b-info pj-role">Invited</span>' : ''}</span></span></li>`;
   }).join('');
+  // a client's project: your people on it (the project's details are your client's), with a role each
+  const supPeople = () => {
+    const l = (team && team.people) || [];
+    return `<div class="pjh-people" data-sup-ppl aria-label="Your people on this project">${l.length ? `<ul>${pplCards(l)}</ul>` : `<p class="pjh-none">No one from ${esc(ME)} is assigned to it yet.</p>`}
+      <button type="button" class="btn co-btn-light btn-sm wk-edit-b" data-pj-ppl><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m13.5 3.5 3 3L7 16H4v-3l9.5-9.5Z"/></svg>${l.length ? 'Edit people' : 'Assign people'}</button></div>`;
+  };
+  const editSupPeople = () => {
+    const box = head.querySelector('[data-sup-ppl]'); if (!box) return;
+    pplStart(((team && team.people) || []).filter((y) => y.name));
+    box.outerHTML = `<form class="wk-form pjh-form pjh-form-ppl" novalidate>${pplEditor()}
+      <div class="wk-foot"><button type="button" class="link-btn" data-pje-cancel>Cancel</button><button type="submit" class="btn btn-primary btn-sm">Save people</button></div></form>`;
+    const form = head.querySelector('.pjh-form-ppl'), w = form.querySelector('[data-pp-who]'); if (w) w.focus();
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      head.querySelectorAll('.wk-in').forEach((x) => x.classList.remove('is-bad'));
+      const errs = [], people = pplCheck(errs);
+      if (errs.length) { errs[0].focus(); return; }
+      team.people = people; save(); paintHead();
+      toast(`Saved. ${pl(people.length, 'person', 'people')} from ${ME} on ${p.name}.`);
+      const b = head.querySelector('[data-pj-ppl]'); if (b) b.focus({ preventScroll: true });
+    });
+  };
   const paintHead = () => {
     const fact = (t, v, sm) => `<div><dt>${t}</dt><dd>${v}${sm ? `<small>${sm}</small>` : ''}</dd></div>`;
     const dates = () => fact('Dates', p.start ? esc(p.start) : '&mdash;', p.deadline ? `to ${esc(p.deadline)}` : 'No end date set');
@@ -504,7 +530,8 @@ html[data-theme="dark"] .pjh-role.is-supplier { background: #2e6e68; color: #ebf
           ${dates()}
           ${fact('Status', PJ.statusHtml(p), PJ.statusOf(p) === 'hold' ? `${esc(nb(p.client))} put it on hold` : '')}
           ${fact('Invited by', esc(nb(p.client)), 'Your client on it')}
-        </dl>`;
+        </dl>
+        ${supPeople()}`;
     }
   };
 
@@ -585,9 +612,10 @@ html[data-theme="dark"] .pjh-role.is-supplier { background: #2e6e68; color: #ebf
   head.addEventListener('click', (e) => {
     if (e.target.closest('[data-pj-edit]')) { editHead(); return; }
     if (e.target.closest('[data-pj-share]')) { openShareProject(); return; }
+    if (e.target.closest('[data-pj-ppl]')) { editSupPeople(); return; }
     if (e.target.closest('[data-pje-add]')) { pplSync(); const used = new Set(eppl.map((y) => y.role)); eppl.push({ role: PROLES.find((r) => !used.has(r)) || PROLES[0], v: '' }); pplPaint(); const w = head.querySelector(`[data-pp-who="${eppl.length - 1}"]`); if (w) w.focus(); return; }
     const rmP = e.target.closest('[data-pp-rm]'); if (rmP) { pplSync(); eppl.splice(+rmP.dataset.ppRm, 1); pplPaint(); const a = head.querySelector('[data-pje-add]'); if (a) a.focus(); return; }
-    if (e.target.closest('[data-pje-cancel]')) { stopEdit(); const b = head.querySelector('[data-pj-edit]'); if (b) b.focus({ preventScroll: true }); return; }
+    if (e.target.closest('[data-pje-cancel]')) { stopEdit(); const b = head.querySelector('[data-pj-edit], [data-pj-ppl]'); if (b) b.focus({ preventScroll: true }); return; }
     const b = e.target.closest('[data-hold]'); if (!b) return;
     const on = b.dataset.hold === 'on'; PJ.setHold(p.id, on); paintHead();
     const again = head.querySelector('[data-hold]'); if (again) again.focus({ preventScroll: true });
@@ -1424,7 +1452,18 @@ table[data-tq-for] th.c .cd-sort { justify-content: center; }
     // opened from the row: all of them at once, each with what ALMA read on it (a document's name opens it alone)
     const sub = plain(nameOf(T.kind, x.i)[1] || '');
     window.CMDocDrawer.open(list, at ? codes.indexOf(at) : -1, { nav: (i, m) => `${n} · ${i + 1} of ${m}`,
-      all: { title: n, name: n, sub: [esc(T.one.charAt(0).toUpperCase() + T.one.slice(1)), esc(sub)].filter(Boolean).join(' &middot; '), bar: `Your ${T.one}, on ${p.name}` } });
+      all: { title: n, name: n, sub: [esc(T.one.charAt(0).toUpperCase() + T.one.slice(1)), esc(sub)].filter(Boolean).join(' &middot; '), bar: `Your ${T.one}, on ${p.name}`, drop: teamDrop(T, k, n) } });
+  };
+  // ALMA above a worker's (machine's, material's) documents in the drawer: files for them alone
+  // (js/doc-upload.js 'who:<kind>:<i>'); once saved, the drawer and the tables show them
+  const teamDrop = (T, k, n) => {
+    // what the project asks of each one goes to ALMA too: the ones Documents doesn't give them yet become theirs once filed
+    const x = team[T.key][k], spec = `who:${T.kind}:${x.i}:${reqOf(T.area, true).join(',')}`;
+    if (!window.CMUpload || !window.CMUpload.can(spec)) return null;
+    const NOUN = { workers: 'Their ID, fitness certificate, training records, insurance.', equipment: 'Its EU declaration, inspection reports, insurance, the operator&rsquo;s licence.', products: 'Its technical sheet, declaration of performance, safety data sheet.' };
+    return { aria: `Drop ${n}’s documents on ALMA, or press to browse`,
+      html: `<span class="alma-media" aria-hidden="true">${ALMA_FIG}</span><span class="co-drop-w"><span class="eyebrow">ALMA</span><span class="co-drop-t">Drop ${esc(n)}&rsquo;s documents on me.</span><span class="co-muted co-drop-s">${NOUN[T.kind] || ''} I read each one, check it&rsquo;s ${T.kind === 'workers' ? 'theirs' : 'for it'} and file it in Documents. <a href="#">Or browse on your device</a></span></span>`,
+      go: (files) => window.CMUpload.open(spec, { files, only: true, onSaved: () => { paint(); openTeamItem(T, k); } }) };
   };
   const openSharing = (T, k, cur) => {
     const x = team[T.key][k], n = plain(nameOf(T.kind, x.i)[0]);

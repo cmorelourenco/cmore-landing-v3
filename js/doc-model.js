@@ -738,6 +738,8 @@ window.DOC_MODEL = (() => {
       const optAll = c.requirement === 'optional' && (kind === 'workers' || kind === 'equipment' || (kind === 'products' && PERSONA !== 'beatriz')), has = (i) => (pr.have || []).includes(i) || !!updates[`${c.code}#${i}`];
       if (c.requirement === 'optional' && !optAll) { covers = covers.filter((i) => (pr.have || []).includes(i)); held = held.filter((i) => (pr.have || []).includes(i)); }
       if (optAll) held = held.filter(has);
+      // filed for someone the rules don't cover (a project asked it of them): it's theirs from then on
+      covers = covers.concat(all.filter((r) => !r.left && !r.archived && !covers.includes(r.i) && updates[`${c.code}#${r.i}`]).map((r) => r.i)).sort((a, b) => a - b);
       if (optAll && !covers.length && !held.length) return; // none of them is one it's about
       const upOf = (i) => updates[`${c.code}#${i}`];
       const statusOf = (i) => { if (upOf(i)) return upOf(i).status; if (optAll && !has(i)) return 'notuploaded'; if (all[i] && all[i].isNew) return 'missing'; const o = (pr.over || {})[i]; if (o) return o[0]; return pr.def ? pr.def[0] : 'missing'; };
@@ -928,7 +930,9 @@ window.DOC_MODEL = (() => {
   // status follows its roster, as when the page is drawn
   const saveRecord = (code, i, patch) => {
     const d = DOCS.find((x) => x.code === code && x.kind); if (!d) return null;
-    const r = d.roster.find((x) => x.i === i); if (!r) return null;
+    // not one of theirs yet (a project asks it of them): it is once it's filed
+    let r = d.roster.find((x) => x.i === i);
+    if (!r) { if (!(D.records[d.kind] || [])[i]) return null; r = { i, status: 'missing', exp: '—' }; d.roster.push(r); d.roster.sort((a, b) => a.i - b.i); }
     updates[`${code}#${i}`] = Object.assign(updates[`${code}#${i}`] || {}, patch);
     keepUpdates();
     Object.assign(r, patch);

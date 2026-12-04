@@ -19,6 +19,7 @@
      'doc:<id>'          one document (a per-record one: any of the people or machines it covers)
      'rec:<code>:<i>'    one worker's or machine's copy of a document
      'who:<kind>:<i>'    any of one worker's or machine's documents
+     'who:<kind>:<i>:<c1>,<c2>'  and these too, though they aren't theirs in Documents yet (a project asks them)
      'area:<key>'        any per-record document of a section (the matrix)
      'all'               anything the company is asked for
      'codes:<c1>,<c2>'   some of the company's documents (a client's corrective action plan, js/cap.js)
@@ -130,7 +131,7 @@ window.CMUpload = (() => {
       return o.own ? { pool, focus: null, title: 'This project&rsquo;s documents', lead: `Yours for ${esc(plain(o.p.name))}: the contract, the handover record, the permit, the safety plan. ALMA reads each one, checks which it is and until when it holds, and files it.` }
         : { pool, focus: null, title: 'Your documents for this project', lead: `What ${esc(plain(o.p.client || 'the client'))} asks of you for ${esc(plain(o.p.name))}. ALMA reads each one, checks which it is and until when it holds, and files it.` };
     }
-    const [t, a, b] = String(spec).split(':');
+    const [t, a, b, cs] = String(spec).split(':');
     if ((t === 'rec' || t === 'doc') && !resolve.inner) { resolve.inner = true; try { const r = resolve(spec), d = t === 'doc' ? M.DOCS.find((x) => x.id === +a) : M.DOCS.find((x) => x.code === a); return widen(r, d ? d.area : 'workers'); } finally { resolve.inner = false; } }
     const D = M.DOCS.filter(live);
     if (t === 'codes') {
@@ -163,6 +164,8 @@ window.CMUpload = (() => {
     }
     if (t === 'who') {
       const i = +b, pool = D.filter((x) => x.kind === a).flatMap((d) => d.roster.filter((r) => r.i === i).map((r) => recSlot(d, r)));
+      // what a project asks of them that Documents doesn't (yet): missing, and theirs once filed
+      String(cs || '').split(',').filter(Boolean).forEach((code) => { const d = M.DOCS.find((x) => x.code === code && x.kind === a); if (d && !pool.some((sl) => sl.code === code)) pool.push({ key: `${code}#${i}`, code, i, d, name: plain(d.name), who: plain(M.recordName(a, i)), status: 'missing', exp: '—' }); });
       if (a === 'workers' && crewHere() && M.PERSON[i] && !M.PERSON[i].left) { pool.unshift(idSlot(i)); pool.push(...extrasOf(i)); }
       const who = plain(M.recordName(a, i));
       return { pool, focus: null, title: `Documents for ${who}`, lead: `Any of ${who}&rsquo;s documents. ALMA works out which one each file is.` };
@@ -739,7 +742,8 @@ button.cmu-acc:disabled { opacity: .45; cursor: default; }
     let { pool } = R0; const { focus } = R0;
     // who ALMA found on the files (identify), once read; the new people the user adds go on the list
     // after anything already added, in the order they're shown
-    const crewCtx = (crewHere() && pool.some((sl) => sl.d.area === 'workers')) || (eqHere() && pool.some((sl) => sl.d.area === 'equipment')) || (prHere() && pool.some((sl) => sl.d.area === 'products'));
+    // opts.only: they're one worker's (machine's, product's) files, as from their drawer: no one to find on them
+    const crewCtx = !opts.only && ((crewHere() && pool.some((sl) => sl.d.area === 'workers')) || (eqHere() && pool.some((sl) => sl.d.area === 'equipment')) || (prHere() && pool.some((sl) => sl.d.area === 'products')));
     let found = null, sorted = 0;
     // a worker register isn't reviewed as a document: who's on it was the step before (who to add,
     // their details), so it's saved with the rest, and no card asks to accept it
