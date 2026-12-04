@@ -63,7 +63,7 @@ html[data-theme="dark"] .dlg .btn-primary:not(:disabled):not([aria-disabled="tru
 
 /* the switch's knob is the surface colour: keep it light on both tracks */
 html[data-theme="dark"] .co-sw i { background: #f5f5f3; }
-html[data-theme="dark"] .co-sw[aria-checked="true"] { background: var(--color-coral); }
+html[data-theme="dark"] .co-sw[aria-checked="true"] { background: var(--color-ok); }
 
 /* focus rings: off-white */
 html[data-theme="dark"] :focus-visible { outline-color: #f5f5f3; }
@@ -75,7 +75,7 @@ html[data-theme="dark"] .rp-page, html[data-theme="dark"] [data-report] { color-
 .sn-theme { width: 100%; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
 .sn-theme .sn-tsw { margin-left: auto; flex: none; width: 2rem; height: 1.125rem; border-radius: 9999px; padding: 2px; display: flex; background: var(--color-sand-400); transition: background-color .2s var(--ease-brand, ease); }
 .sn-theme .sn-tsw i { width: calc(1.125rem - 4px); height: calc(1.125rem - 4px); border-radius: 50%; background: #fafafa; transition: margin-left .2s var(--ease-brand, ease); }
-.sn-theme[aria-checked="true"] .sn-tsw { background: var(--color-coral); }
+.sn-theme[aria-checked="true"] .sn-tsw { background: var(--color-ok, #a6d8a0); }
 .sn-theme[aria-checked="true"] .sn-tsw i { margin-left: calc(100% - 1.125rem + 4px); }
 html[data-sn="rail"] .sn-theme .sn-tsw { display: none; }
 .sn-theme .sn-moon { display: none; }

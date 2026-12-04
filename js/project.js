@@ -120,7 +120,7 @@ select.pjp-in { appearance: none; padding-right: 2rem; cursor: pointer;
 .pjp-cs header .n { font-weight: 600; }
 .pjp-cs .d { display: block; font-size: 0.8125rem; color: var(--color-ink-subtle); }
 .pjp-cs-h { display: flex; flex-direction: column; align-items: center; gap: 0.375rem; font-size: 0.75rem; font-weight: 600; color: var(--color-ink-subtle); }
-.co-sw.is-mixed { background: color-mix(in oklab, var(--color-graphite) 50%, var(--color-sand-400)); }
+.co-sw.is-mixed { background: color-mix(in oklab, var(--color-ok, #a6d8a0) 50%, var(--color-sand-400)); }
 .co-sw.is-mixed i { margin-left: calc(50% - 0.625rem); }
 .pjp-cs .co-sw { justify-self: center; }
 .pjp-cs .pjp-none { padding: 1.25rem 1rem !important; }
@@ -162,13 +162,14 @@ select.pjp-in { appearance: none; padding-right: 2rem; cursor: pointer;
 .pjp-pick .n { display: block; font-size: 0.875rem; font-weight: 500; }
 .pjp-pick .d { display: block; font-size: 0.8125rem; color: var(--color-ink-subtle); }
 .pjp-dq { margin-bottom: 0.875rem; }
-.shr-sec + .shr-sec { margin-top: 2rem; padding-top: 1.75rem; border-top: 1px solid var(--color-line); }
-.shr-sec > h4 { margin: 0 0 0.25rem; }
-.shr-sec > p { margin: 0 0 1rem; font-size: 0.875rem; color: var(--color-ink-subtle); }
-/* the suppliers scroll on their own, so the emails stay in sight */
-.shr-sec .pjp-pick { max-height: 18rem; overflow-y: auto; padding: 0.125rem; }
-.shr-can-h { margin: 1.25rem 0 0.5rem; font-size: 0.875rem; font-weight: 600; color: var(--color-ink); }
-.shr-sec .shr-can { max-height: none; overflow: visible; }
+/* Share project: cards as Consents (.pjp-cs); the email box inside one, the options as switches */
+.shr-cs header { grid-template-columns: minmax(0, 1fr); }
+.shr-cs li { grid-template-columns: minmax(0, 1fr) auto; }
+.shr-fc header, .shr-fc li, .shr-fc header:only-child { grid-template-columns: minmax(0, 1fr) 4.25rem 4.25rem 4.25rem; }
+.shr-fc header:only-child { position: static; border-bottom: 0; }
+.shr-fc header { position: sticky; top: -1.5rem; z-index: 1; background: var(--color-surface); border-radius: 0.75rem 0.75rem 0 0; }
+.shr-box { padding: 0.875rem 1rem 1rem; }
+.shr-hint:empty { display: none; }
 .shr-mail { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; min-height: 2.75rem; padding: 0.375rem 0.5rem; border: 1px solid var(--color-line); border-radius: 0.75rem; background: var(--color-surface); cursor: text; }
 .shr-mail:focus-within { border-color: var(--color-ink-subtle); }
 .shr-mail .sty-pill.is-bad { background: var(--color-critical-subtle, #fbe9e7); color: var(--color-critical); }
@@ -374,7 +375,11 @@ html[data-theme="dark"] .pjh-role.is-supplier { background: #2e6e68; color: #ebf
   if (window.CMProjectNotes) window.CMProjectNotes.markRead(p.id);
 
   // the documents a worker, machine or material of yours has on file (js/doc-model.js), each with its status
-  const docsOf = (kind, i) => (DM ? DM.DOCS.filter((d) => d.kind === kind && d.roster).flatMap((d) => d.roster.filter((r) => r.i === i && r.status !== 'notuploaded').map((r) => ({ code: d.code, name: d.name, status: r.status, exp: r.exp }))) : []);
+  const docsOf = (kind, i) => (DM ? DM.DOCS.filter((d) => d.kind === kind && d.roster).flatMap((d) => d.roster.filter((r) => r.i === i && (p.all || r.status !== 'notuploaded')).map((r) => ({ code: d.code, name: d.name, status: r.status, exp: r.exp })))
+    // the reference project (all): every one of them on file and valid, a dated one with 45+ days to run
+    // and whatever else it asks of each one, on file too
+    .concat(p.all && DM ? reqOf(kind === 'products' ? 'materials' : kind, true).filter((c) => !DM.DOCS.some((d) => d.kind === kind && d.code === c && d.roster && d.roster.some((r) => r.i === i))).map((c) => ({ code: c, name: docName(c), status: 'valid', exp: '' })) : [])
+    .map((d) => (p.all ? Object.assign(d, { status: 'valid', exp: /^\d/.test(plain(d.exp || '')) && Date.parse(plain(d.exp)) > Date.now() + 45 * 864e5 ? d.exp : /^\d/.test(plain(d.exp || '')) || !d.exp ? fmt(new Date(Date.now() + (60 + (hash(`${p.id}:${kind}:${i}:${d.code}`) % 600)) * 864e5)) : d.exp }) : d)) : []);
   const stOf = (docs) => { const w = DM ? DM.worstOf(docs.map((d) => d.status)) : 'valid'; const r = DM ? DM.RANK[w] : 0; return r >= 2 ? 'miss' : r === 1 ? 'soon' : 'ok'; };
   const whyOf = (docs) => { const st = stOf(docs); if (st === 'ok') return docs.length ? `${pl(docs.length, 'document')}, all valid` : 'Nothing asked for yet'; const d = docs.find((x) => stOf([x]) === st); return d ? `${plain(d.name)}: ${DM.STATUS[d.status][0].toLowerCase()}` : ''; };
   const nameOf = (kind, i) => (DM ? (kind === 'workers' ? DM.WORKERS[i] : kind === 'equipment' ? DM.EQUIPMENT[i] : DM.PRODUCTS[i]) || ['', ''] : ['', '']);
@@ -395,7 +400,7 @@ html[data-theme="dark"] .pjh-role.is-supplier { background: #2e6e68; color: #ebf
     sup: { miss: ['Work accident insurance expired', 'Tax clearance certificate missing', 'Social Security clearance expired', 'Civil liability insurance missing'], soon: ['Civil liability insurance expires', 'Tax clearance expires'] },
   };
   // Miguel's own crew and machines on the three sites they work on (js/doc-model.js SITES)
-  const SITE = { 'FC-2026-031': 0, 'FC-2026-018': 1, 'FC-2025-047': 2 };
+  const SITE = { 'FC-2026-100': 0, 'FC-2026-031': 0, 'FC-2026-018': 1, 'FC-2025-047': 2 };
 
   const ownerModel = () => {
     const R = (k) => hash(`${p.id}:${k}`);
@@ -407,7 +412,7 @@ html[data-theme="dark"] .pjh-role.is-supplier { background: #2e6e68; color: #ebf
     const siteOwn = !p.isNew && site != null && DM ? DM.PERSON.map((x, i) => ({ x, i })).filter(({ x }) => !x.left && x.sites.includes(site)).slice(0, p.workers).map(({ i }) => i) : [];
     if (!team) { try { team = JSON.parse(sessionStorage.getItem('cm-pj-team-' + p.id) || 'null'); } catch (e) {} }
     const siteEq = !p.isNew && site != null && DM ? DM.MACHINE.map((m, i) => ({ m, i })).filter(({ m }) => !m.left && (m.sites || []).includes(site)).map(({ i }) => i) : [];
-    if (!team) team = { subs: [], workers: siteOwn.map((i) => ({ i, share: null })), equipment: siteEq.map((i) => ({ i, share: null })), products: [] };
+    if (!team) team = { subs: [], workers: siteOwn.map((i) => ({ i, share: null })), equipment: siteEq.map((i) => ({ i, share: null })), products: p.all && DM ? DM.PRODUCTS.slice(0, 2).map((x, i) => ({ i, share: null })) : [] };
     ['subs', 'workers', 'equipment', 'products'].forEach((k) => { if (!team[k]) team[k] = []; });
     const ownEq = () => team.equipment.filter((t) => DM && DM.EQUIPMENT[t.i]).map((t) => { const d = docsOf('equipment', t.i); return { name: plain(DM.EQUIPMENT[t.i][0]), ref: plain(DM.EQUIPMENT[t.i][1]), sup: `${ME} (you)`, st: stOf(d), why: whyOf(d), own: true, i: t.i, off: t.off }; });
     const ownMat = () => team.products.filter((t) => DM && DM.PRODUCTS[t.i]).map((t) => { const d = docsOf('products', t.i); return { name: plain(DM.PRODUCTS[t.i][0]), ref: plain(DM.PRODUCTS[t.i][1]), sup: `${ME} (you)`, st: stOf(d), why: whyOf(d), own: true, i: t.i, off: t.off }; });
@@ -1288,23 +1293,35 @@ table[data-tq-for] th.c .cd-sort { justify-content: center; }
     add.forEach((m) => { if (!shrMails.includes(m)) shrMails.push(m); });
     inp.value = ''; shrPaint(); inp.focus();
   };
-  // what a link lets them do: view, download, see what ALMA read with its citations; never citations
-  // and download together. Kept for the link (localStorage cm-share-link, by project): VexCivil's page
-  // (shared.html) follows it
-  const SHR_CAN = [['view', 'View them', 'Open each document and see its file.'], ['dl', 'Download them', 'Save a copy of each file.'],
-    ['cite', 'See what ALMA read', 'Each value ALMA read, with its citation from the page. Not with downloads.']];
-  const SHR_KEY = 'cm-share-link';
+  // what a link lets them do, file by file: view it, download it, see what ALMA read on it with her
+  // citations; each on its own. Kept for the link (localStorage cm-share-link, by project, files by key):
+  // VexCivil's page (shared.html) follows it. A file's key: company:<code>, or <kind>:<i>:<code>
+  const SHR_KEY = 'cm-share-link', SHR_K = [['view', 'View'], ['dl', 'Download'], ['cite', 'ALMA']];
   const shrSaved = () => { try { return (JSON.parse(localStorage.getItem(SHR_KEY) || '{}') || {})[p.id] || null; } catch (e) { return null; } };
-  let shrCan = { view: true, dl: true, cite: false };
+  let shrFile = new Map();
+  // your valid files on the project, as the link shows them: the company's the project asks for, then each
+  // worker's, machine's and material's of yours on it (not off site)
+  const shrFiles = () => {
+    const until = (e) => { const x = plain(e || ''); return x && x !== '—' ? (/^\d/.test(x) ? `Valid until ${x}` : x) : 'No expiry'; };
+    const comp = compDocs().filter((d) => d.status === 'valid').map((d) => ({ key: `company:${d.code}`, n: plain(d.name), d: until(d.exp) }));
+    const out = [{ id: 'company', title: 'Company documents', noun: 'company', cards: comp.length ? [{ id: 'company', title: nb(ME), sub: 'Your company', files: comp }] : [] }];
+    [[TEAM.workers, 'Worker documents', 'workers’'], [TEAM.equipment, 'Equipment documents', 'machines’'], [TEAM.materials, 'Material documents', 'materials’']].forEach(([T, title, noun]) => {
+      const on = ((team && team[T.key]) || []).filter((x) => !x.off);
+      out.push({ id: T.kind, title, noun, one: T.one, many: T.many, cards: on.map((x) => { const [n, sub] = nameOf(T.kind, x.i); return { id: `${T.kind}-${x.i}`, title: plain(n), sub: plain(sub || ''), files: docsOf(T.kind, x.i).filter((d) => d.status === 'valid').map((d) => ({ key: `${T.kind}:${x.i}:${d.code}`, n: plain(d.name), d: until(d.exp) })) }; }).filter((c) => c.files.length) });
+    });
+    return out.filter((a) => a.cards.length);
+  };
+  const shrDefault = (key) => { const v = shrSaved(); if (v && v.files) { const f = v.files[key] || ''; return { view: f[0] === '1', dl: f[1] === '1', cite: f[2] === '1' }; } return { view: false, dl: false, cite: false }; };
+  const shrOf = (key) => { if (!shrFile.has(key)) shrFile.set(key, shrDefault(key)); return shrFile.get(key); };
+  const shrIn = (g, k) => [...dw.querySelectorAll(`${g === 'area' ? '.docd-body' : `[data-shr-g="${g}"]`} [data-shr-f][data-shr-k="${k}"]`)];
   const shrCanPaint = () => {
     if (!dw) return;
-    const box = (k) => dw.querySelector(`[data-shr-can="${k}"]`); if (!box('view')) return;
-    ['view', 'dl', 'cite'].forEach((k) => { box(k).checked = !!shrCan[k]; });
-    box('dl').disabled = !!shrCan.cite; box('cite').disabled = !!shrCan.dl;
-    dw.querySelectorAll('[data-shr-can]').forEach((c) => { const l = c.closest('label'); l.classList.toggle('is-on', c.checked); l.classList.toggle('is-dis', c.disabled); });
-    const h = dw.querySelector('[data-shr-can-hint]'), none = !shrCan.view && !shrCan.dl && !shrCan.cite;
-    h.classList.toggle('is-err', none);
-    h.textContent = none ? 'Choose at least one.' : shrCan.dl || shrCan.cite ? `ALMA’s citations and downloads don’t go together: untick ${shrCan.dl ? 'Download' : 'See what ALMA read'} to choose the other.` : '';
+    dw.querySelectorAll('[data-shr-f]').forEach((b) => b.setAttribute('aria-checked', String(!!shrOf(b.dataset.shrF)[b.dataset.shrK])));
+    dw.querySelectorAll('[data-shr-all]').forEach((b) => {
+      const l = shrIn(b.dataset.shrAll, b.dataset.shrK), n = l.filter((x) => x.getAttribute('aria-checked') === 'true').length;
+      b.setAttribute('aria-checked', n === l.length && n ? 'true' : n ? 'mixed' : 'false'); b.classList.toggle('is-mixed', !!n && n < l.length);
+    });
+    const h = dw.querySelector('[data-shr-can-hint]'); if (h) { h.textContent = ''; h.classList.remove('is-err'); }
   };
   const shrTag = (x) => [x.sup && '<span class="co-badge b-neu shr-tag">Supplier</span>', x.cli && '<span class="co-badge b-neu shr-tag">Client</span>'].filter(Boolean).join('');
   // step 1: who
@@ -1313,40 +1330,49 @@ table[data-tq-for] th.c .cd-sort { justify-content: center; }
     const eco = shrEco(), onPj = new Set((own && M ? M.sups.map((s) => s.id) : []).concat(team ? team.subs.map((s) => s.id) : []));
     const rows = eco.map((x) => `<li><label data-text="${esc(fold(x.name + ' ' + x.find))}"><input type="checkbox" data-shr-pick="${esc(x.id)}"${shrPicked.has(x.id) ? ' checked' : ''}><span class="t"><span class="n">${esc(nb(x.name))}</span><span class="d">${esc([x.supId && onPj.has(x.supId) ? 'On this project' : '', x.sub].filter(Boolean).join(' · '))}</span></span>${shrTag(x)}</label></li>`).join('');
     dw.querySelector('#pjp-dw-t').innerHTML = `Share ${esc(p.name)}`;
-    dw.querySelector('.docd-t p').innerHTML = '<b>Step 1 of 2.</b> Who you share it with: companies in your ecosystem, people you invite by email, or both.';
-    dw.querySelector('.docd-body').innerHTML = `<section class="shr-sec"><h4 class="eyebrow">In your ecosystem</h4><p>Companies you work with on C&#8209;MORE: your suppliers and your clients. It shows in their Projects.</p>
-        ${rows ? `<label class="co-search pjp-dq">${QI}<input type="search" class="pjp-q" placeholder="Search by name, work or city" aria-label="Search your ecosystem" autocomplete="off"></label><ul class="pjp-pick">${rows}</ul><p class="pjp-none" data-pick-none hidden>Nothing matches that.</p>` : '<p class="pjp-none">No companies in your ecosystem yet.</p>'}</section>
-      <section class="shr-sec"><h4 class="eyebrow">Invite by email</h4><p>Anyone else, with no account needed. Each gets an email with a link to ${own ? 'the project' : 'your valid documents for it: company, workers, equipment and materials'}.</p>
-        <label class="shr-mail" for="shr-in"><span class="sty-pills" data-shr-chips style="display:contents"></span><input id="shr-in" class="shr-in" type="text" inputmode="email" autocomplete="off" placeholder="name@company.com" aria-label="Email addresses" aria-describedby="shr-hint" data-shr-in></label>
-        <p class="shr-hint" id="shr-hint" data-shr-hint></p></section>`;
+    dw.querySelector('.docd-t p').innerHTML = 'Pick the companies you work with, your suppliers and clients, or invite anyone by email. Then choose what they can do.';
+    dw.querySelector('.docd-body').innerHTML = `<section class="pjp-cs shr-cs"><header><span class="t"><span class="n">Invite by email</span><span class="d">Anyone else, no account needed. Each gets an email with a link to ${own ? 'the project' : 'your valid documents for it: company, workers, equipment and materials'}.</span></span></header>
+        <div class="shr-box"><label class="shr-mail" for="shr-in"><span class="sty-pills" data-shr-chips style="display:contents"></span><input id="shr-in" class="shr-in" type="text" inputmode="email" autocomplete="off" placeholder="name@company.com" aria-label="Email addresses" aria-describedby="shr-hint" data-shr-in></label>
+        <p class="shr-hint" id="shr-hint" data-shr-hint></p></div></section>
+      ${rows ? `<label class="co-search pjp-dq">${QI}<input type="search" class="pjp-q" placeholder="Search your suppliers and clients" aria-label="Search your suppliers and clients" autocomplete="off"></label><ul class="pjp-pick">${rows}</ul><p class="pjp-none" data-pick-none hidden>Nothing matches that.</p>` : '<p class="pjp-none">No suppliers or clients yet.</p>'}`;
     dw.querySelector('.docd-foot').innerHTML = `<span data-shr-n>No one selected yet</span><span class="pjp-foot-r"><button type="button" class="btn btn-quiet btn-sm" data-dx>Cancel</button><button type="button" class="btn btn-primary btn-sm" data-shr-next aria-disabled="true">Next</button></span>`;
     shrPaint();
     dw.querySelector('.docd-body').scrollTop = 0;
   };
   // step 2: what they can do (everyone picked, the same)
-  const shrWhat = () => {
-    shrStep = 2;
+  // steps 2 on: what they can do, an area a step (company, workers, equipment, materials: those with
+  // valid documents of yours on it), a card each, its file switches and its own all-switches
+  let shrAreas = [], shrAt = 0;
+  const shrWhat = (at) => {
+    shrStep = 2; shrAt = at;
     const eco = shrEco().filter((x) => shrPicked.has(x.id)), mails = shrMails.filter((m) => EMAIL_RE.test(m));
     const who = eco.map((x) => `<span class="co-badge b-neu sty-pill">${esc(nb(x.name))}</span>`).concat(mails.map((m) => `<span class="co-badge b-neu sty-pill">${esc(m)}</span>`)).join('');
-    dw.querySelector('.docd-t p').innerHTML = '<b>Step 2 of 2.</b> What they can do with the documents.';
-    dw.querySelector('.docd-body').innerHTML = `<section class="shr-sec"><h4 class="eyebrow">Sharing with</h4><p>${[eco.length && pl(eco.length, 'company', 'companies'), mails.length && pl(mails.length, 'email')].filter(Boolean).join(' and ')}. <button type="button" class="link-btn" data-shr-back>Change</button></p><div class="shr-who">${who}</div></section>
-      <section class="shr-sec"><h4 class="eyebrow" id="shr-can-h">What they can do</h4><p>The same for everyone you picked.</p>
-        <ul class="pjp-pick shr-can" aria-labelledby="shr-can-h">${SHR_CAN.map(([k, n, d]) => `<li><label><input type="checkbox" data-shr-can="${k}"${shrCan[k] ? ' checked' : ''}><span class="t"><span class="n">${n}</span><span class="d">${d}</span></span></label></li>`).join('')}</ul>
-        <p class="shr-hint" data-shr-can-hint></p></section>`;
-    dw.querySelector('.docd-foot').innerHTML = `<span data-shr-n2>${esc([eco.length && pl(eco.length, 'company', 'companies'), mails.length && pl(mails.length, 'email')].filter(Boolean).join(' and '))}</span><span class="pjp-foot-r"><button type="button" class="btn btn-quiet btn-sm" data-shr-back>Back</button><button type="button" class="btn btn-primary btn-sm" data-shr-go>Share</button></span>`;
+    const whoN = [eco.length && pl(eco.length, 'company', 'companies'), mails.length && pl(mails.length, 'email')].filter(Boolean).join(' and ');
+    const A = shrAreas[at], N = 1 + Math.max(1, shrAreas.length), last = at >= shrAreas.length - 1;
+    const sw = (key, k, label) => `<button type="button" class="co-sw" role="switch" aria-checked="false" data-shr-f="${esc(key)}" data-shr-k="${k}" aria-label="${esc(label)}"><i></i></button>`;
+    const heads = (g, what) => SHR_K.map(([k, l]) => `<span class="pjp-cs-h"><span>${l}</span><button type="button" class="co-sw" role="switch" aria-checked="false" data-shr-all="${g}" data-shr-k="${k}" aria-label="${l}: ${esc(what)}"><i></i></button></span>`).join('');
+    const card = (c) => `<section class="pjp-cs shr-fc" data-shr-g="${c.id}" aria-label="${esc(c.title)}"><header><span class="t"><span class="n">${esc(c.title)}</span><span class="d">${esc([c.sub, pl(c.files.length, 'document')].filter(Boolean).join(' · '))}</span></span>${heads(c.id, `all of ${c.title}’s documents`)}</header>
+      <ul>${c.files.map((f) => `<li><span class="t"><span class="n">${esc(f.n)}</span><span class="d">${esc(f.d)}</span></span>${sw(f.key, 'view', `View ${f.n}, ${c.title}`)}${sw(f.key, 'dl', `Download ${f.n}, ${c.title}`)}${sw(f.key, 'cite', `See what ALMA read on ${f.n}, ${c.title}`)}</li>`).join('')}</ul></section>`;
+    // more than one card: one row over them all, for every one at once
+    const every = A && A.cards.length > 1 ? `<section class="pjp-cs shr-fc"><header><span class="t"><span class="n">Every ${A.one}</span><span class="d">${pl(A.cards.length, A.one)} · ${pl(A.cards.reduce((n, c) => n + c.files.length, 0), 'document')}</span></span>${heads('area', `every ${A.one}’s documents`)}</header></section>` : '';
+    dw.querySelector('#pjp-dw-t').textContent = A ? A.title : 'What they can do';
+    dw.querySelector('.docd-t p').innerHTML = `Step ${at + 2} of ${N}. ${A ? `What they can do with your ${A.noun} documents on this project: view, download, see what ALMA read.` : 'What they can do with your documents.'} The same for everyone you picked.`;
+    dw.querySelector('.docd-body').innerHTML = `<section class="pjp-cs shr-cs"><header><span class="t"><span class="n">Sharing with ${esc(whoN)}</span><span class="sty-pills">${who}</span></span></header></section>
+      ${A ? every + A.cards.map(card).join('') : '<p class="pjp-none">You have no valid documents on this project to share yet. They see the project only.</p>'}
+      <p class="shr-hint" data-shr-can-hint></p>`;
+    dw.querySelector('.docd-foot').innerHTML = `<span data-shr-n2>${esc(whoN)}</span><span class="pjp-foot-r"><button type="button" class="btn btn-quiet btn-sm" data-shr-back>Back</button>${last ? '<button type="button" class="btn btn-primary btn-sm" data-shr-go>Share</button>' : '<button type="button" class="btn btn-primary btn-sm" data-shr-on>Next</button>'}</span>`;
     shrCanPaint();
     dw.querySelector('.docd-panel').focus({ preventScroll: true });
     dw.querySelector('.docd-body').scrollTop = 0;
   };
   const openShareProject = () => {
-    dwKind = 'share'; shrMails = []; shrPicked = new Set(); shrCan = Object.assign({ view: true, dl: true, cite: false }, shrSaved() || {});
+    dwKind = 'share'; shrMails = []; shrPicked = new Set(); shrFile = new Map();
     drawer(`Share ${esc(p.name)}`, '', '', '');
     shrWho();
   };
   document.addEventListener('change', (e) => {
     if (!dw || dwKind !== 'share' || !dw.contains(e.target)) return;
     if (e.target.matches('[data-shr-pick]')) shrCount();
-    if (e.target.matches('[data-shr-can]')) { shrCan[e.target.dataset.shrCan] = e.target.checked; shrCanPaint(); }
   });
   document.addEventListener('keydown', (e) => {
     if (!dw || !e.target.matches('[data-shr-in]')) return;
@@ -1359,19 +1385,24 @@ table[data-tq-for] th.c .cd-sort { justify-content: center; }
   document.addEventListener('click', (e) => {
     if (!dw || dwKind !== 'share' || !dw.contains(e.target)) return;
     const x = e.target.closest('[data-shr-x]'); if (x) { e.preventDefault(); shrMails = shrMails.filter((m) => m !== x.dataset.shrX); shrPaint(); dw.querySelector('[data-shr-in]').focus(); return; }
-    if (e.target.closest('[data-shr-back]')) { shrWho(); return; }
+    const sw = e.target.closest('[data-shr-f]'); if (sw) { const f = shrOf(sw.dataset.shrF); f[sw.dataset.shrK] = !f[sw.dataset.shrK]; shrCanPaint(); return; }
+    // a card's own switch: every file in it on, unless they all are already
+    const sa = e.target.closest('[data-shr-all]'); if (sa) { const on = sa.getAttribute('aria-checked') !== 'true'; shrIn(sa.dataset.shrAll, sa.dataset.shrK).forEach((b) => { shrOf(b.dataset.shrF)[sa.dataset.shrK] = on; }); shrCanPaint(); return; }
+    if (e.target.closest('[data-shr-back]')) { if (shrStep === 2 && shrAt > 0) shrWhat(shrAt - 1); else shrWho(); return; }
+    if (e.target.closest('[data-shr-on]')) { shrWhat(shrAt + 1); return; }
     if (e.target.closest('[data-shr-next]')) {
       const inp = dw.querySelector('[data-shr-in]'); if (inp.value.trim()) shrTake(inp);
       if (dw.querySelector('[data-shr-next]').getAttribute('aria-disabled') === 'true') {
         const n = dw.querySelector('[data-shr-n]'), bad = shrMails.some((m) => !EMAIL_RE.test(m));
         n.textContent = bad ? 'Fix or remove the addresses in red first' : 'Choose a company or add an email first'; n.classList.add('pjp-err'); return;
       }
-      shrWhat(); return;
+      shrAreas = shrFiles(); shrWhat(0); return;
     }
     if (e.target.closest('[data-shr-go]')) {
-      if (!shrCan.view && !shrCan.dl && !shrCan.cite) { const h = dw.querySelector('[data-shr-can-hint]'); h.textContent = 'Choose at least one.'; h.classList.add('is-err'); return; }
+      const keys = shrAreas.flatMap((a) => a.cards.flatMap((c) => c.files.map((f) => f.key))), got = keys.map((k) => [k, shrOf(k)]);
+      if (keys.length && !got.some(([, f]) => f.view || f.dl || f.cite)) { const h = dw.querySelector('[data-shr-can-hint]'); h.textContent = 'Nothing is turned on in any step. Turn on at least one, or nothing is shared but the project.'; h.classList.add('is-err'); return; }
       const names = shrEco().filter((c) => shrPicked.has(c.id)).map((c) => nb(c.name)), mails = shrMails.filter((m) => EMAIL_RE.test(m));
-      if (mails.length) { try { const all = JSON.parse(localStorage.getItem(SHR_KEY) || '{}') || {}; all[p.id] = { view: !!shrCan.view, dl: !!shrCan.dl && !shrCan.cite, cite: !!shrCan.cite && !shrCan.dl, to: mails, on: fmt(new Date()) }; localStorage.setItem(SHR_KEY, JSON.stringify(all)); } catch (err) {} }
+      if (mails.length) { try { const all = JSON.parse(localStorage.getItem(SHR_KEY) || '{}') || {}; all[p.id] = { view: got.some(([, f]) => f.view), dl: got.some(([, f]) => f.dl), cite: got.some(([, f]) => f.cite), files: Object.fromEntries(got.map(([k, f]) => [k, `${+!!f.view}${+!!f.dl}${+!!f.cite}`])), to: mails, on: fmt(new Date()) }; localStorage.setItem(SHR_KEY, JSON.stringify(all)); } catch (err) {} }
       close();
       const who = [names.length && (names.length === 1 ? names[0] : pl(names.length, 'company', 'companies')), mails.length && (mails.length === 1 ? mails[0] : pl(mails.length, 'email'))].filter(Boolean).join(' and ');
       toast(`${p.name} is shared with ${who}.${names.length ? ` ${names.length === 1 ? `${names[0]} sees it in its Projects.` : `The ${names.length} companies see it in their Projects.`}` : ''}${mails.length ? ` ${mails.length === 1 ? `${mails[0]} gets` : `The ${mails.length} addresses each get`} an email with a link to it.` : ''}`);
