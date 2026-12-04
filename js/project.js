@@ -1346,7 +1346,10 @@ table[data-tq-for] th.c .cd-sort { justify-content: center; }
   const shrWhat = (at) => {
     shrStep = 2; shrAt = at;
     const eco = shrEco().filter((x) => shrPicked.has(x.id)), mails = shrMails.filter((m) => EMAIL_RE.test(m));
-    const who = eco.map((x) => `<span class="co-badge b-neu sty-pill">${esc(nb(x.name))}</span>`).concat(mails.map((m) => `<span class="co-badge b-neu sty-pill">${esc(m)}</span>`)).join('');
+    // each one picked, with a × to take them off (the last one gone: back to step 1)
+    const X = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7m0-7l-7 7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+    const chip = (label, attr, v) => `<span class="co-badge b-neu sty-pill">${esc(label)}<button type="button" class="sty-x" ${attr}="${esc(v)}" aria-label="Stop sharing with ${esc(label)}">${X}</button></span>`;
+    const who = eco.map((x) => chip(nb(x.name), 'data-shr-rm', x.id)).concat(mails.map((m) => chip(m, 'data-shr-rm-mail', m))).join('');
     const whoN = [eco.length && pl(eco.length, 'company', 'companies'), mails.length && pl(mails.length, 'email')].filter(Boolean).join(' and ');
     const A = shrAreas[at], N = 1 + Math.max(1, shrAreas.length), last = at >= shrAreas.length - 1;
     const sw = (key, k, label) => `<button type="button" class="co-sw" role="switch" aria-checked="false" data-shr-f="${esc(key)}" data-shr-k="${k}" aria-label="${esc(label)}"><i></i></button>`;
@@ -1390,6 +1393,14 @@ table[data-tq-for] th.c .cd-sort { justify-content: center; }
     const sa = e.target.closest('[data-shr-all]'); if (sa) { const on = sa.getAttribute('aria-checked') !== 'true'; shrIn(sa.dataset.shrAll, sa.dataset.shrK).forEach((b) => { shrOf(b.dataset.shrF)[sa.dataset.shrK] = on; }); shrCanPaint(); return; }
     if (e.target.closest('[data-shr-back]')) { if (shrStep === 2 && shrAt > 0) shrWhat(shrAt - 1); else shrWho(); return; }
     if (e.target.closest('[data-shr-on]')) { shrWhat(shrAt + 1); return; }
+    // step 2 on: a chip's ×, that one off the list; nobody left, back to who
+    const rm = e.target.closest('[data-shr-rm], [data-shr-rm-mail]');
+    if (rm) {
+      if (rm.dataset.shrRm) shrPicked.delete(rm.dataset.shrRm); else shrMails = shrMails.filter((m) => m !== rm.dataset.shrRmMail);
+      if (!shrPicked.size && !shrMails.some((m) => EMAIL_RE.test(m))) { shrWho(); return; }
+      const top = dw.querySelector('.docd-body').scrollTop; shrWhat(shrAt); dw.querySelector('.docd-body').scrollTop = top;
+      const next = dw.querySelector('.shr-cs .sty-x'); if (next) next.focus({ preventScroll: true }); return;
+    }
     if (e.target.closest('[data-shr-next]')) {
       const inp = dw.querySelector('[data-shr-in]'); if (inp.value.trim()) shrTake(inp);
       if (dw.querySelector('[data-shr-next]').getAttribute('aria-disabled') === 'true') {
