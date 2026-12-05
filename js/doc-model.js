@@ -950,6 +950,30 @@ window.DOC_MODEL = (() => {
   const needing = () => DOCS.filter((d) => counted(d) && RANK[d.status] > 0).sort((a, b) => rank(a) - rank(b));
   const DATA = DOCS.map((d) => Object.assign(d, { text: textOf(d) }));
 
+  // ---- one project's share of them (Documents, filtered to a project: company-details.html?project=<id>,
+  // and the project page's own cards, js/project.js, which writes the scope to sessionStorage
+  // 'cm-pj-scope': { id, name, all, codes, recs: { workers, equipment, products } }). Only the documents
+  // the project asks for; a per-record one only for your workers (machines, products) on it, missing
+  // for one it doesn't cover yet, and left out when none of yours on it needs it. The reference project
+  // (all) has every one valid. One that is optional or on request in Documents, and not uploaded, is
+  // missing here: the project asks for it. Copies: the documents themselves stay as they are.
+  const ASKED = (st) => (st === 'notuploaded' || st === 'notrequested' ? 'missing' : st);
+  const scopeOf = (id) => { try { const s = JSON.parse(sessionStorage.getItem('cm-pj-scope') || 'null'); return s && s.id && (!id || s.id === id) ? s : null; } catch (e) { return null; } };
+  const scoped = (s) => {
+    if (!s) return DATA;
+    const C = new Set(s.codes || []);
+    return DATA.filter((d) => C.has(d.code) && d.status !== 'archived' && (!d.kind || ((s.recs || {})[d.kind] || []).length)).map((d) => {
+      if (!d.kind) return s.all ? Object.assign({}, d, { status: 'valid' }) : ASKED(d.status) !== d.status ? Object.assign({}, d, { status: ASKED(d.status) }) : d;
+      // only the ones it applies to (a residence permit to those who need one, an operator's licence to operators): the
+      // rest aren't asked it, as in Documents (a dash), even if the project asks it of its workers
+      const roster = s.recs[d.kind].map((i) => d.roster.find((x) => x.i === i)).filter(Boolean).map((r) => (s.all ? Object.assign({}, r, { status: 'valid' }) : ASKED(r.status) !== r.status ? Object.assign({}, r, { status: ASKED(r.status) }) : r));
+      if (!roster.length) return null;
+      // off site: still on the roster (the matrices show them, greyed), but its status is the ones on site's
+      const off = new Set(((s.off || {})[d.kind]) || []), here = roster.filter((r) => !off.has(r.i));
+      return Object.assign({}, d, { roster, kept: [], status: worstOf((here.length ? here : roster).map((r) => r.status)) });
+    }).filter(Boolean);
+  };
+
   // an expiry as a table shows it: the date on its line, what it's about under it ("Next report",
   // "Next figures"); a value with no date ("Reviewed yearly", "No expiry") as a quiet note. Never cut
   // or broken mid-date (css/esg.css .cm-exp)
@@ -961,5 +985,12 @@ window.DOC_MODEL = (() => {
     if (/\d{4}/.test(t)) return `<span class="cm-exp"><b>${esc(t)}</b></span>`;
     return `<span class="cm-exp is-note">${esc(t)}</span>`;
   };
-  return { SPARE, admissionOf, saveEqArchive, savePrArchive, saveProducts, PR_BASE, PRODUCT, prRegister, savePrRegister, saveMachines, EQ_BASE, eqRegister, saveEqRegister, saveId, idOf, saveExtra, extraOf, saveList, listedOn, DESIGNATED, register, saveRegister, saveLater, CREW_BASE, versionsOf, allVersionsOf, seenBy, expHtml, ORG, profileOf, companyOptional, saveDoc, saveRecord, saveCrew, crew, needing, URGENCY, CAT, R, LBL, en, esc, byCode, MONTHS, PERSONA, WORKERS, EQUIPMENT, PRODUCTS, NONEU, SPECIAL_RISK, OPERATORS, STREETS, SITES, nif, PERSON, RENTALS, MACHINE, DEMO, D, PROFILE, STATUS, STATUSES, RANK, counted, worstOf, AREA_META, LEVEL_OF, NOUN, BY_LEVEL, recordName, recordSub, recordTag, issuerOf, refOf, shown, DOCS, AREAS, AREA_TITLE, TAIL, GROUPS_OF, isOk, isPend, isBad, fold, textOf, NA_KEY, naMarks, saveNa, me, corrected: () => `Corrected by ${me === "You" ? "you" : esc(me)}`, today, NA_REASONS, reasonsFor, canNa, markNa, undoNa, DATA };
+  // a short name for each per-record document, for the matrices' columns (Documents', a project's)
+  const SHORT = { 'WK-01': 'Compensation payroll', 'WK-02': 'SS declaration', 'WD-12': 'SS payment', 'WD-13': 'Admission notice', 'WK-11': 'Fitness', 'WK-12': 'Special risk', 'WK-13': 'Operator', 'WK-14': 'Training', 'WK-15': 'Delivery record', 'WK-16': 'Residence permit', 'WK-17': 'A1', 'WD-01': 'AIMA application', 'WD-02': 'Work permit', 'WD-03': 'Contract', 'WD-04': 'SS number', 'WD-05': 'Tax number', 'WD-06': 'OSHA card', 'WD-07': 'Trade licence', 'WD-08': 'Welder (ISO 9606)', 'WD-09': 'First aid', 'WD-10': 'NCA (Kenya)', 'WD-11': 'Driver CPC',
+    'EQ-01': 'EC conformity', 'EQ-02': 'Pre&#8209;1995 cert.', 'EQ-03': 'Inspection', 'EQ-04': 'Maintenance', 'EQ-05': 'Manual', 'EQ-06': 'Calibration', 'EQ-07': 'Insurance', 'EQ-21': 'Technical sheet', 'EQ-22': 'Lifting exam', 'EQ-23': 'Pressure inspection', 'EQ-24': 'Electrical test', 'EQ-25': 'Fall arrest', 'EQ-26': 'ATEX', 'EQ-27': 'Scaffold', 'EQ-28': 'Registration', 'EQ-29': 'Road inspection', 'EQ-30': 'Motor insurance',
+    'PR-01': 'DoP', 'PR-02': 'Constancy', 'PR-03': 'Technical sheet', 'PR-04': 'Safety data sheet', 'PR-05': 'EU DoC', 'PR-06': 'EPD', 'PR-07': 'REACH / RoHS', 'PR-08': 'Certification', 'UN-29': 'UL', 'UN-30': 'Prop 65',
+    'PD-01': 'Food specification', 'PD-02': 'PPE type exam', 'PD-03': 'ECE 22.06', 'PD-04': 'Conformity of production', 'PD-05': 'DOT FMVSS 218', 'PD-06': 'GPSR file', 'PD-07': 'Lab test', 'PD-08': 'OEKO&#8209;TEX', 'PD-09': 'Flammability', 'PD-10': 'National approval',
+    'PD-11': 'Restricted substances', 'PD-12': 'Allergens', 'PD-13': 'GMO status', 'PD-14': 'Microbiology', 'PD-15': 'Certificate of analysis', 'PD-16': 'Food contact', 'PD-17': 'PDO / PGI', 'PD-18': 'Organic', 'PD-19': 'Halal', 'PD-20': 'Kosher',
+    'PD-21': 'EUDR', 'PD-22': 'Cotton origin', 'PD-23': 'CBAM', 'PD-24': 'Packaging (PPWR)', 'PD-25': 'Carbon footprint', 'PD-26': 'EU Ecolabel' };
+  return { SHORT, scopeOf, scoped, SPARE, admissionOf, saveEqArchive, savePrArchive, saveProducts, PR_BASE, PRODUCT, prRegister, savePrRegister, saveMachines, EQ_BASE, eqRegister, saveEqRegister, saveId, idOf, saveExtra, extraOf, saveList, listedOn, DESIGNATED, register, saveRegister, saveLater, CREW_BASE, versionsOf, allVersionsOf, seenBy, expHtml, ORG, profileOf, companyOptional, saveDoc, saveRecord, saveCrew, crew, needing, URGENCY, CAT, R, LBL, en, esc, byCode, MONTHS, PERSONA, WORKERS, EQUIPMENT, PRODUCTS, NONEU, SPECIAL_RISK, OPERATORS, STREETS, SITES, nif, PERSON, RENTALS, MACHINE, DEMO, D, PROFILE, STATUS, STATUSES, RANK, counted, worstOf, AREA_META, LEVEL_OF, NOUN, BY_LEVEL, recordName, recordSub, recordTag, issuerOf, refOf, shown, DOCS, AREAS, AREA_TITLE, TAIL, GROUPS_OF, isOk, isPend, isBad, fold, textOf, NA_KEY, naMarks, saveNa, me, corrected: () => `Corrected by ${me === "You" ? "you" : esc(me)}`, today, NA_REASONS, reasonsFor, canNa, markNa, undoNa, DATA };
 })();

@@ -10,7 +10,19 @@
    Sites are left out while that area is reworked. */
 (() => {
   const M = window.DOC_MODEL;
-  const { CAT, R, LBL, en, esc, byCode, MONTHS, PERSONA, WORKERS, EQUIPMENT, PRODUCTS, NONEU, SPECIAL_RISK, OPERATORS, STREETS, SITES, nif, PERSON, RENTALS, MACHINE, DEMO, D, PROFILE, STATUS, STATUSES, RANK, counted, worstOf, AREA_META, LEVEL_OF, NOUN, BY_LEVEL, recordName, recordSub, recordTag, issuerOf, refOf, shown, DOCS, AREAS, AREA_TITLE, TAIL, GROUPS_OF, isOk, isPend, isBad, fold, textOf, NA_KEY, naMarks, saveNa, me, today, NA_REASONS, reasonsFor, canNa, markNa, undoNa, DATA } = window.DOC_MODEL;
+  const { CAT, R, LBL, en, esc, byCode, MONTHS, PERSONA, WORKERS, EQUIPMENT, PRODUCTS, NONEU, SPECIAL_RISK, OPERATORS, STREETS, SITES, nif, PERSON, RENTALS, MACHINE, DEMO, D, PROFILE, STATUS, STATUSES, RANK, counted, worstOf, AREA_META, LEVEL_OF, NOUN, BY_LEVEL, recordName, recordSub, recordTag, issuerOf, refOf, shown, DOCS, AREAS, AREA_TITLE, TAIL, GROUPS_OF, isOk, isPend, isBad, fold, textOf, NA_KEY, naMarks, saveNa, me, today, NA_REASONS, reasonsFor, canNa, markNa, undoNa, DATA: DATA0 } = window.DOC_MODEL;
+  // filtered to a project (?project=<id>, from its page, js/project.js): only what it asks for, and
+  // only your workers, machines and products on it (DOC_MODEL.scoped). The same page otherwise.
+  const PJ_ID = new URLSearchParams(location.search).get('project');
+  let PJ = PJ_ID ? M.scopeOf(PJ_ID) : null;
+  if (PJ_ID && !PJ) { location.replace(`project.html?id=${encodeURIComponent(PJ_ID)}`); return; }
+  let DATA = PJ ? M.scoped(PJ) : DATA0;
+  // the project's tools (js/project.js, loaded by the page in project mode): Add, Sharing, off site, the
+  // drawer of one on it. Whatever they change, the scope follows ('cm-pj-scope') and the page with it
+  const PT = PJ ? window.CMProjectTools || null : null;
+  const PT_ONE = { workers: 'worker', equipment: 'machine', products: 'product' }, PT_MANY = { workers: 'workers', equipment: 'machines', products: 'products' };
+  const rescope = () => { if (PJ) { PJ = M.scopeOf(PJ_ID) || PJ; DATA = M.scoped(PJ); } };
+  const pjDocs = () => (PJ ? DATA : DOCS);
   const counts = (list) => {
     const l = list.filter(counted);
     document.getElementById('cd-total').textContent = l.length;
@@ -42,7 +54,8 @@
   let detailFilter = { status: new Set(), tag: new Set() };
   let detailFiltOpen = false;
   const resetDetailFilter = () => { detailFilter = { status: new Set(), tag: new Set() }; detailFiltOpen = false; };
-  const docById = (id) => DOCS.find((d) => d.id === id);
+  // a per-record document in a project: only its people (machines, products) on it; anything else, itself
+  const docById = (id) => (PJ && DATA.find((d) => d.id === id && d.kind)) || DOCS.find((d) => d.id === id);
 
   const CHEV_R = '<svg class="cd-row-chev" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M7.21 14.77a.75.75 0 0 1 0-1.06L10.92 10 7.21 6.29a.75.75 0 1 1 1.06-1.06l4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0Z" clip-rule="evenodd"/></svg>';
   const CHEV_D = '<svg class="cd-row-chev" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5.22 8.22a.75.75 0 0 1 1.06 0L10 11.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 9.28a.75.75 0 0 1 0-1.06Z" clip-rule="evenodd"/></svg>';
@@ -525,8 +538,9 @@
     })).join('');
     // an area of a company added in this session, with nothing uploaded to it yet
     const empty = area && !filtering() && !DATA.some((d) => d.area === area);
+    if (PJ && PT && PT_ONE[area] && !filtering() && !(PJ.recs[area] || []).length) { groupsEl.innerHTML = pjEmpty(area); addBtn(); return; }
     // Workers ends with the archived ones, as Company ends with its archived documents
-    groupsEl.innerHTML = (list.length ? (area && !filtering() ? matrix(area) : '') + html : empty ? areaEmpty(area) : none()) + ((area === 'workers' || area === 'equipment' || (area === 'products' && M.PERSONA !== 'beatriz')) && !filtering() ? archivedTable(area) : '');
+    groupsEl.innerHTML = (list.length ? (area && !filtering() ? matrix(area) : '') + html : empty ? areaEmpty(area) : none()) + (!PJ && (area === 'workers' || area === 'equipment' || (area === 'products' && M.PERSONA !== 'beatriz')) && !filtering() ? archivedTable(area) : '');
     addBtn();
   };
 
@@ -534,6 +548,12 @@
   const PLUS = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg>';
   const addBtn = () => {
     const r = tools.querySelector('.co-tools-r'); if (!r) return;
+    if (PJ) {
+      let pb = r.querySelector('.cd-add');
+      if (!PT || !PT_ONE[area]) { if (pb) pb.remove(); return; }
+      if (!pb) { pb = document.createElement('button'); pb.type = 'button'; pb.className = 'cd-add'; r.appendChild(pb); pb.addEventListener('click', () => PT.add(pb.dataset.pjAdd)); }
+      pb.dataset.pjAdd = area; pb.innerHTML = `${PLUS}Add ${PT_MANY[area]}`; return;
+    }
     const up = !window.CMUpload ? null : area === 'workers' ? ['add:workers', 'Add worker'] : area === 'equipment' && M.saveMachines ? ['add:equipment', 'Add machine'] : area === 'products' && M.saveProducts && M.PERSONA !== 'beatriz' ? ['add:products', 'Add product'] : null;
     let b = r.querySelector('.cd-add');
     if (!up) { if (b) b.remove(); return; }
@@ -543,12 +563,7 @@
 
   // Workers, Equipment and Products, everyone at once: one row per record, one column per
   // per-record document asked of any of them, a dot for its status (a dash where it isn't)
-  const SHORT = { 'WK-01': 'Compensation payroll', 'WK-02': 'SS declaration', 'WD-12': 'SS payment', 'WD-13': 'Admission notice', 'WK-11': 'Fitness', 'WK-12': 'Special risk', 'WK-13': 'Operator', 'WK-14': 'Training', 'WK-15': 'Delivery record', 'WK-16': 'Residence permit', 'WK-17': 'A1', 'WD-01': 'AIMA application', 'WD-02': 'Work permit', 'WD-03': 'Contract', 'WD-04': 'SS number', 'WD-05': 'Tax number', 'WD-06': 'OSHA card', 'WD-07': 'Trade licence', 'WD-08': 'Welder (ISO 9606)', 'WD-09': 'First aid', 'WD-10': 'NCA (Kenya)', 'WD-11': 'Driver CPC',
-    'EQ-01': 'EC conformity', 'EQ-02': 'Pre&#8209;1995 cert.', 'EQ-03': 'Inspection', 'EQ-04': 'Maintenance', 'EQ-05': 'Manual', 'EQ-06': 'Calibration', 'EQ-07': 'Insurance', 'EQ-21': 'Technical sheet', 'EQ-22': 'Lifting exam', 'EQ-23': 'Pressure inspection', 'EQ-24': 'Electrical test', 'EQ-25': 'Fall arrest', 'EQ-26': 'ATEX', 'EQ-27': 'Scaffold', 'EQ-28': 'Registration', 'EQ-29': 'Road inspection', 'EQ-30': 'Motor insurance',
-    'PR-01': 'DoP', 'PR-02': 'Constancy', 'PR-03': 'Technical sheet', 'PR-04': 'Safety data sheet', 'PR-05': 'EU DoC', 'PR-06': 'EPD', 'PR-07': 'REACH / RoHS', 'PR-08': 'Certification', 'UN-29': 'UL', 'UN-30': 'Prop 65',
-    'PD-01': 'Food specification', 'PD-02': 'PPE type exam', 'PD-03': 'ECE 22.06', 'PD-04': 'Conformity of production', 'PD-05': 'DOT FMVSS 218', 'PD-06': 'GPSR file', 'PD-07': 'Lab test', 'PD-08': 'OEKO&#8209;TEX', 'PD-09': 'Flammability', 'PD-10': 'National approval',
-    'PD-11': 'Restricted substances', 'PD-12': 'Allergens', 'PD-13': 'GMO status', 'PD-14': 'Microbiology', 'PD-15': 'Certificate of analysis', 'PD-16': 'Food contact', 'PD-17': 'PDO / PGI', 'PD-18': 'Organic', 'PD-19': 'Halal', 'PD-20': 'Kosher',
-    'PD-21': 'EUDR', 'PD-22': 'Cotton origin', 'PD-23': 'CBAM', 'PD-24': 'Packaging (PPWR)', 'PD-25': 'Carbon footprint', 'PD-26': 'EU Ecolabel' };
+  const SHORT = M.SHORT; // the matrices' column names (js/doc-model.js), as on a project
   // a worker's documents, by what they're for: the columns of the matrix and the sections of their
   // page, in this order. Identity is their ID document (not in the catalog: ALMA files it from an
   // upload); anything the catalog adds later goes to Other until it's given one
@@ -619,18 +634,22 @@
   const SEVERITY = ['valid', 'na', 'notrequested', 'notuploaded', 'processing', 'expiring', 'filemissing', 'attention', 'missing', 'rejected', 'expired'];
   const mSort = {};
   const mxOf = (key) => {
-    let cols = DOCS.filter((d) => d.area === key && d.kind === key && d.roster.length);
+    let cols = pjDocs().filter((d) => d.area === key && d.kind === key && d.roster.length);
     if (cols.length < 2) return null;
     // workers: in their categories, their ID first
     const wk = key === 'workers' || key === 'equipment' || key === 'products', people = key === 'workers', ID_COL = { code: 'ID', name: 'Identity document', isId: true };
-    const XCOLS = M.saveExtra ? Object.keys(EXTRA).map((code) => ({ code, name: EXTRA[code][0], isX: true })) : [];
+    const XCOLS = M.saveExtra ? Object.keys(EXTRA).filter((code) => !PJ || PJ.codes.includes(code)).map((code) => ({ code, name: EXTRA[code][0], isX: true })) : [];
     // workers: one column per category, its dot the worst of the documents in it asked of them
     const CAT_COL = { identity: 'Identity', right: 'Right to work', coverage: 'Coverage', health: 'Health', training: 'Training', ppe: 'PPE', driving: 'Driving' };
     // (Other, the optional criminal record, stays on their page but isn't a column; Coverage is,
     // when a coverage document applies: see coverOf)
-    if (people) cols = byCat([ID_COL, ...cols, ...XCOLS]).filter(([k]) => k !== 'other' && (k !== 'coverage' || COVER_DOCS().length)).map(([k, , list]) => ({ cat: k, name: CAT_COL[k], docs: list }));
+    if (people) cols = byCat([...(!PJ || PJ.codes.includes('ID') ? [ID_COL] : []), ...cols, ...XCOLS]).filter(([k, , l]) => (!PJ || l.length || k === 'coverage') && k !== 'other' && (k !== 'coverage' || (COVER_DOCS().length && (!PJ || COVER_CODES.some((c) => PJ.codes.includes(c)))))).map(([k, , list]) => ({ cat: k, name: CAT_COL[k], docs: list }));
     else if (wk) cols = byCat(cols, key).map(([k, l, list]) => ({ cat: k, name: l, docs: list })).filter((c) => key !== 'products' || c.docs.length);
-    const docSt = (d, i) => { if (d.isId) return idRow(i).status; if (d.isX) return extraRow(d.code, i).status; const r = d.roster.find((x) => x.i === i); return r ? r.status : null; };
+    const docSt0 = (d, i) => { if (d.isId) return idRow(i).status; if (d.isX) return extraRow(d.code, i).status; const r = d.roster.find((x) => x.i === i); return r ? r.status : null; };
+    // the reference project (all): every one of them valid
+    // in a project, one it asks for and not uploaded is missing (DOC_MODEL.scoped)
+    // (but the identity document: on file as data, its scan not uploaded, as Documents shows it, a grey dot)
+    const docSt = (d, i) => { const st = docSt0(d, i); return st && PJ && PJ.all ? 'valid' : PJ && !d.isId && (st === 'notuploaded' || st === 'notrequested') ? 'missing' : st; };
     const catCell = (c, i) => {
       if (people && c.cat === 'coverage') return coverOf(i);
       const asked = c.docs.map((d) => [d, docSt(d, i)]).filter(([, st]) => st);
@@ -685,8 +704,11 @@
     const { cols, wk, people, docSt, catCell } = mx;
     const recs = D.records[key];
     const label = { workers: 'By worker', equipment: 'By machine', products: 'By product' }[key];
+    // on a project: each one's dates on it, and what its client can see and download (js/project.js)
+    const TL = PJ && PT ? PT.list(key) : null, tOf = (i) => TL && TL.find((x) => x.i === i);
     const rows = recs.map((rec, i) => {
       if (rec.left) return null; // no longer on the worker list
+      if (PJ && !(PJ.recs[key] || []).includes(i)) return null; // not on this project
       const info = wk ? cols.map((c) => catCell(c, i)) : null;
       const cells = wk ? info.map((x) => (x ? x.st : null)) : cols.map((d) => docSt(d, i));
       const worst = worstOf(cells.filter(Boolean));
@@ -694,11 +716,12 @@
       // a record added recently didn't exist before: nothing changed on it, so no change markers
       const fresh = (people || key === 'equipment' || key === 'products') && recOf(key)[i] && recOf(key)[i].isNew;
       const CHG = fresh ? null : people || key === 'equipment' || (key === 'products' && M.PERSONA !== 'beatriz') ? chgOf(i, cells, worst, cols, key) : null;
-      const go = key === 'workers' ? ` data-worker="${i}"` : key === 'equipment' ? ` data-machine="${i}"` : key === 'products' && M.PERSONA !== 'beatriz' ? ` data-product="${i}"` : '';
-      return `<tr class="cd-row${go ? ' is-rosterable' : ''}${CHG ? ' is-chg' : ''}"${go}${go ? ` tabindex="0" role="link" aria-label="Open ${recordName(key, i)}"` : ''} data-drop="who:${key}:${i}"><td><span class="n">${recordName(key, i)}${(key === 'workers' && PERSON[i] && PERSON[i].isNew) || (key === 'equipment' && MACHINE[i] && MACHINE[i].isNew) || (key === 'products' && M.PERSONA !== 'beatriz' && M.PRODUCT[i] && M.PRODUCT[i].isNew) ? ' <span class="co-badge b-info cd-new" title="Added recently">New</span>' : ''}</span><span class="d">${recordSub(key, i)}</span></td>${cells.map((s, c) => (CHG && CHG.cell(c) ? CHG.html(c) : s
+      const t = tOf(i);
+      const go = t ? ` data-pjit="${key}:${t.k}"${t.off ? ' data-off' : ''}` : key === 'workers' ? ` data-worker="${i}"` : key === 'equipment' ? ` data-machine="${i}"` : key === 'products' && M.PERSONA !== 'beatriz' ? ` data-product="${i}"` : '';
+      return `<tr class="cd-row${go ? ' is-rosterable' : ''}${CHG ? ' is-chg' : ''}${t && t.off ? ' is-off' : ''}"${go}${go ? ` tabindex="0" role="link" aria-label="Open ${recordName(key, i)}"` : ''} data-drop="who:${key}:${i}"><td><span class="n">${recordName(key, i)}${(key === 'workers' && PERSON[i] && PERSON[i].isNew) || (key === 'equipment' && MACHINE[i] && MACHINE[i].isNew) || (key === 'products' && M.PERSONA !== 'beatriz' && M.PRODUCT[i] && M.PRODUCT[i].isNew) ? ' <span class="co-badge b-info cd-new" title="Added recently">New</span>' : ''}</span><span class="d">${t && t.off ? `Off site since ${esc(t.off)}` : recordSub(key, i)}</span></td>${t ? `<td class="cd-pj-d">${esc(t.entry)}</td><td class="cd-pj-d">${esc(t.exit)}</td>` : ''}${cells.map((s, c) => (CHG && CHG.cell(c) ? CHG.html(c) : s
         ? wk ? `<td class="c"><button type="button" class="cd-cell" data-up="${info[c].spec}" title="${info[c].tip}"><span class="cd-dot is-${TONE[s]}"></span><span class="sr-only">${cols[c].name} for ${recordName(key, i)}: ${info[c].tip}. Upload a document</span></button></td>`
         : `<td class="c"><button type="button" class="cd-cell" data-up="rec:${cols[c].code}:${i}" title="${STATUS[s][0]} &middot; ${NO_FILE.includes(s) ? 'upload it' : 'replace it'}"><span class="cd-dot is-${TONE[s]}"></span><span class="sr-only">${SHORT[cols[c].code] || cols[c].name} for ${recordName(key, i)}: ${STATUS[s][0]}. ${NO_FILE.includes(s) ? 'Upload' : 'Replace'} it</span></button></td>`
-        : '<td class="c"><span class="cd-dash" title="Not asked of this one">&mdash;</span></td>')).join('')}<td>${CHG && CHG.ov ? CHG.ov : `<span class="co-badge ${wc}">${wl}</span>`}</td></tr>`;
+        : '<td class="c"><span class="cd-dash" title="Not asked of this one">&mdash;</span></td>')).join('')}<td>${t && t.off ? '<span class="co-badge b-neu">Off site</span>' : CHG && CHG.ov ? CHG.ov : `<span class="co-badge ${wc}">${wl}</span>`}</td>${t ? `${PT.consent(key, t.k)}<td class="pjp-x"><button type="button" class="link-btn" data-pjoff="${key}:${t.k}">${t.off ? 'Back on site' : 'Mark as off site'}</button></td>` : ''}</tr>`;
     }).map((html, i) => (html == null ? null : { i, html, sev: SEVERITY.indexOf(worstOf((wk ? cols.map((c) => catCell(c, i)).map((x) => (x ? x.st : null)) : cols.map((d) => docSt(d, i))).filter(Boolean))) }))
       .filter(Boolean);
     // sorted by Overall, if asked: the worst first, or the best first; otherwise in the list's order
@@ -707,10 +730,16 @@
     // in the list's order, workers added recently come first (the latest on top)
     else if (key === 'workers' || key === 'equipment' || key === 'products') { const nw = (i) => { const r = recOf(key)[i]; return r && r.isNew ? 1 : 0; }; rows.sort((a, b) => nw(b.i) - nw(a.i) || (nw(a.i) ? b.i - a.i : a.i - b.i)); }
     const sortTh = `<th${so ? ` aria-sort="${so > 0 ? 'descending' : 'ascending'}"` : ''}><button type="button" class="cd-sort" data-msort="${key}" title="${!so ? 'Sort by overall: the worst first' : so > 0 ? 'Sort by overall: the best first' : 'Back to the list&rsquo;s order'}">Overall<span aria-hidden="true">${so ? (so > 0 ? '&darr;' : '&uarr;') : '&varr;'}</span></button></th>`;
+    const nOff = TL ? TL.filter((x) => x.off && recs[x.i]).length : 0;
     const legend = [['ok', 'Valid'], ['pend', 'Expiring'], ['warn', 'Needs attention'], ['bad', 'Missing or expired']].map(([c, l]) => `<span><span class="cd-dot is-${c}"></span>${l}</span>`).join('');
-    return `<div class="cd-group"><div class="co-sub-head cd-group-k"><h3 class="eyebrow">${label}</h3><span class="co-muted">${recs.filter((r) => !r.left).length} ${NOUN[key][1]}</span></div>
-      <div class="co-card co-tbl-card"><table class="co-tbl cd-tbl cd-matrix${wk ? ' cd-matrix-cats' : ''}"><thead><tr><th>${NOUN[key][0][0].toUpperCase() + NOUN[key][0].slice(1)}</th>${cols.map((d) => `<th class="c">${wk ? d.name : SHORT[d.code] || esc(d.name)}</th>`).join('')}${sortTh}</tr></thead><tbody>${rows.map((r) => r.html).join('')}</tbody></table></div>
-      <p class="cd-legend">${legend}${wk ? '<span><span class="cd-dot is-neu"></span>Not uploaded</span>' : ''}<span><span class="cd-dash">&mdash;</span>Not asked of them</span></p></div>`;
+    return `<div class="cd-group"><div class="co-sub-head cd-group-k"><h3 class="eyebrow">${label}</h3><span class="co-muted">${((n) => `${n} ${NOUN[key][n === 1 ? 0 : 1]}`)(PJ ? (PJ.recs[key] || []).filter((i) => recs[i] && !recs[i].left).length - nOff : recs.filter((r) => !r.left).length)}${PJ ? ' on this project' : ''}${nOff ? ` &middot; ${nOff} off site` : ''}</span></div>
+      <div class="co-card co-tbl-card"><table class="co-tbl cd-tbl cd-matrix${wk ? ' cd-matrix-cats' : ''}${TL ? ' cd-matrix-pj' : ''}"><thead><tr><th>${NOUN[key][0][0].toUpperCase() + NOUN[key][0].slice(1)}</th>${TL ? '<th class="cd-pj-d">Entry date</th><th class="cd-pj-d">End date</th>' : ''}${cols.map((d) => `<th class="c">${wk ? d.name : SHORT[d.code] || esc(d.name)}</th>`).join('')}${TL ? sortTh.replace('<th', '<th class="cd-pj-ov"') : sortTh}${TL ? `<th class="c cd-pj-c" title="Documents ${esc(PT.client)} can see">Share</th><th class="c cd-pj-c" title="Documents ${esc(PT.client)} can download">Download</th><th class="cd-pj-x" aria-label="On site"></th>` : ''}</tr></thead><tbody>${rows.map((r) => r.html).join('')}</tbody></table></div>
+      <p class="cd-legend">${legend}${wk ? '<span><span class="cd-dot is-neu"></span>Not uploaded</span>' : ''}<span><span class="cd-dash">&mdash;</span>Not asked of them</span></p>${TL ? `<p class="co-muted cd-pj-seen">Share and Download: of what the project asks of each ${PT_ONE[key]}, how many documents <b>${esc(PT.client)}</b> can see and download. Open a ${PT_ONE[key]} to change it.</p>${PT.legend}` : ''}</div>`;
+  };
+  // a project with none of yours on it in this area (off site ones aside, each with the way back)
+  const pjEmpty = (key) => {
+    const off = PT.list(key).filter((x) => x.off);
+    return `<div class="co-card cd-none"><b class="co-row-n">None of your ${PT_MANY[key]} on this project yet.</b><span class="co-subtle">Add the ${PT_MANY[key]} you&rsquo;re bringing, and choose what ${esc(PT.client)} can see and download of each.</span></div>${off.length ? `<div class="cd-group"><div class="co-sub-head cd-group-k"><h3 class="eyebrow">Off site</h3></div><div class="co-card co-tbl-card"><table class="co-tbl cd-tbl"><tbody>${off.map((x) => `<tr class="cd-row is-off"><td><span class="n">${recordName(key, x.i)}</span><span class="d">Off site since ${esc(x.off)}</span></td><td class="pjp-x"><button type="button" class="link-btn" data-pjoff="${key}:${x.k}">Back on site</button></td></tr>`).join('')}</tbody></table></div></div>` : ''}`;
   };
 
   // Archived workers: archived from their own page (the switch there), off the list and every site,
@@ -1077,6 +1106,7 @@
   const none = () => '<div class="co-card cd-none"><b class="co-row-n">No document matches that.</b><span class="co-subtle">Try a wider search, or fewer filters.</span><button type="button" class="btn btn-quiet btn-sm" data-clear>Clear the search and filters</button></div>';
 
   // the breadcrumb, the back button, and the title/subtitle/stats above the list
+  const PJ_BACK = PJ ? `project.html?id=${encodeURIComponent(PJ.id)}` : '';
   const crumbTrail = document.getElementById('cd-crumb-trail'), crumbBack = document.getElementById('cd-crumb-back');
   const hero = document.getElementById('cd-hero'), h2 = document.getElementById('cd-h2'), sub = document.getElementById('cd-sub');
   // not open at launch: its badge (js/company-switcher.js)
@@ -1107,7 +1137,8 @@
   const updateHeader = () => {
     const a = area ? AREAS.find((x) => x.key === area) : null;
     const doc = detail !== null ? docById(detail) : null;
-    const levels = [{ label: 'My company', href: 'my-company.html?filled' }, { label: 'Documents', crumb: 'root' }];
+    const levels = PJ ? [{ label: 'My company', href: 'my-company.html?filled' }, { label: 'Projects', href: 'projects.html' }, { label: esc(PJ.name), href: PJ_BACK }] : [{ label: 'My company', href: 'my-company.html?filled' }, { label: 'Documents', crumb: 'root' }];
+    if (PJ && !a) levels.push({ label: 'Documents', crumb: 'root' });
     if (a) levels.push({ label: a.title, crumb: 'area' });
     if (doc) levels.push({ label: esc(doc.name), crumb: 'detail' });
     if (worker !== null) levels.push({ label: WORKERS[worker][0], crumb: 'worker' });
@@ -1123,14 +1154,14 @@
       else if (machine !== null) { machine = null; product = null; render(); toTop(); }
       else if (product !== null) { product = null; render(); toTop(); }
       else if (doc) { detail = null; resetDetailFilter(); render(); toTop(); }
-      else if (a) { area = null; render(); toTop(); }
-      else location.href = 'my-company.html?filled';
+      else if (a && !PJ) { area = null; render(); toTop(); }
+      else location.href = PJ ? PJ_BACK : 'my-company.html?filled';
     };
     hero.hidden = !!doc || worker !== null || machine !== null || product !== null;
     if (doc || worker !== null || machine !== null || product !== null) return;
-    h2.innerHTML = a ? a.title + (soon(a.key) ? ' ' + soon(a.key) : '') : 'All company documents';
+    h2.innerHTML = a ? a.title + (soon(a.key) ? ' ' + soon(a.key) : '') : PJ ? 'Documents for this project' : 'All company documents';
     const fresh = window.DOC_MODEL.ORG; // a company added in this session: only what it uploaded
-    sub.innerHTML = a ? a.long : fresh ? `The documents you&rsquo;ve uploaded, kept in one profile so any client finds the same set. Your profile: <b class="cd-profile">${D.line}</b>.` : `Every document the C&#8209;MORE catalog asks of a company like yours, kept in one profile so any client finds the same set. Chosen from your profile: <b class="cd-profile">${D.line}</b>.`;
+    sub.innerHTML = PJ ? `Only what <b>${esc(PJ.name)}</b> asks of you${a && a.key !== 'company' ? `, for your ${NOUN[a.key][1]} on it` : ''}. The same documents as in <a href="company-details.html${a ? `?area=${a.key}` : ''}">Documents</a>: file or renew one here and it changes there too.` : a ? a.long : fresh ? `The documents you&rsquo;ve uploaded, kept in one profile so any client finds the same set. Your profile: <b class="cd-profile">${D.line}</b>.` : `Every document the C&#8209;MORE catalog asks of a company like yours, kept in one profile so any client finds the same set. Chosen from your profile: <b class="cd-profile">${D.line}</b>.`;
     const beta = a && a.key === 'workers' && !soon(a.key);
     let bs = document.getElementById('cd-beta');
     if (beta && !bs) { bs = document.createElement('p'); bs.id = 'cd-beta'; bs.className = 'cd-beta'; bs.setAttribute('role', 'note');
@@ -1138,14 +1169,15 @@
       sub.closest('.co-sec-head').after(bs); }
     if (bs) bs.hidden = !beta;
     if (beta) betaHello();
-    counts(a ? DOCS.filter((d) => d.area === a.key) : DOCS);
-    document.getElementById('cd-card-total-d').textContent = fresh ? (a ? `Every document you've uploaded in ${a.title.toLowerCase()}.` : 'Every document you’ve uploaded.') : a ? `Every document asked of you in ${a.title.toLowerCase()}.` : 'Every document asked of you, from your profile.';
+    counts(a ? pjDocs().filter((d) => d.area === a.key) : pjDocs());
+    document.getElementById('cd-card-total-d').textContent = PJ ? (a ? `Every document this project asks of you in ${a.title.toLowerCase()}.` : 'Every document this project asks of you.') : fresh ? (a ? `Every document you've uploaded in ${a.title.toLowerCase()}.` : 'Every document you’ve uploaded.') : a ? `Every document asked of you in ${a.title.toLowerCase()}.` : 'Every document asked of you, from your profile.';
     if (fresh) { const h = document.querySelector('#cd-card-total-d') && document.querySelector('#cd-card-total-d').closest('.cd-card'); const l = h && h.querySelector('.cd-card-h span'); if (l) l.textContent = 'On file'; }
   };
 
   function render() {
     // the side menu's Documents sections (js/company-switcher.js) and the address follow the section open
-    document.dispatchEvent(new CustomEvent('cm-docs-area', { detail: area }));
+    rescope();
+    if (!PJ) document.dispatchEvent(new CustomEvent('cm-docs-area', { detail: area }));
     const q = new URLSearchParams(location.search);
     if ((q.get('area') || null) !== area && !q.get('open')) { if (area) q.set('area', area); else q.delete('area'); window.history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash); }
     // a section not open yet (js/company-switcher.js): its coming-soon screen, and nothing of it
@@ -1172,7 +1204,7 @@
     if (onHome) renderHome(); else renderGroups();
     // the files ALMA couldn't place (js/doc-sort.js): on the home of Documents, and under Company
     // they come before the archived documents, which close the list
-    if (window.CMUncat && !filtering() && (onHome || area === 'company')) { const arc = groupsEl.querySelector('[data-archived]'); if (arc) arc.insertAdjacentHTML('beforebegin', window.CMUncat.section()); else groupsEl.insertAdjacentHTML('beforeend', window.CMUncat.section()); }
+    if (window.CMUncat && !PJ && !filtering() && (onHome || area === 'company')) { const arc = groupsEl.querySelector('[data-archived]'); if (arc) arc.insertAdjacentHTML('beforebegin', window.CMUncat.section()); else groupsEl.insertAdjacentHTML('beforeend', window.CMUncat.section()); }
 
     const on = GROUPS.flatMap(([label, k]) => [...f[k]].map((v) => [label, k, v]));
     pills.hidden = !on.length;
@@ -1187,7 +1219,7 @@
   // the side menu's Documents sections (js/company-switcher.js): here, they open in place
   // and Documents itself, from a section or a document: back to every section, at the top
   document.addEventListener('click', (e) => {
-    if (!e.target.closest('.sn-item[title="Documents"]')) return;
+    if (!e.target.closest('.sn-item[title="Documents"]') || PJ) return;
     e.preventDefault();
     if (area === null && detail === null && worker === null && machine === null && product === null) { toTop(); return; }
     area = null; detail = null; worker = null; machine = null; product = null; resetDetailFilter(); render(); toTop();
@@ -1378,6 +1410,8 @@ select.wk-in { appearance: none; padding-right: 2.25rem; cursor: pointer; backgr
     const c = e.target.closest('[data-clear]'); if (c) { clearAll(); return; }
     const al = e.target.closest('[data-alma-area]'); if (al) { askALMA(al.dataset.almaArea); return; }
     const tile = e.target.closest('[data-area]'); if (tile) { area = tile.dataset.area; render(); toTop(); return; }
+    const po = e.target.closest('[data-pjoff]'); if (po && PT) { const [k, n] = po.dataset.pjoff.split(':'); PT.off(k, +n); return; }
+    const pi = e.target.closest('[data-pjit]'); if (pi && PT && !e.target.closest('button, a, input')) { const [k, n] = pi.dataset.pjit.split(':'); PT.open(k, +n); return; }
     const who = e.target.closest('[data-worker]'); if (who) { area = 'workers'; detail = null; machine = null; product = null; worker = +who.dataset.worker; render(); toTop(); return; }
     const what = e.target.closest('[data-machine]'); if (what) { area = 'equipment'; detail = null; worker = null; product = null; machine = +what.dataset.machine; render(); toTop(); return; }
     const ms = e.target.closest('[data-msort]'); if (ms) { const k = ms.dataset.msort; mSort[k] = mSort[k] === 1 ? -1 : mSort[k] === -1 ? 0 : 1; render(); const b = groupsEl.querySelector(`[data-msort="${k}"]`); if (b) b.focus({ preventScroll: true }); return; }
@@ -1416,7 +1450,7 @@ select.wk-in { appearance: none; padding-right: 2.25rem; cursor: pointer; backgr
     }
   });
   groupsEl.addEventListener('keydown', (e) => {
-    const t = e.target.closest('[data-worker], [data-machine], [data-product], [data-detail], [data-open], [data-version], [data-wdoc], [data-wlog]');
+    const t = e.target.closest('[data-pjit], [data-worker], [data-machine], [data-product], [data-detail], [data-open], [data-version], [data-wdoc], [data-wlog]');
     if (t && e.target === t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); t.click(); }
   });
   groupsEl.addEventListener('input', (e) => {
@@ -1520,7 +1554,22 @@ select.wk-in { appearance: none; padding-right: 2.25rem; cursor: pointer; backgr
     area = openDoc.area;
     if (openDoc.kind && openDoc.roster.length) { detail = openDoc.id; resetDetailFilter(); }
   }
-  render();
+  // on a project: still in the project, not in Documents. Projects lit in the menu (Documents there
+  // goes to all of them, its sections hidden), the eyebrow the project's, and the way back to its overview on top
+  if (PJ) {
+    document.documentElement.classList.add('cd-in-project');
+    document.title = `Documents for ${PJ.name} · C-MORE`;
+    const nav = document.getElementById('sn');
+    const dItem = nav && nav.querySelector('.sn-item[title="Documents"]'), pItem = nav && nav.querySelector('.sn-item[title="Projects"]');
+    if (dItem) { dItem.classList.remove('is-on'); dItem.removeAttribute('aria-current'); dItem.href = 'company-details.html'; dItem.dataset.sn = 'go'; }
+    if (pItem) { pItem.classList.add('is-on'); pItem.setAttribute('aria-current', 'page'); }
+    const eb = document.querySelector('.cd-sec .co-sub-head-top');
+    if (eb) eb.outerHTML = `<div class="cd-pj-top"><a class="cd-pj-back" href="${PJ_BACK}"><svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M12.79 5.23a.75.75 0 0 1 0 1.06L9.08 10l3.71 3.71a.75.75 0 1 1-1.06 1.06l-4.25-4.25a.75.75 0 0 1 0-1.06l4.25-4.25a.75.75 0 0 1 1.06 0Z" clip-rule="evenodd"/></svg>${esc(PJ.name)} &middot; Overview</a><h3 class="eyebrow">Documents for this project</h3></div>`;
+  }
+  const askSt = PJ && qs.get('st');
+  if (askSt && STATUS_SETS[askSt]) { f.status = new Set(STATUS_SETS[askSt]); qs.delete('st'); window.history.replaceState(null, '', location.pathname + '?' + qs + location.hash); }
+  if (PT) PT.onChange = () => { render(); syncCards(); };
+  render(); syncCards();
   if (toArch) { const a = groupsEl.querySelector('[data-archived-workers], [data-archived-machines], [data-archived-products]'); if (a) setTimeout(() => scrollTo({ top: a.getBoundingClientRect().top + scrollY - 96 }), 60); }
   if (openDoc && detail === null) {
     const arrived = groupsEl.querySelector(`[data-row-id="${openDoc.id}"]`);
