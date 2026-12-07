@@ -56,6 +56,7 @@
 /* filters on two rows: the supplier and the search, then the status tabs */
 .pjp-tools.pjp-tools-stack { flex-direction: column; align-items: flex-start; }
 .pjp-tools-stack > .pjp-tools-l { width: 100%; }
+.pjp-add-r { margin-left: auto; }
 .pjp-sel { height: 2.5rem; padding: 0 2.25rem 0 0.875rem; border: 1px solid var(--color-line); border-radius: 0.625rem; font: inherit; font-size: 0.875rem; color: var(--color-ink); appearance: none; -webkit-appearance: none; cursor: pointer;
   background: var(--color-surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236e6e6a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 0.75rem center / 0.875rem; }
 .pjp-sel:focus-visible { outline: 2px solid var(--color-graphite); outline-offset: 1px; }
@@ -796,8 +797,10 @@ html[data-theme="dark"] .pjh-role.is-supplier { background: #2e6e68; color: #ebf
   // how it stands, Overall; a row opens what you share of it, as On site does
   const mxPanel = (T) => {
     const X = window.CMDocMatrix && window.CMDocMatrix.of(T.kind), l = team[T.key], One = T.one.charAt(0).toUpperCase() + T.one.slice(1);
-    if (!l.length) return `<div class="co-card co-tbl-card"><table class="co-tbl pjp-tbl"><tbody><tr><td class="pjp-none co-tbl-empty"><b>No ${T.many} on it yet.</b>Add them in On site, and choose what ${esc(nb(p.client))} sees of each.</td></tr></tbody></table></div>`;
-    if (!X) return '';
+    // they're added here, in Overview
+    const add = `<button type="button" class="pj-add pjp-add-r" data-add="${T.id}">${PLUS}Add ${T.many}</button>`;
+    if (!l.length) return `<div class="pjp-tools"><div class="pjp-tools-l"></div>${add}</div><div class="co-card co-tbl-card"><table class="co-tbl pjp-tbl"><tbody><tr><td class="pjp-none co-tbl-empty"><b>No ${T.many} on it yet.</b>Add the ${T.many} you&rsquo;re bringing, and choose what ${esc(nb(p.client))} sees of each.</td></tr></tbody></table></div>`;
+    if (!X) return `<div class="pjp-tools"><div class="pjp-tools-l"></div>${add}</div>`;
     const { TONE, STATUS: ST } = window.CMDocMatrix;
     // each one's Overall as the lists' statuses, by its colour (red or needs attention: needs attention; amber:
     // expiring soon; else in order), for the filter
@@ -810,20 +813,19 @@ html[data-theme="dark"] .pjh-role.is-supplier { background: #2e6e68; color: #ebf
         : '<td class="c"><span class="cd-dash" title="Not asked of this one">&mdash;</span></td>')).join('')}<td><span class="co-badge ${ST[r.worst][1]}">${ST[r.worst][0]}</span></td></tr>`;
     }).join('') || `<tr><td colspan="${X.cols.length + 2}" class="pjp-none co-tbl-empty">No ${T.many} with that status.</td></tr>`;
     const legend = [['ok', 'Valid'], ['pend', 'Expiring'], ['warn', 'Needs attention'], ['bad', 'Missing or expired']].map(([c, t]) => `<span><span class="cd-dot is-${c}"></span>${t}</span>`).join('');
-    return `<div class="pjp-tools pjp-tools-stack"><div class="pjp-tools-l">${qBox(`mx-${T.id}`, `Search by name or ${T.kind === 'workers' ? 'role' : T.kind === 'equipment' ? 'serial number' : 'batch'}`)}</div>${filterOf(all, `Your ${T.many} by status`, 'mst')}</div>
+    return `<div class="pjp-tools pjp-tools-stack"><div class="pjp-tools-l">${qBox(`mx-${T.id}`, `Search by name or ${T.kind === 'workers' ? 'role' : T.kind === 'equipment' ? 'serial number' : 'batch'}`)}${add}</div>${filterOf(all, `Your ${T.many} by status`, 'mst')}</div>
       <div class="co-card co-tbl-card pjs-mx-wrap"><table class="co-tbl cd-tbl cd-matrix${T.kind === 'workers' ? ' cd-matrix-cats' : ''}" data-tq-for="mx-${T.id}"><thead><tr><th>${One}</th>${X.cols.map((c) => `<th class="c">${c.name}</th>`).join('')}<th>Overall</th></tr></thead><tbody>${rows}</tbody></table></div>
       <p class="cd-legend">${legend}${T.kind === 'workers' ? '<span><span class="cd-dot is-neu"></span>Not uploaded</span>' : ''}<span><span class="cd-dash">&mdash;</span>Not asked of them</span></p>`;
   };
   const teamPanel = (T) => {
     const l = team[T.key], One = T.one.charAt(0).toUpperCase() + T.one.slice(1);
     return `<p class="pjp-note">${EYE}<span>Seen by ${seenBy}. For each ${T.one}, only the documents you consent to share, and to download.</span></p>
-      <div class="pjp-tools"><div class="pjp-tools-l"></div><button type="button" class="pj-add" data-add="${T.id}">${PLUS}Add ${T.many}</button></div>
       <div class="co-card co-tbl-card pjs-mx-wrap"><table class="co-tbl pjp-tbl pjp-wk-tbl" data-tq-for="tm-${T.id}"><thead><tr><th style="width:21%">${One}</th><th style="width:11%">Entry date</th><th style="width:11%">End date</th><th class="c" style="width:11%">Share</th><th class="c" style="width:11%">Download</th><th style="width:19%">Status of what you share</th><th style="width:16%" aria-label="On site"></th></tr></thead><tbody>
       ${l.length ? l.map((x, k) => {
         const [n, sub] = nameOf(T.kind, x.i), { on } = sharedOf(T.kind, x), st = on.length ? stOf(on) : null;
         // off site: kept, for the project's history, with the day it left as its exit date
         return `<tr class="is-link${x.off ? ' is-off' : ''}" tabindex="0" role="button" data-tmit="${T.id}:${k}" aria-label="Open ${esc(plain(n))}&rsquo;s documents"><td><span class="n">${n}</span><span class="d">${x.off ? `Off site since ${esc(x.off)}` : sub}</span></td><td>${esc(x.entry || p.start || '—')}</td><td>${esc(x.exit || p.deadline || '—')}</td>${consentCell(T, x, 'share')}${consentCell(T, x, 'dl')}<td>${x.off ? '<span class="co-badge b-neu">Off site</span>' : st ? `${badge(st, whyOf(on))}` : '<span class="co-badge b-neu">Nothing shared</span>'}</td><td class="pjp-x"><button type="button" class="link-btn" data-itoff="${T.id}:${k}">${x.off ? 'Back on site' : 'Mark as off site'}</button></td></tr>`;
-      }).join('') : `<tr><td colspan="7" class="pjp-none co-tbl-empty"><b>No ${T.many} on it yet.</b>Add the ${T.many} you&rsquo;re bringing and choose what ${esc(nb(p.client))} sees of each.</td></tr>`}</tbody></table></div>${l.length ? CONSENT_LEGEND : ''}`;
+      }).join('') : `<tr><td colspan="7" class="pjp-none co-tbl-empty"><b>No ${T.many} on it yet.</b>Add them in Overview and choose what ${esc(nb(p.client))} sees of each.</td></tr>`}</tbody></table></div>${l.length ? CONSENT_LEGEND : ''}`;
   };
 
   // ==== one supplier on your project (project.html?id=&sup=): what they brought to it ============
