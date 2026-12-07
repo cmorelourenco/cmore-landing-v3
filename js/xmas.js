@@ -6,8 +6,9 @@
  *   3. snow piled in the two corners of the header divider
  *   4. a string of mixed paper lights hanging from the divider, gently flickering
  *   5. a candy cane (left) and a gingerbread man (right) hanging under the divider
+ * Inside the app (header.top pages) only the lights (4) show, under the app header.
  *
- * To remove after Christmas: delete this file and its <script> tag. Nothing else depends on it.
+ * To remove after Christmas: delete this file and its <script> tags (index.html and the app pages). Nothing else depends on it.
  * It also switches itself off from CFG.until onwards.
  */
 (function () {
@@ -267,8 +268,31 @@
 
   /* ---------------------------------------------------------------- start */
   // The page builds its header and sphere with JavaScript, so wait until they exist (up to ~10s).
+  // Inside the app (pages with header.top) only the lights show. They hang in a fixed strip inside
+  // main.page, which is its own stacking layer under the header (10) and the sidebar (9): every drawer,
+  // dialog and menu, in the page or the header, opens above them.
+  function appLights(header, main) {
+    var strip = document.createElement('div'); strip.className = 'xmas-strip'; strip.setAttribute('aria-hidden', 'true');
+    strip.style.cssText = 'position:fixed;left:0;right:0;height:0;z-index:5;pointer-events:none';
+    var css = document.createElement('style'); css.textContent = '@media print{.xmas-strip{display:none}}';
+    // on the company overview they hang from the profile completion strip, rising with it as the page
+    // scrolls until they meet the header
+    function place() {
+      var y = header.getBoundingClientRect().bottom;
+      [].forEach.call(main.querySelectorAll('.co-strip'), function (s) { if (s.offsetParent) y = Math.max(y, s.getBoundingClientRect().bottom); });
+      strip.style.top = y + 'px';
+    }
+    document.head.appendChild(css); main.insertBefore(strip, main.firstChild); place();
+    var ro = new ResizeObserver(place); ro.observe(header); ro.observe(main);
+    addEventListener('resize', place); addEventListener('scroll', place, { passive: true });
+    lights(strip);
+    stops.push(function () { ro.disconnect(); removeEventListener('resize', place); removeEventListener('scroll', place); strip.remove(); css.remove(); });
+  }
+
   var tries = 0;
   function start() {
+    var top = document.querySelector('header.top'), main = document.querySelector('main.page');
+    if (top && main) { appLights(top, main); return; }
     var header = document.querySelector(CFG.header), layer = document.querySelector(CFG.snowLayers);
     if ((!header || !layer) && tries++ < 100) { setTimeout(start, 100); return; }
     snowfall();
