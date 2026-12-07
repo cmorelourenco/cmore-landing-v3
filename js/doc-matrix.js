@@ -2,7 +2,10 @@
    one row per worker or machine, one column per category of their documents, a dot for the worst
    status of what is asked of them in it (a dash where nothing is), and Overall. Worked out as Documents
    works them out (js/doc-model.js), so a project's matrix (js/project.js) agrees with Documents.
-   window.CMDocMatrix.of('workers' | 'equipment' | 'products') -> { cols: [{ cat, name }], row(i) -> { cells: [{ st, tip } | null], worst } } | null
+   window.CMDocMatrix.of('workers' | 'equipment' | 'products', asked?) -> { cols: [{ cat, name }], row(i) -> { cells: [{ st, tip } | null], worst } } | null
+   asked (a project's matrix, js/project.js; workers only): the codes the project asks for. Then a column
+   is only what it asks of each worker in it: a dash where it asks nothing, and missing (red) where it asks
+   something the worker has nothing on file for.
    TONE: a status's dot (is-ok, is-pend, …). */
 (() => {
   const M = window.DOC_MODEL; if (!M) return;
@@ -50,18 +53,39 @@
     return { st: worstOf(parts.map(([, x]) => x)), tip: parts.map(([d, x, off]) => `${esc(M.en ? M.en(d.name) : d.name)}: ${off ? 'not on it' : STATUS[x][0]}`).join(' &middot; ') };
   };
 
-  const of = (key) => {
+  const of = (key, ask) => {
     let cols = DOCS.filter((d) => d.area === key && d.kind === key && d.roster && d.roster.length);
     if (cols.length < 2) return null;
     const people = key === 'workers';
+    // what a project asks of each worker, by column: their own papers, and the coverage that names them
+    let need = null;
+    if (people && ask) {
+      const CATD = (window.DOC_CATALOG && window.DOC_CATALOG.docs) || [];
+      need = {};
+      ask.forEach((code) => {
+        const c = CATD.find((d) => d.code === code), own = code === 'ID' || code === 'DRV' || code === 'CRM' || (c && c.level === 'per_worker' && c.category === 'workers');
+        const k = COVER_CODES.includes(code) || code === 'WD-13' ? 'coverage' : !own ? null : code === 'ID' ? 'identity'
+          : catOf(DOCS.find((d) => d.code === code && d.kind === 'workers') || { code, name: c ? c.name.en : '', section: c ? c.section.en : '' });
+        if (k) (need[k] = need[k] || []).push({ code, name: code === 'ID' ? 'ID' : EXTRA[code] ? EXTRA[code][1] : c ? c.name.en : code });
+      });
+    }
     if (people) {
       const all = [{ code: 'ID', name: 'Identity document', isId: true }, ...cols, ...(M.saveExtra ? Object.keys(EXTRA).map((code) => ({ code, name: EXTRA[code][0], isX: true })) : [])];
-      cols = WK_CATS.filter(([k]) => k !== 'other' && (k !== 'coverage' || COVER_DOCS().length))
+      cols = WK_CATS.filter(([k]) => k !== 'other' && (k !== 'coverage' || COVER_DOCS().length || (need && need.coverage)))
         .map(([k, l]) => ({ cat: k, name: l, docs: all.filter((d) => catOf(d) === k).sort((x, y) => (LEAD.includes(y.code) ? 1 : 0) - (LEAD.includes(x.code) ? 1 : 0)) }));
     } else if (key === 'products') cols = PR_CATS.map(([k, l]) => ({ cat: k, name: l, docs: cols.filter((d) => prCatOf(d) === k) })).filter((c) => c.docs.length);
     else cols = EQ_CATS.map(([k, l]) => ({ cat: k, name: l, docs: cols.filter((d) => eqCatOf(d) === k) }));
     const docSt = (d, i) => { if (d.isId) return idSt(i); if (d.isX) return extraSt(d.code, i); const r = d.roster.find((x) => x.i === i); return r ? r.status : null; };
     const cell = (c, i) => {
+      if (need) {
+        const codes = need[c.cat]; if (!codes) return null;
+        if (c.cat === 'coverage') return coverOf(i) || { st: 'missing', tip: 'Coverage: Missing' };
+        const got = codes.map(({ code, name }) => {
+          const d = c.docs.find((x) => x.code === code), st = d ? docSt(d, i) : EXTRA[code] ? extraSt(code, i) : null;
+          return [name, !st || st === 'notuploaded' ? 'missing' : st];
+        });
+        return { st: worstOf(got.map(([, x]) => x)), tip: got.map(([n, x]) => `${esc(String(n).replace(/<[^>]+>/g, ''))}: ${STATUS[x][0]}`).join(' &middot; ') };
+      }
       if (people && c.cat === 'coverage') return coverOf(i);
       const asked = c.docs.map((d) => [d, docSt(d, i)]).filter(([, st]) => st);
       if (!asked.length) return null;

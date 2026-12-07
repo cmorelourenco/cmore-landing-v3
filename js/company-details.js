@@ -1168,7 +1168,7 @@
     if (product !== null) { renderProduct(product); return; }
     if (detail !== null) { renderDetail(detail); return; }
     const onHome = !area && !filtering();
-    tools.querySelector('.co-filt').hidden = onHome;
+    tools.querySelector('.co-filt').hidden = onHome || area === 'equipment' || area === 'products'; // Equipment and Products: search only, no Filter
     if (onHome) renderHome(); else renderGroups();
     // the files ALMA couldn't place (js/doc-sort.js): on the home of Documents, and under Company
     // they come before the archived documents, which close the list

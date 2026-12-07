@@ -792,11 +792,11 @@ html[data-theme="dark"] .pjh-role.is-supplier { background: #2e6e68; color: #ebf
   // ---- Workers and Equipment: two views, Overview and On site (kept per tab while the page is open) ----
   const SUB = {};
   const sub = () => SUB[tab] || 'overview';
-  const subSeg = () => `<div class="pjp-seg is-sm pjp-sub" role="radiogroup" aria-label="${({ workers: 'Workers', equipment: 'Equipment', materials: 'Materials' })[tab]}">${[['overview', 'Overview'], ['site', 'On site']].map(([k, l]) => `<button type="button" role="radio" aria-checked="${sub() === k}" data-sub="${k}">${l}</button>`).join('')}</div>`;
+  const subSeg = () => `<div class="pjp-seg is-sm pjp-sub" role="radiogroup" aria-label="${({ workers: 'Workers', equipment: 'Equipment', materials: 'Materials' })[tab]}">${[['overview', 'Overview'], ['site', 'On site status']].map(([k, l]) => `<button type="button" role="radio" aria-checked="${sub() === k}" data-sub="${k}">${l}</button>`).join('')}</div>`;
   // yours on the project, as Documents has them (js/doc-matrix.js): a column per kind of document, a dot for
   // how it stands, Overall; a row opens what you share of it, as On site does
   const mxPanel = (T) => {
-    const X = window.CMDocMatrix && window.CMDocMatrix.of(T.kind), l = team[T.key], One = T.one.charAt(0).toUpperCase() + T.one.slice(1);
+    const X = window.CMDocMatrix && window.CMDocMatrix.of(T.kind, T.kind === 'workers' ? reqIn('workers') : null), l = team[T.key], One = T.one.charAt(0).toUpperCase() + T.one.slice(1);
     // they're added here, in Overview
     const add = `<button type="button" class="pj-add pjp-add-r" data-add="${T.id}">${PLUS}Add ${T.many}</button>`;
     if (!l.length) return `<div class="pjp-tools"><div class="pjp-tools-l"></div>${add}</div><div class="co-card co-tbl-card"><table class="co-tbl pjp-tbl"><tbody><tr><td class="pjp-none co-tbl-empty"><b>No ${T.many} on it yet.</b>Add the ${T.many} you&rsquo;re bringing, and choose what ${esc(nb(p.client))} sees of each.</td></tr></tbody></table></div>`;
@@ -815,7 +815,7 @@ html[data-theme="dark"] .pjh-role.is-supplier { background: #2e6e68; color: #ebf
     const legend = [['ok', 'Valid'], ['pend', 'Expiring'], ['warn', 'Needs attention'], ['bad', 'Missing or expired']].map(([c, t]) => `<span><span class="cd-dot is-${c}"></span>${t}</span>`).join('');
     return `<div class="pjp-tools pjp-tools-stack"><div class="pjp-tools-l">${qBox(`mx-${T.id}`, `Search by name or ${T.kind === 'workers' ? 'role' : T.kind === 'equipment' ? 'serial number' : 'batch'}`)}${add}</div>${filterOf(all, `Your ${T.many} by status`, 'mst')}</div>
       <div class="co-card co-tbl-card pjs-mx-wrap"><table class="co-tbl cd-tbl cd-matrix${T.kind === 'workers' ? ' cd-matrix-cats' : ''}" data-tq-for="mx-${T.id}"><thead><tr><th>${One}</th>${X.cols.map((c) => `<th class="c">${c.name}</th>`).join('')}<th>Overall</th></tr></thead><tbody>${rows}</tbody></table></div>
-      <p class="cd-legend">${legend}${T.kind === 'workers' ? '<span><span class="cd-dot is-neu"></span>Not uploaded</span>' : ''}<span><span class="cd-dash">&mdash;</span>Not asked of them</span></p>`;
+      <p class="cd-legend">${legend}<span><span class="cd-dash">&mdash;</span>Not asked of them</span></p>`;
   };
   const teamPanel = (T) => {
     const l = team[T.key], One = T.one.charAt(0).toUpperCase() + T.one.slice(1);
