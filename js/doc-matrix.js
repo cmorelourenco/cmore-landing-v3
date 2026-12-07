@@ -80,10 +80,14 @@
       if (need) {
         const codes = need[c.cat]; if (!codes) return null;
         if (c.cat === 'coverage') return coverOf(i) || { st: 'missing', tip: 'Coverage: Missing' };
+        // (one the rules give only to some workers, a residence permit, an operator's certificate: not theirs if they aren't one)
         const got = codes.map(({ code, name }) => {
-          const d = c.docs.find((x) => x.code === code), st = d ? docSt(d, i) : EXTRA[code] ? extraSt(code, i) : null;
+          const d = c.docs.find((x) => x.code === code) || DOCS.find((x) => x.code === code && x.kind === 'workers' && x.roster);
+          if (d && d.roster && !d.roster.some((r) => r.i === i)) return null;
+          const st = d ? docSt(d, i) : EXTRA[code] ? extraSt(code, i) : null;
           return [name, !st || st === 'notuploaded' ? 'missing' : st];
-        });
+        }).filter(Boolean);
+        if (!got.length) return null;
         return { st: worstOf(got.map(([, x]) => x)), tip: got.map(([n, x]) => `${esc(String(n).replace(/<[^>]+>/g, ''))}: ${STATUS[x][0]}`).join(' &middot; ') };
       }
       if (people && c.cat === 'coverage') return coverOf(i);

@@ -207,8 +207,12 @@ window.DOC_MODEL = (() => {
   // their identity document (citizen card, passport): { type, no, valid, file, on }, by worker
   const IDS_KEY = 'cm-worker-ids' + SUF;
   const ids = (() => { try { return JSON.parse(sessionStorage.getItem(IDS_KEY) || '{}') || {}; } catch (e) { return {}; } })();
-  const saveId = (i, patch) => { ids[i] = Object.assign(ids[i] || {}, patch); try { sessionStorage.setItem(IDS_KEY, JSON.stringify(ids)); } catch (e) {} };
-  const idOf = (i) => ids[i] || null;
+  // (the demo: Miguel's own workers have their ID on file, all but a few, so a project's matrix shows each status)
+  const NO_ID = [6, 10, 17];
+  const demoId = (i) => (PERSONA === 'miguel' && !ORG && i < CREW_BASE && !NO_ID.includes(i) && PERSON[i]
+    ? { type: PERSON[i].id[0].replace(/<[^>]+>/g, ''), no: PERSON[i].id[1], valid: PERSON[i].id[2], file: `id-${i + 1}.pdf`, on: '14 Jan 2026' } : null);
+  const saveId = (i, patch) => { ids[i] = Object.assign(ids[i] || demoId(i) || {}, patch); try { sessionStorage.setItem(IDS_KEY, JSON.stringify(ids)); } catch (e) {} };
+  const idOf = (i) => ids[i] || demoId(i);
   // their optional documents, outside the catalog: a driving licence (DRV), a criminal record
   // certificate (CRM). { [code]: { [worker]: { valid, file, on } } }
   const EXTRA_KEY = 'cm-worker-extra' + SUF;
@@ -457,7 +461,7 @@ window.DOC_MODEL = (() => {
         'WD-12': ['valid', '19 Nov 2026', '31 Dec 2026', 'October &middot; contributions paid.', { by: 'Seguran&ccedil;a Social' }],
       },
       perRecord: {
-        'WK-11': { def: ['valid', (k) => ['12 Mar 2027', '4 Jun 2027', '20 Jan 2027'][k % 3]], over: { 5: ['expired', '30 Sep 2026'], 14: ['expiring', '2 Nov 2026'] } },
+        'WK-11': { def: ['valid', (k) => ['12 Mar 2027', '4 Jun 2027', '20 Jan 2027'][k % 3]], over: { 3: ['attention', '18 Feb 2027'], 5: ['expired', '30 Sep 2026'], 14: ['expiring', '2 Nov 2026'], 23: ['expired', '28 Nov 2026'] } },
         'WK-12': { def: ['valid', () => '9 Jun 2027'], over: { 2: ['expiring', '9 Nov 2026'], 13: ['expiring', '9 Nov 2026'] } },
         'WK-13': { def: ['valid', () => '1 May 2028'] },
         'WK-14': { have: [0, 16, 7, 23], def: ['valid', () => 'No expiry'] },
