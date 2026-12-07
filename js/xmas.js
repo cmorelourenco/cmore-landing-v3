@@ -3,7 +3,6 @@
  *
  * Adds, without touching the page's own markup or styles:
  *   1. falling paper snowflakes, behind the content and in front of the sphere
- *   2. snow on top of the header logo
  *   3. snow piled in the two corners of the header divider
  *   4. a string of mixed paper lights hanging from the divider, gently flickering
  *   5. a candy cane (left) and a gingerbread man (right) hanging under the divider
@@ -17,7 +16,6 @@
   var CFG = {
     until: '2027-01-07',                 // decorations stop showing from this date (set to '' to never stop)
     header: 'header',                    // the sticky header; its bottom border is "the divider"
-    logo: 'header a',                    // the logo link (a CSS background image)
     snowLayers: '#sphere',               // snow is drawn directly above these background canvases
     snowSections: '.how-pin, #alma, #clients, #awards, .mesh-field', // sections with their own background: snow goes above the background, below the content
     darkSections: '.how-pin, .mesh-field',
@@ -150,55 +148,6 @@
     });
   }
 
-  /* ---------------------------------------------------------------- 2. snow on top of the logo */
-  function logoSnow(el) {
-    var m = /url\(["']?(.*?)["']?\)/.exec(getComputedStyle(el).backgroundImage);
-    if (!m) return;
-    var PAD = 8, cv = canvas('position:absolute;left:-' + PAD + 'px;top:-' + PAD + 'px'), img = new Image(), stopGrow = function () {};
-    positioned(el); el.appendChild(cv);
-
-    function build(g) {
-      var dpr = Math.min(window.devicePixelRatio || 1, 3), rect = el.getBoundingClientRect();
-      var w = Math.ceil(rect.width) + PAD * 2, h = Math.ceil(rect.height) + PAD * 2;
-      cv.width = w * dpr; cv.height = h * dpr; cv.style.width = w + 'px'; cv.style.height = h + 'px';
-      // draw the logo image off-screen exactly as the CSS background paints it (contain, left centre), to read its outline
-      var off = document.createElement('canvas'); off.width = cv.width; off.height = cv.height;
-      var o = off.getContext('2d', { willReadFrequently: true }); o.scale(dpr, dpr);
-      var sc = Math.min(rect.width / img.naturalWidth, rect.height / img.naturalHeight), dw = img.naturalWidth * sc, dh = img.naturalHeight * sc;
-      o.drawImage(img, PAD, PAD + (rect.height - dh) / 2, dw, dh);
-      // top edge of the letters, column by column
-      var W = off.width, H = off.height, d = o.getImageData(0, 0, W, H).data, top = new Float32Array(W), x, y;
-      for (x = 0; x < W; x++) { top[x] = -1; for (y = 0; y < H; y++) if (d[(y * W + x) * 4 + 3] > 100) { top[x] = y; break; } }
-      // snow lies where the top is flat enough, thinner on slopes and at the ends of each ledge
-      var c = cv.getContext('2d'); c.clearRect(0, 0, W, H);
-      c.fillStyle = '#fff'; c.shadowColor = INK + '.25)'; c.shadowBlur = 1.2 * dpr; c.shadowOffsetY = .8 * dpr;
-      var T = 6 * dpr * g, k = Math.max(1, Math.round(1.5 * dpr)), run = 0;
-      for (x = 0; x < W;) {
-        if (top[x] < 0) { x++; continue; }
-        var a = x; while (x + 1 < W && top[x + 1] >= 0 && Math.abs(top[x + 1] - top[x]) < 2.5 * dpr) x++;
-        var b = x; x++; run++;
-        if (b - a < 2 * dpr) continue;
-        var th = [], i;
-        for (i = a; i <= b; i++) {
-          var l = Math.max(a, i - k), r = Math.min(b, i + k), slope = r > l ? Math.abs(top[r] - top[l]) / (r - l) : 0;
-          var flat = Math.max(0, 1 - slope / 1.5), edge = Math.sqrt(Math.min(1, Math.min(i - a, b - i) / (2.5 * dpr)));
-          var nz = .78 + .22 * Math.sin(i / dpr * .8 + run * 1.7) + .1 * Math.sin(i / dpr * 2.1 + run);
-          th.push(T * flat * edge * nz);
-        }
-        var sm = th.map(function (v, j) { var s = 0, q = 0; for (var mm = Math.max(0, j - k); mm <= Math.min(th.length - 1, j + k); mm++) { s += th[mm]; q++; } return s / q; });
-        c.beginPath(); c.moveTo(a, top[a]);
-        for (i = a; i <= b; i++) c.lineTo(i + .5, top[i] - sm[i - a]);
-        for (i = b; i >= a; i--) c.lineTo(i + .5, top[i] + Math.min(2.4 * dpr, sm[i - a] * .55));
-        c.closePath(); c.fill();
-      }
-    }
-    function onResize() { if (img.naturalWidth) build(1); }
-    img.onload = function () { if (cv.isConnected && img.naturalWidth) stopGrow = grow(build, function () { return cv.isConnected; }); };
-    img.src = m[1];
-    addEventListener('resize', onResize);
-    stops.push(function () { stopGrow(); removeEventListener('resize', onResize); cv.remove(); });
-  }
-
   /* ---------------------------------------------------------------- 3. snow piled in the divider corners */
   function cornerSnow(host) {
     var HGT = 24, cv = canvas('position:absolute;left:0;bottom:0;width:100%;height:' + HGT + 'px');
@@ -323,11 +272,7 @@
     var header = document.querySelector(CFG.header), layer = document.querySelector(CFG.snowLayers);
     if ((!header || !layer) && tries++ < 100) { setTimeout(start, 100); return; }
     snowfall();
-    if (header) {
-      var logo = document.querySelector(CFG.logo);
-      if (logo) logoSnow(logo);
-      cornerSnow(header); lights(header); hangings(header);
-    }
+    if (header) { cornerSnow(header); lights(header); hangings(header); }
   }
   window.__xmas = { stop: function () { stops.forEach(function (f) { f(); }); stops = []; } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
