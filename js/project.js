@@ -311,9 +311,15 @@ html[data-theme="dark"] .pjh-role.is-supplier { background: #2e6e68; color: #ebf
     b.querySelectorAll('tr.pjs-nomatch').forEach((r) => r.remove());
     const rows = [...b.rows].filter((r) => !r.querySelector('.co-tbl-empty'));
     rows.forEach((r) => { r.hidden = !!q && !fold(r.textContent).includes(q); });
+    const g = t.hasAttribute('data-tq-grp') && t.closest('.pjs-cgrp');
+    if (g) { g.hidden = !!q && rows.every((r) => r.hidden); return; }
     if (q && rows.length && rows.every((r) => r.hidden)) b.insertAdjacentHTML('beforeend', `<tr class="pjs-nomatch"><td colspan="${t.tHead ? t.tHead.rows[0].cells.length : 1}" class="pjp-none co-tbl-empty">Nothing matches &ldquo;${esc(TQ[t.dataset.tqFor].trim())}&rdquo;.</td></tr>`);
   });
-  document.addEventListener('input', (e) => { const i = e.target.closest('[data-tq]'); if (!i) return; TQ[i.dataset.tq] = i.value; applyTQ(); });
+  const applyGrps = (root = document) => root.querySelectorAll('.pjs-cgrps').forEach((w) => {
+    const none = w.querySelector('.pjs-cnone'), q = (TQ[(w.querySelector('table[data-tq-for]') || { dataset: {} }).dataset.tqFor] || '').trim();
+    none.hidden = !q || [...w.querySelectorAll('.pjs-cgrp')].some((g) => !g.hidden); none.innerHTML = q ? `Nothing matches &ldquo;${esc(q)}&rdquo;.` : '';
+  });
+  document.addEventListener('input', (e) => { const i = e.target.closest('[data-tq]'); if (!i) return; TQ[i.dataset.tq] = i.value; applyTQ(); applyGrps(); });
   // sorting, on the same tables: each column's head a button (css/esg.css .cd-sort, as Documents'
   // matrix), a click for one way and another for the other; kept by table across redraws. A cell sorts
   // by what it shows: a status the worst first, a dot by its state, a date, "n of m", a number, or its name
@@ -626,7 +632,8 @@ html[data-theme="dark"] .pjh-role.is-supplier { background: #2e6e68; color: #ebf
     toast(on ? `${p.name} is on hold.` : `${p.name} is back on.`);
   });
   // ---- the tabs ----
-  const TABS = () => own
+  let SPP = null;
+  const TABS = () => SPP ? SPP.tabs() : own
     ? [['overview', 'Overview'], ['company', 'Company documents', reqOf('company', false).length], ['suppliers', 'Suppliers', M.sups.length], ['workers', 'Workers', M.workers.length], ['equipment', 'Equipment', M.equipment.length], ['materials', 'Materials', M.materials.length], ['exports', 'Exports']]
     : [['about', 'Overview'], ['company', 'Company documents', reqOf('company', false).length], ['suppliers', 'Your suppliers', team.subs.length], ['workers', 'Workers', team.workers.length], ['equipment', 'Equipment', team.equipment.length], ['materials', 'Materials', team.products.length]];
   const segOf = () => `<div class="pjp-seg" role="tablist" aria-label="${own ? 'Project' : 'Your part of the project'}">${TABS().map(([k, l, n]) => `<button type="button" role="tab" id="pjp-t-${k}" aria-controls="pjp-panel" aria-selected="${k === tab}" tabindex="${k === tab ? 0 : -1}" data-tab="${k}">${l}${n != null ? ` <span>${n}</span>` : ''}</button>`).join('')}</div>`;
@@ -696,8 +703,9 @@ html[data-theme="dark"] .pjh-role.is-supplier { background: #2e6e68; color: #ebf
     equipment: () => `${subSeg()}${sub() === 'site' ? `<div class="co-sub-head pjs-grp pjs-grp-first"><h3 class="eyebrow">Your equipment</h3></div>${teamPanel(TEAM.equipment)}
       <div class="co-sub-head pjs-grp"><h3 class="eyebrow">Your suppliers&rsquo; equipment</h3></div>${siteList(M.equipment.filter((m) => !m.own), 'Machine', (m) => `<span class="n">${esc(m.name)}</span><span class="d">${esc(m.ref)}</span>`, 'machines')}` : `<div class="co-sub-head pjs-grp pjs-grp-first"><h3 class="eyebrow">Your equipment</h3></div>${mxPanel(TEAM.equipment)}
       <div class="co-sub-head pjs-grp"><h3 class="eyebrow">Your suppliers&rsquo; equipment</h3></div>${listPanel(M.equipment.filter((m) => !m.own), 'Equipment', 'Machine', (m) => `<span class="n">${esc(m.name)}</span><span class="d">${esc(m.ref)}</span>`, 'machines')}`}`,
-    materials: () => `<div class="co-sub-head pjs-grp pjs-grp-first"><h3 class="eyebrow">Your materials</h3></div>${teamPanel(TEAM.materials)}
-      <div class="co-sub-head pjs-grp"><h3 class="eyebrow">Your suppliers&rsquo; materials</h3></div>${listPanel(M.materials.filter((m) => !m.own), 'Materials', 'Material', (m) => `<span class="n">${esc(m.name)}</span><span class="d">${esc(m.ref)}</span>`, 'materials')}`,
+    materials: () => `${subSeg()}${sub() === 'site' ? `<div class="co-sub-head pjs-grp pjs-grp-first"><h3 class="eyebrow">Your materials</h3></div>${teamPanel(TEAM.materials)}
+      <div class="co-sub-head pjs-grp"><h3 class="eyebrow">Your suppliers&rsquo; materials</h3></div>${siteList(M.materials.filter((m) => !m.own), 'Material', (m) => `<span class="n">${esc(m.name)}</span><span class="d">${esc(m.ref)}</span>`, 'materials')}` : `<div class="co-sub-head pjs-grp pjs-grp-first"><h3 class="eyebrow">Your materials</h3></div>${mxPanel(TEAM.materials)}
+      <div class="co-sub-head pjs-grp"><h3 class="eyebrow">Your suppliers&rsquo; materials</h3></div>${listPanel(M.materials.filter((m) => !m.own), 'Materials', 'Material', (m) => `<span class="n">${esc(m.name)}</span><span class="d">${esc(m.ref)}</span>`, 'materials')}`}`,
     // what every supplier on it must have, in Edit project (not a tab): changed here, every status on the project follows.
     // Saved with the project's fields, by either Save changes
     required: () => `<div class="co-sec-head co-sec-head-stack"><h2 class="co-h-l">Documents required</h2></div>
@@ -716,11 +724,11 @@ html[data-theme="dark"] .pjh-role.is-supplier { background: #2e6e68; color: #ebf
   // your suppliers' workers or machines on site: whose, their days on it and whether they're there today
   // (a supplier and a search, as their Overview list; the status of their documents is in Overview)
   const siteList = (all, col, cell, noun) => {
-    const kind = noun === 'workers' ? null : 'equipment', l = all.filter((x) => !f.sup || x.sup === f.sup);
-    return `<div class="pjp-tools"><div class="pjp-tools-l">${all.length ? supSelect(all) + qBox(`site-${noun}`, `Search by name or ${noun === 'workers' ? 'role' : 'serial number'}`) : ''}</div></div>
+    const kind = noun === 'workers' ? null : noun === 'machines' ? 'equipment' : 'materials', mat = kind === 'materials', l = all.filter((x) => !f.sup || x.sup === f.sup);
+    return `<div class="pjp-tools"><div class="pjp-tools-l">${all.length ? supSelect(all) + qBox(`site-${noun}`, `Search by name or ${noun === 'workers' ? 'role' : noun === 'machines' ? 'serial number' : 'batch'}`) : ''}</div></div>
       <div class="co-card co-tbl-card"><table class="co-tbl pjp-tbl" data-tq-for="site-${noun}"><thead><tr><th style="width:30%">${col}</th><th style="width:26%">Supplier</th><th style="width:14%">Entry date</th><th style="width:14%">End date</th><th class="c" style="width:16%">On site</th></tr></thead><tbody>
-      ${l.length ? l.map((x) => { const d = wkSite(x, kind); return `<tr${itemTr(kind || 'workers', M[kind || 'workers'].indexOf(x), x)}><td>${cell(x)}</td><td><span class="n">${esc(nb(x.sup))}</span></td><td>${esc(d.entry || '—')}</td><td>${esc(d.exit || '—')}</td><td class="c">${siteDotOf(d)}</td></tr>`; }).join('')
-        : `<tr><td colspan="5" class="pjp-none co-tbl-empty">${all.length ? `No ${noun} match that.` : `<b>No ${noun} on this project yet.</b>Your suppliers add theirs.`}</td></tr>`}</tbody></table></div>${all.length ? SITE_LEGEND : ''}`;
+      ${l.length ? l.map((x) => { const d = wkSite(x, kind); return `<tr${itemTr(kind || 'workers', M[kind || 'workers'].indexOf(x), x)}><td>${cell(x)}</td><td><span class="n">${esc(nb(x.sup))}</span></td><td>${esc(d.entry || '—')}</td><td>${esc(d.exit || '—')}</td><td class="c">${siteDotOf(d, mat)}</td></tr>`; }).join('')
+        : `<tr><td colspan="5" class="pjp-none co-tbl-empty">${all.length ? `No ${noun} match that.` : `<b>No ${noun} on this project yet.</b>Your suppliers add theirs.`}</td></tr>`}</tbody></table></div>${all.length ? legendOf(mat) : ''}`;
   };
   const listPanel = (all, label, col, cell, noun) => {
     const l = all.filter(keep).sort(byWorst), kind = noun === 'workers' ? null : noun === 'machines' ? 'equipment' : 'materials';
@@ -768,7 +776,7 @@ html[data-theme="dark"] .pjh-role.is-supplier { background: #2e6e68; color: #ebf
     equipment: () => `${subSeg()}${sub() === 'site' ? teamPanel(TEAM.equipment) : mxPanel(TEAM.equipment)}`,
     // ALMA right under the tabs; the company documents it asks for, then your own for this project
     company: () => `${supDrop()}${compPanel()}${supSection()}`,
-    materials: () => teamPanel(TEAM.materials),
+    materials: () => `${subSeg()}${sub() === 'site' ? teamPanel(TEAM.materials) : mxPanel(TEAM.materials)}`,
   };
   // a worker's consents, as the matrices: of what the project asks of each worker, how many shared and
   // how many downloadable (all green, some amber, none grey); the old picks (share: null) are all on file
@@ -783,7 +791,7 @@ html[data-theme="dark"] .pjh-role.is-supplier { background: #2e6e68; color: #ebf
   // ---- Workers and Equipment: two views, Overview and On site (kept per tab while the page is open) ----
   const SUB = {};
   const sub = () => SUB[tab] || 'overview';
-  const subSeg = () => `<div class="pjp-seg is-sm pjp-sub" role="radiogroup" aria-label="${tab === 'workers' ? 'Workers' : 'Equipment'}">${[['overview', 'Overview'], ['site', 'On site']].map(([k, l]) => `<button type="button" role="radio" aria-checked="${sub() === k}" data-sub="${k}">${l}</button>`).join('')}</div>`;
+  const subSeg = () => `<div class="pjp-seg is-sm pjp-sub" role="radiogroup" aria-label="${({ workers: 'Workers', equipment: 'Equipment', materials: 'Materials' })[tab]}">${[['overview', 'Overview'], ['site', 'On site']].map(([k, l]) => `<button type="button" role="radio" aria-checked="${sub() === k}" data-sub="${k}">${l}</button>`).join('')}</div>`;
   // yours on the project, as Documents has them (js/doc-matrix.js): a column per kind of document, a dot for
   // how it stands, Overall; a row opens what you share of it, as On site does
   const mxPanel = (T) => {
@@ -802,7 +810,7 @@ html[data-theme="dark"] .pjh-role.is-supplier { background: #2e6e68; color: #ebf
         : '<td class="c"><span class="cd-dash" title="Not asked of this one">&mdash;</span></td>')).join('')}<td><span class="co-badge ${ST[r.worst][1]}">${ST[r.worst][0]}</span></td></tr>`;
     }).join('') || `<tr><td colspan="${X.cols.length + 2}" class="pjp-none co-tbl-empty">No ${T.many} with that status.</td></tr>`;
     const legend = [['ok', 'Valid'], ['pend', 'Expiring'], ['warn', 'Needs attention'], ['bad', 'Missing or expired']].map(([c, t]) => `<span><span class="cd-dot is-${c}"></span>${t}</span>`).join('');
-    return `<div class="pjp-tools pjp-tools-stack"><div class="pjp-tools-l">${qBox(`mx-${T.id}`, `Search by name or ${T.kind === 'workers' ? 'role' : 'serial number'}`)}</div>${filterOf(all, `Your ${T.many} by status`, 'mst')}</div>
+    return `<div class="pjp-tools pjp-tools-stack"><div class="pjp-tools-l">${qBox(`mx-${T.id}`, `Search by name or ${T.kind === 'workers' ? 'role' : T.kind === 'equipment' ? 'serial number' : 'batch'}`)}</div>${filterOf(all, `Your ${T.many} by status`, 'mst')}</div>
       <div class="co-card co-tbl-card pjs-mx-wrap"><table class="co-tbl cd-tbl cd-matrix${T.kind === 'workers' ? ' cd-matrix-cats' : ''}" data-tq-for="mx-${T.id}"><thead><tr><th>${One}</th>${X.cols.map((c) => `<th class="c">${c.name}</th>`).join('')}<th>Overall</th></tr></thead><tbody>${rows}</tbody></table></div>
       <p class="cd-legend">${legend}${T.kind === 'workers' ? '<span><span class="cd-dot is-neu"></span>Not uploaded</span>' : ''}<span><span class="cd-dash">&mdash;</span>Not asked of them</span></p>`;
   };
@@ -977,11 +985,14 @@ html[data-theme="dark"] .pjh-role.is-supplier { background: #2e6e68; color: #ebf
   const compDrawer = (d) => ({ name: d.name, code: d.code, own: true, status: d.status, tag: `<span class="co-badge ${C_ST[d.status][1]}">${C_ST[d.status][0]}</span>`, valid: /^\d/.test(d.exp || '') ? d.exp : '',
     note: d.status === 'missing' ? 'Not on file yet. Add it in Documents, Company.' : d.status === 'na' ? 'Marked as not applicable to your company, in Documents.' : '', holder: { name: ME, id: 'me' }, bar: `${ME}, on ${p.name}`, section: d.section,
     factsTitle: 'On this project', facts: [['Project', esc(p.name)], ['Asked for', own ? 'In Documents required, Company' : `By ${esc(nb(p.client))}`], ['Valid', esc(d.status === 'missing' ? 'Not on file' : d.status === 'na' ? 'Not applicable' : d.exp || '—')]] });
+  // by section, as Documents, Company has them (in the catalog's order), each its own table; one search for all
   const compPanel = () => {
     const l = compDocs(); PJD['pj-comp'] = l.map(compDrawer);
+    const order = DM && DM.GROUPS_OF ? DM.GROUPS_OF('company') : [], secs = [...new Set(l.map((d) => d.section))].sort((a, b) => (order.indexOf(a) + 1 || 999) - (order.indexOf(b) + 1 || 999));
+    const tbl = (sec, g) => `<div class="cd-group pjs-cgrp"><div class="co-sub-head cd-group-k"><h3 class="eyebrow">${esc(sec || 'Other')}</h3><span class="co-muted">${l.filter((d) => d.section === sec).length} document${l.filter((d) => d.section === sec).length === 1 ? '' : 's'}</span></div><div class="co-card co-tbl-card"><table class="co-tbl pjp-tbl pjs-tbl" data-paged="pj-comp-${g}" data-tq-for="pj-comp" data-tq-grp><thead><tr><th style="width:52%">Document</th><th style="width:24%">Expiration date</th><th style="width:24%">Status</th></tr></thead><tbody>
+      ${l.map((d, k) => d.section !== sec ? '' : `<tr${docTr('pj-comp', k, d)}><td><span class="n">${esc(d.name)}</span></td><td>${d.exp ? (DM ? DM.expHtml(d.exp) : esc(d.exp)) : '<span class="cd-dash">&mdash;</span>'}</td><td><span class="co-badge ${C_ST[d.status][1]}">${C_ST[d.status][0]}</span></td></tr>`).join('')}</tbody></table></div></div>`;
     return `<section class="pjs-sec"><div class="co-sec-head co-sec-head-stack"><h2 class="co-h-l">Your company&rsquo;s documents</h2><p class="co-muted">${l.length ? 'The company documents required for this project.' : 'This project requires no company documents.'}</p></div>
-      ${l.length ? `${qTools('pj-comp', 'Search documents')}<div class="co-card co-tbl-card"><table class="co-tbl pjp-tbl pjs-tbl" data-paged="pj-comp" data-tq-for="pj-comp"><thead><tr><th style="width:52%">Document</th><th style="width:24%">Expiration date</th><th style="width:24%">Status</th></tr></thead><tbody>
-      ${l.map((d, k) => `<tr${docTr('pj-comp', k, d)}><td><span class="n">${esc(d.name)}</span><span class="d">${esc(d.section)}</span></td><td>${d.exp ? (DM ? DM.expHtml(d.exp) : esc(d.exp)) : '<span class="cd-dash">&mdash;</span>'}</td><td><span class="co-badge ${C_ST[d.status][1]}">${C_ST[d.status][0]}</span></td></tr>`).join('')}</tbody></table></div>` : ''}</section>`;
+      ${l.length ? `${qTools('pj-comp', 'Search documents')}<div class="pjs-cgrps">${secs.map(tbl).join('')}<p class="co-card pjp-none co-tbl-empty pjs-cnone" hidden></p></div>` : ''}</section>`;
   };
   // ALMA, under the cards: drop the project's documents on her and she files each against its row
   const ALMA_FIG = '<span class="alma-comp"><span class="alma-sphere" style="left:0.000%;top:28.230%;width:26.240%;height:25.180%;--i:0;--ox:214.83%;--oy:79.97%;--orbit:21.60s"><span class="alma-radial" style="--rx:-53.00%;--ry:-9.64%;--radial:13.00s"><img class="a" src="images/sphere-01.webp" alt="" draggable="false"><img class="b" src="images/sphere-02.webp" alt="" draggable="false"></span></span><span class="alma-sphere" style="left:19.460%;top:13.680%;width:47.050%;height:45.160%;--i:1;--ox:78.45%;--oy:76.81%;--orbit:50.70s"><span class="alma-radial" style="--rx:-18.02%;--ry:-16.98%;--radial:15.90s"><img class="a" src="images/sphere-03.webp" alt="" draggable="false"><img class="b" src="images/sphere-04.webp" alt="" draggable="false"></span></span><span class="alma-sphere" style="left:49.550%;top:0.000%;width:37.780%;height:36.260%;--i:2;--ox:18.06%;--oy:133.39%;--orbit:36.40s"><span class="alma-radial" style="--rx:12.39%;--ry:-32.35%;--radial:18.80s"><img class="a" src="images/sphere-05.webp" alt="" draggable="false"><img class="b" src="images/sphere-06.webp" alt="" draggable="false"></span></span><span class="alma-sphere" style="left:38.350%;top:1.300%;width:52.940%;height:50.810%;--i:3;--ox:34.04%;--oy:92.63%;--orbit:47.70s"><span class="alma-radial" style="--rx:7.33%;--ry:-19.57%;--radial:21.70s"><img class="a" src="images/sphere-07.webp" alt="" draggable="false"><img class="b" src="images/sphere-08.webp" alt="" draggable="false"></span></span><span class="alma-sphere" style="left:66.410%;top:38.550%;width:28.270%;height:27.140%;--i:4;--ox:-35.51%;--oy:36.17%;--orbit:42.50s"><span class="alma-radial" style="--rx:48.43%;--ry:7.83%;--radial:24.60s"><img class="a" src="images/sphere-09.webp" alt="" draggable="false"><img class="b" src="images/sphere-10.webp" alt="" draggable="false"></span></span><span class="alma-sphere" style="left:22.740%;top:36.380%;width:54.290%;height:52.110%;--i:5;--ox:61.95%;--oy:23.00%;--orbit:53.45s"><span class="alma-radial" style="--rx:-8.10%;--ry:18.30%;--radial:27.50s"><img class="a" src="images/sphere-11.webp" alt="" draggable="false"><img class="b" src="images/sphere-12.webp" alt="" draggable="false"></span></span><span class="alma-sphere" style="left:27.150%;top:51.150%;width:38.910%;height:37.340%;--i:6;--ox:75.10%;--oy:-7.45%;--orbit:46.06s"><span class="alma-radial" style="--rx:-13.29%;--ry:30.43%;--radial:30.40s"><img class="a" src="images/sphere-13.webp" alt="" draggable="false"><img class="b" src="images/sphere-14.webp" alt="" draggable="false"></span></span><span class="alma-sphere" style="left:48.650%;top:69.390%;width:31.890%;height:30.610%;--i:7;--ox:24.21%;--oy:-68.68%;--orbit:32.66s"><span class="alma-radial" style="--rx:9.27%;--ry:42.66%;--radial:33.30s"><img class="a" src="images/sphere-15.webp" alt="" draggable="false"><img class="b" src="images/sphere-16.webp" alt="" draggable="false"></span></span><span class="alma-sphere" style="left:70.820%;top:60.160%;width:29.180%;height:28.010%;--i:8;--ox:-49.51%;--oy:-42.10%;--orbit:27.04s"><span class="alma-radial" style="--rx:35.20%;--ry:32.57%;--radial:36.20s"><img class="a" src="images/sphere-17.webp" alt="" draggable="false"><img class="b" src="images/sphere-18.webp" alt="" draggable="false"></span></span></span>';
@@ -1058,6 +1069,9 @@ html[data-theme="dark"] .pjh-role.is-supplier { background: #2e6e68; color: #ebf
 .pjs-all { margin-top: 0.75rem; font-size: 0.875rem; }
 .pjs-grp { margin: 2rem 0 0.75rem; }
 .pjs-grp-first { margin-top: 0; }
+.pjs-cgrps { display: flex; flex-direction: column; gap: 1.5rem; }
+.pjs-cgrp .cd-group-k { align-items: baseline; margin-bottom: 0.5rem; }
+.pjs-cgrp .cd-group-k .co-muted { font-size: 0.875rem; }
 .pjs-tools { display: flex; margin: 0 0 0.875rem; }
 .pjs-q { flex: 0 1 20rem; }
 /* sortable heads: css/esg.css .cd-sort */
@@ -1157,50 +1171,95 @@ table[data-tq-for] th.c .cd-sort { justify-content: center; }
         ${fact('Workers', String(nW), nW ? 'On this project' : 'None on it yet')}
       </dl>`;
 
-    // the matrix: this supplier, then the ones they brought in; the worst status in each area
+    // the tabs, as the project's own: Overview (where they stand, by area), Company documents, the suppliers
+    // they brought in, and their workers, equipment and materials, each with Overview and On site
     const cell = (x, a) => areaCell(x, a);
     const rows = [s].concat(subs).map((x) => `<tr${x === s ? ' class="is-cur"' : ` class="is-link" tabindex="0" role="link" data-sup-id="${esc(x.id)}" aria-label="Open ${esc(x.name)}"`}><td><span class="n">${esc(nb(x.name))}</span><span class="d">${x === s ? esc(x.work) : `Their supplier &middot; ${esc(x.work)}`}</span></td>${AREAS.map(([a]) => cell(x, a)).join('')}<td class="o">${badge(x.st)}</td></tr>`).join('');
     const legend = [['ok', 'All valid'], ['pend', 'Expiring'], ['bad', 'Missing or expired']].map(([c, l]) => `<span><span class="cd-dot is-${c}"></span>${l}</span>`).join('');
-    const matrix = `<section class="pjs-sec"><div class="co-sec-head co-sec-head-stack"><h2 class="co-h-l">Their documents on this project</h2><p class="co-muted">${subs.length ? `What ${esc(nb(s.name))} and the ${pl(subs.length, 'supplier', 'suppliers')} they brought in provided for ${esc(p.name)}, by area.` : `What ${esc(nb(s.name))} provided for ${esc(p.name)}, by area.`}</p></div>
+    const matrix = () => `<section class="pjs-sec"><div class="co-sec-head co-sec-head-stack"><h2 class="co-h-l">Their documents on this project</h2><p class="co-muted">${subs.length ? `What ${esc(nb(s.name))} and the ${pl(subs.length, 'supplier', 'suppliers')} they brought in provided for ${esc(p.name)}, by area.` : `What ${esc(nb(s.name))} provided for ${esc(p.name)}, by area.`}</p></div>
       <div class="co-card co-tbl-card pjs-mx-wrap"><table class="co-tbl pjs-mx" data-unpaged><thead><tr><th>Supplier</th>${AREAS.map(([, l]) => `<th class="c">${l}</th>`).join('')}<th class="o">Overall</th></tr></thead><tbody>${rows}</tbody></table></div>
       <p class="cd-legend">${legend}<span><span class="cd-dash">&mdash;</span>Not asked for, or none on this project</span></p></section>`;
 
-    // their documents, a section per area: the company's and the project's as documents; workers,
-    // equipment and products & materials a row each (a worker to their page on this project), then
-    // what's asked of all of them at once
     const docRows = (l0, of, id) => { const l = l0.slice().sort((a, b) => DOC_RANK[b.status] - DOC_RANK[a.status]); PJD[id] = l.map((d) => drawerDoc(d, s)); return `${qTools(id, 'Search documents')}<div class="co-card co-tbl-card"><table class="co-tbl pjp-tbl pjs-tbl" data-tq-for="${id}"><thead><tr><th style="width:${of ? 34 : 52}%">Document</th>${of ? '<th style="width:30%">For</th>' : ''}<th style="width:${of ? 18 : 24}%">Expiration date</th><th style="width:${of ? 18 : 24}%">Status</th></tr></thead><tbody>
       ${l.map((d, k) => `<tr${docTr(id, k, d)}><td><span class="n">${esc(d.name)}</span><span class="d">${esc(d.code)}</span></td>${of ? `<td><span class="n">${esc(d.of)}</span><span class="d">${esc(d.ofSub || '')}</span></td>` : ''}<td>${d.exp ? (DM ? DM.expHtml(d.exp) : esc(d.exp)) : '<span class="cd-dash">&mdash;</span>'}</td><td><span class="co-badge ${DOC_ST[d.status][1]}">${DOC_ST[d.status][0]}</span></td></tr>`).join('')}</tbody></table></div>`; };
     const sec = (h, lead, inner) => `<section class="pjs-sec"><div class="co-sec-head co-sec-head-stack"><h2 class="co-h-l">${h}</h2><p class="co-muted">${lead}</p></div>${inner}</section>`;
     const none = (t) => `<div class="co-card co-tbl-card"><table class="co-tbl pjp-tbl pjs-tbl"><tbody><tr><td class="pjp-none co-tbl-empty">${t}</td></tr></tbody></table></div>`;
     const valid = (x) => { const l = x.docs || []; return l.length ? `${l.filter((d) => !DOC_RANK[d.status]).length} of ${l.length}` : '&mdash;'; };
     const ofArea = (a) => docs.filter((d) => d.area === a);
-    const ITEMS = [['workers', 'Workers', M.workers, 'Worker', (w) => w.role, 'worker', 'workers'], ['equipment', 'Equipment', M.equipment, 'Machine', (m) => m.ref, 'machine', 'machines'], ['materials', 'Products &amp; materials', M.materials, 'Product or material', (m) => m.ref, 'product or material', 'products or materials']];
-    const itemSec = ([a, h, all, col, sub, one, many]) => {
-      if (!reqIn(a).length) return '';
-      const l = all.map((x, k) => ({ x, k })).filter(({ x }) => x.sup === s.name).sort((u, v) => byWorst(u.x, v.x));
-      const group = ofArea(a).filter((d) => /^All their /.test(d.of));
-      const kind = a === 'workers' ? null : a;
-      // workers: on site today (as the suppliers' dots), and their entry and end dates
-      const stays = a === 'materials';
-      const site = (x) => { const d = wkSite(x, kind); return `<td class="c">${siteDotOf(d, stays)}</td><td>${esc(d.entry || '—')}</td>${stays ? '' : `<td>${esc(d.exit || '—')}</td>`}`; };
-      const head = stays ? `<th style="width:30%">${col}</th><th class="c" style="width:12%">On site</th><th style="width:16%">Entry date</th><th style="width:14%">Documents valid</th><th style="width:28%">Status</th>`
-        : `<th style="width:24%">${col}</th><th class="c" style="width:10%">On site</th><th style="width:13%">Entry date</th><th style="width:13%">End date</th><th style="width:12%">Documents valid</th><th style="width:28%">Status</th>`;
-      const rows = l.length ? `${qTools(`sp-${a}`, `Search by name or ${a === 'workers' ? 'role' : a === 'equipment' ? 'serial number' : 'batch'}`)}<div class="co-card co-tbl-card"><table class="co-tbl pjp-tbl pjs-tbl pjs-wk" data-tq-for="sp-${a}"><thead><tr>${head}</tr></thead><tbody>
-        ${l.map(({ x, k }) => `<tr${itemTr(a, k, x)}><td><span class="n">${esc(x.name)}</span><span class="d">${esc(sub(x) || '')}</span></td>${site(x)}<td>${valid(x)}</td><td>${badge(x.st, x.why)}</td></tr>`).join('')}</tbody></table></div>${legendOf(stays)}`
-        : none(`${esc(nb(s.name))} has no ${many} on this project.`);
-      const lead = l.length ? `${pl(l.length, one, many)} on ${esc(p.name)}, the ones to chase first.` : `None on ${esc(p.name)} yet.`;
-      return sec(h, lead, rows + (group.length ? `<div class="co-sub-head pjs-grp"><h3 class="eyebrow">For all their ${a === 'materials' ? 'products and materials' : a}</h3></div>${docRows(group, false, `sp-${a}-all`)}` : ''));
+    const secOfCode = (c) => (CAT[c] && CAT[c].section ? CAT[c].section.en : '');
+
+    // Company documents: theirs by section, as Documents has them (and ours above); then theirs for this project
+    const compTab = () => {
+      const l = ofArea('company').slice().sort((a, b) => DOC_RANK[b.status] - DOC_RANK[a.status]).map((d) => Object.assign({ section: secOfCode(d.code) }, d));
+      PJD['sp-comp'] = l.map((d) => drawerDoc(d, s));
+      const order = DM && DM.GROUPS_OF ? DM.GROUPS_OF('company') : [], secs = [...new Set(l.map((d) => d.section))].sort((a, b) => (order.indexOf(a) + 1 || 999) - (order.indexOf(b) + 1 || 999));
+      const grp = (sc, g) => { const n = l.filter((d) => d.section === sc).length; return `<div class="cd-group pjs-cgrp"><div class="co-sub-head cd-group-k"><h3 class="eyebrow">${esc(sc || 'Other')}</h3><span class="co-muted">${n} document${n === 1 ? '' : 's'}</span></div><div class="co-card co-tbl-card"><table class="co-tbl pjp-tbl pjs-tbl" data-paged="sp-comp-${g}" data-tq-for="sp-comp" data-tq-grp><thead><tr><th style="width:52%">Document</th><th style="width:24%">Expiration date</th><th style="width:24%">Status</th></tr></thead><tbody>
+        ${l.map((d, k) => d.section !== sc ? '' : `<tr${docTr('sp-comp', k, d)}><td><span class="n">${esc(d.name)}</span><span class="d">${esc(d.code)}</span></td><td>${d.exp ? (DM ? DM.expHtml(d.exp) : esc(d.exp)) : '<span class="cd-dash">&mdash;</span>'}</td><td><span class="co-badge ${DOC_ST[d.status][1]}">${DOC_ST[d.status][0]}</span></td></tr>`).join('')}</tbody></table></div></div>`; };
+      const comp = `<section class="pjs-sec"><div class="co-sec-head co-sec-head-stack"><h2 class="co-h-l">Their company&rsquo;s documents</h2><p class="co-muted">${reqIn('company').length ? (l.length ? `The company documents ${esc(p.name)} asks of them, the ones to chase first.` : 'Nothing on file yet.') : 'This project asks for no company documents.'}</p></div>
+        ${l.length ? `${qTools('sp-comp', 'Search documents')}<div class="pjs-cgrps">${secs.map(grp).join('')}<p class="co-card pjp-none co-tbl-empty pjs-cnone" hidden></p></div>` : ''}</section>`;
+      const pj = ofArea('project');
+      return comp + (reqIn('project').length ? sec('Their documents for this project', pj.length ? `What ${esc(p.name)} asks of them for the works itself, the ones to chase first.` : 'Nothing on file yet.', pj.length ? docRows(pj, false, 'sp-project') : none('Nothing on file yet.')) : '');
     };
-    const docSec = (a, h, of) => { const l = ofArea(a); return reqIn(a).length ? sec(h, l.length ? `${pl(l.length, 'document')} for ${esc(p.name)}, the ones to chase first.` : 'Nothing on file yet.', l.length ? docRows(l, false, `sp-${a}`) : none('Nothing on file yet.')) : ''; };
-    const table = docSec('company', 'Company documents') + ITEMS.map(itemSec).join('') + docSec('project', 'Project documents');
+
     // the suppliers they brought in to this project: each to its own page on it
-    const siteDot = siteDotOf;
-    const invited = `<section class="pjs-sec"><div class="co-sec-head co-sec-head-stack"><h2 class="co-h-l">Suppliers they brought in</h2><p class="co-muted">${subs.length ? `${pl(subs.length, 'supplier')} ${esc(nb(s.name))} brought in to ${esc(p.name)}.` : `${esc(nb(s.name))} hasn&rsquo;t brought in any suppliers to this project.`}</p></div>
+    const supsTab = () => `<section class="pjs-sec"><div class="co-sec-head co-sec-head-stack"><h2 class="co-h-l">Suppliers they brought in</h2><p class="co-muted">${subs.length ? `${pl(subs.length, 'supplier')} ${esc(nb(s.name))} brought in to ${esc(p.name)}.` : `${esc(nb(s.name))} hasn&rsquo;t brought in any suppliers to this project.`}</p></div>
       ${subs.length ? `${qTools('sp-subs', 'Search by name or work')}<div class="co-card co-tbl-card"><table class="co-tbl pjp-tbl pjs-sups" data-tq-for="sp-subs"><thead><tr><th style="width:32%">Supplier</th><th class="c" style="width:12%">On site</th><th class="c" style="width:16%">Entry date</th><th class="c" style="width:16%">End date</th><th class="c" style="width:24%">Status</th></tr></thead><tbody>
-      ${subs.sort(byWorst).map((x) => `<tr class="is-link" tabindex="0" role="link" data-sup-id="${esc(x.id)}" aria-label="Open ${esc(x.name)}"><td><span class="n">${esc(nb(x.name))}</span><span class="d">${esc(x.work)}</span></td><td class="c">${siteDot(x)}</td><td class="c">${esc(x.entry || '—')}</td><td class="c">${esc(x.exit || '—')}</td><td class="c">${badge(x.st, x.why)}</td></tr>`).join('')}</tbody></table></div>
+      ${subs.slice().sort(byWorst).map((x) => `<tr class="is-link" tabindex="0" role="link" data-sup-id="${esc(x.id)}" aria-label="Open ${esc(x.name)}"><td><span class="n">${esc(nb(x.name))}</span><span class="d">${esc(x.work)}</span></td><td class="c">${siteDotOf(x)}</td><td class="c">${esc(x.entry || '—')}</td><td class="c">${esc(x.exit || '—')}</td><td class="c">${badge(x.st, x.why)}</td></tr>`).join('')}</tbody></table></div>
       ${SITE_LEGEND}` : ''}</section>`;
-    body.innerHTML = matrix + invited + table;
-    applySort(body); applyTQ(body);
+
+    // Workers, Equipment, Materials: theirs, then those of the suppliers they brought in (and theirs, all the way down)
+    const below = []; for (let q = subs.slice(); q.length;) { const x = q.shift(); if (below.includes(x) || x === s) continue; below.push(x); q.push(...M.sups.filter((y) => y.by === x.name)); }
+    const belowNames = below.map((x) => x.name);
+    const ITEMS = {
+      workers: { area: 'workers', mx: 'workers', all: M.workers, col: 'Worker', sub: (w) => w.role, one: 'worker', many: 'workers', noun: 'workers', plural: 'Workers' },
+      equipment: { area: 'equipment', mx: 'equipment', all: M.equipment, col: 'Machine', sub: (m) => m.ref, one: 'machine', many: 'machines', noun: 'machines', plural: 'Equipment' },
+      materials: { area: 'materials', mx: 'products', all: M.materials, col: 'Material', sub: (m) => m.ref, one: 'material', many: 'materials', noun: 'materials', plural: 'Materials' },
+    };
+    const theirs = (I) => I.all.map((x, k) => ({ x, k })).filter(({ x }) => x.sup === s.name);
+    const cellOf = (I, x) => (x2) => `<span class="n">${esc(x2.name)}</span><span class="d">${esc(I.sub(x2) || '')}</span>`;
+    // Overview: theirs as a matrix, a column per kind of document (as Documents has them), a dot for the worst of it
+    const itemMx = (I) => {
+      const l = theirs(I);
+      if (!l.length) return none(`${esc(nb(s.name))} has no ${I.many} on this project.`);
+      const codes = reqOf(I.area, true), X = window.CMDocMatrix && window.CMDocMatrix.group ? window.CMDocMatrix.group(I.mx, codes.map((c) => ({ code: c, name: docName(c), section: secOfCode(c) }))) : [];
+      const all = l.map((o) => Object.assign({ st: o.x.st }, o)), shown = all.filter((o) => f.mst === 'all' || o.st === f.mst);
+      const dot = (x, c) => {
+        const ds = (x.docs || []).filter((d) => c.codes.includes(d.code));
+        if (!ds.length) return '<td class="c"><span class="cd-dash" title="Not asked of this one">&mdash;</span></td>';
+        const w = Math.max(...ds.map((d) => DOC_RANK[d.status])), tip = ds.map((d) => `${esc(d.name)}: ${DOC_ST[d.status][0]}`).join(' &middot; ');
+        return `<td class="c"><span class="cd-dot is-${DOC_TONE[w]}" title="${tip}"></span><span class="sr-only">${c.name}: ${tip}</span></td>`;
+      };
+      const rowsH = shown.map(({ x, k }) => `<tr${itemTr(I.area, k, x)}><td><span class="n">${esc(x.name)}</span><span class="d">${esc(I.sub(x) || '')}</span></td>${X.map((c) => dot(x, c)).join('')}<td>${badge(x.st, x.why)}</td></tr>`).join('')
+        || `<tr><td colspan="${X.length + 2}" class="pjp-none co-tbl-empty">No ${I.many} with that status.</td></tr>`;
+      const lg = [['ok', 'Valid'], ['pend', 'Expiring'], ['bad', 'Missing or expired']].map(([c, t]) => `<span><span class="cd-dot is-${c}"></span>${t}</span>`).join('');
+      return `<div class="pjp-tools pjp-tools-stack"><div class="pjp-tools-l">${qBox(`sp-mx-${I.area}`, `Search by name or ${I.area === 'workers' ? 'role' : I.area === 'equipment' ? 'serial number' : 'batch'}`)}</div>${filterOf(all, `Their ${I.many} by status`, 'mst')}</div>
+        <div class="co-card co-tbl-card pjs-mx-wrap"><table class="co-tbl cd-tbl cd-matrix${I.area === 'workers' ? ' cd-matrix-cats' : ''}" data-tq-for="sp-mx-${I.area}"><thead><tr><th>${I.col}</th>${X.map((c) => `<th class="c">${c.name}</th>`).join('')}<th>Overall</th></tr></thead><tbody>${rowsH}</tbody></table></div>
+        <p class="cd-legend">${lg}<span><span class="cd-dash">&mdash;</span>Not asked of them</span></p>`;
+    };
+    // On site: theirs, their days on it and whether they're there today, and how their documents stand
+    const itemSite = (I) => {
+      const l = theirs(I).sort((u, v) => byWorst(u.x, v.x)), kind = I.area === 'workers' ? null : I.area, stays = I.area === 'materials';
+      if (!l.length) return none(`${esc(nb(s.name))} has no ${I.many} on this project.`);
+      const site = (x) => { const d = wkSite(x, kind); return `<td class="c">${siteDotOf(d, stays)}</td><td>${esc(d.entry || '—')}</td>${stays ? '' : `<td>${esc(d.exit || '—')}</td>`}`; };
+      const head = stays ? `<th style="width:30%">${I.col}</th><th class="c" style="width:12%">On site</th><th style="width:16%">Entry date</th><th style="width:14%">Documents valid</th><th style="width:28%">Status</th>`
+        : `<th style="width:24%">${I.col}</th><th class="c" style="width:10%">On site</th><th style="width:13%">Entry date</th><th style="width:13%">End date</th><th style="width:12%">Documents valid</th><th style="width:28%">Status</th>`;
+      return `${qTools(`sp-${I.area}`, `Search by name or ${I.area === 'workers' ? 'role' : I.area === 'equipment' ? 'serial number' : 'batch'}`)}<div class="co-card co-tbl-card"><table class="co-tbl pjp-tbl pjs-tbl pjs-wk" data-tq-for="sp-${I.area}"><thead><tr>${head}</tr></thead><tbody>
+        ${l.map(({ x, k }) => `<tr${itemTr(I.area, k, x)}><td><span class="n">${esc(x.name)}</span><span class="d">${esc(I.sub(x) || '')}</span></td>${site(x)}<td>${valid(x)}</td><td>${badge(x.st, x.why)}</td></tr>`).join('')}</tbody></table></div>${legendOf(stays)}`;
+    };
+    const itemTab = (key) => {
+      const I = ITEMS[key], theirSubs = I.all.filter((x) => belowNames.includes(x.sup)), Their = `Their ${I.many === 'machines' ? 'equipment' : I.many}`;
+      const forAll = ofArea(I.area).filter((d) => /^All their /.test(d.of));
+      const subsHead = `<div class="co-sub-head pjs-grp"><h3 class="eyebrow">Their suppliers&rsquo; ${I.many === 'machines' ? 'equipment' : I.many}</h3></div>`;
+      if (!reqIn(I.area).length) return none(`${esc(p.name)} asks nothing of ${I.many}.`);
+      return `${subSeg()}${sub() === 'site'
+        ? `<div class="co-sub-head pjs-grp pjs-grp-first"><h3 class="eyebrow">${Their}</h3></div>${itemSite(I)}${below.length ? subsHead + siteList(theirSubs, I.col, cellOf(I), I.noun) : ''}`
+        : `<div class="co-sub-head pjs-grp pjs-grp-first"><h3 class="eyebrow">${Their}</h3></div>${itemMx(I)}${forAll.length ? `<div class="co-sub-head pjs-grp"><h3 class="eyebrow">For all their ${I.area === 'materials' ? 'products and materials' : I.area}</h3></div>${docRows(forAll, false, `sp-${I.area}-all`)}` : ''}${below.length ? subsHead + listPanel(theirSubs, I.plural, I.col, cellOf(I), I.noun) : ''}`}`;
+    };
+    SPP = {
+      tabs: () => [['overview', 'Overview'], ['company', 'Company documents', ofArea('company').length], ['suppliers', 'Suppliers', subs.length], ['workers', 'Workers', theirs(ITEMS.workers).length], ['equipment', 'Equipment', theirs(ITEMS.equipment).length], ['materials', 'Materials', theirs(ITEMS.materials).length]],
+      overview: matrix, company: compTab, suppliers: supsTab, workers: () => itemTab('workers'), equipment: () => itemTab('equipment'), materials: () => itemTab('materials'),
+    };
+    go(tabFromHash());
   };
 
   // ==== one worker on your project (project.html?id=&wk=): who they are, and their documents on it ====
@@ -1229,11 +1288,11 @@ table[data-tq-for] th.c .cd-sort { justify-content: center; }
     body.innerHTML = `<section class="pjs-sec"><div class="co-sec-head co-sec-head-stack"><h2 class="co-h-l">Their documents on this project</h2><p class="co-muted">${docs.length ? `What ${esc(p.name)} asks of each worker, the ones to chase first.` : `${esc(p.name)} asks nothing of each worker. Change that in <a class="co-link" href="project.html?id=${encodeURIComponent(p.id)}#required">Documents required</a>.`}</p></div>
       ${docs.length ? `${qTools('wk-docs', 'Search documents')}<div class="co-card co-tbl-card"><table class="co-tbl pjp-tbl pjs-tbl" data-tq-for="wk-docs"><thead><tr><th style="width:52%">Document</th><th style="width:24%">Expiration date</th><th style="width:24%">Status</th></tr></thead><tbody>
       ${docs.map((d, k) => `<tr${docTr('wk-docs', k, d)}><td><span class="n">${esc(d.name)}</span><span class="d">${esc(d.code)}</span></td><td>${d.exp ? (DM ? DM.expHtml(d.exp) : esc(d.exp)) : '<span class="cd-dash">&mdash;</span>'}</td><td><span class="co-badge ${DOC_ST[d.status][1]}">${DOC_ST[d.status][0]}</span></td></tr>`).join('')}</tbody></table></div>` : ''}</section>`;
-    applySort(body); applyTQ(body);
+    applySort(body); applyTQ(body); applyGrps(body);
   };
 
   // ---- painting ----
-  const panel = () => (own ? OWNER : SUPPLIER)[tab]();
+  const panel = () => (SPP || (own ? OWNER : SUPPLIER))[tab]();
   let reqPick = null;
   const paint = (focus) => {
     // editing the project: only its documents required, with their own tabs (an area each), in place of the project's
@@ -1246,7 +1305,7 @@ table[data-tq-for] th.c .cd-sort { justify-content: center; }
         const changed = [...c].sort().join() !== was; t.textContent = changed ? `${pl(c.length, 'document')} asked for, from ${REQ.length}. Save to apply it to the project.` : 'No changes yet.';
       } });
     }
-    applySort(body); applyTQ(body);
+    applySort(body); applyTQ(body); applyGrps(body);
     if (focus) { const b = body.querySelector(focus); if (b) b.focus({ preventScroll: true }); }
   };
   const go = (k, focus) => {
@@ -1781,7 +1840,7 @@ table[data-tq-for] th.c .cd-sort { justify-content: center; }
       save(); close(); paint(); toast(`Sharing ${on.length} of ${all.length} documents for this one.`);
     }
   });
-  addEventListener('hashchange', () => { if (!curSup && !curWk && tabFromHash() !== tab) go(tabFromHash()); });
+  addEventListener('hashchange', () => { if (!curWk && tabFromHash() !== tab) go(tabFromHash()); });
 
   if (own) { M = ownerModel(); applyReq(); supCss(); }
   // one of your suppliers on it: their page on this project

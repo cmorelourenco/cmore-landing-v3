@@ -1,8 +1,8 @@
-/* The Workers and Equipment matrices of Documents (js/company-details.js, matrix()), for other pages:
+/* The Workers, Equipment and Products matrices of Documents (js/company-details.js, matrix()), for other pages:
    one row per worker or machine, one column per category of their documents, a dot for the worst
    status of what is asked of them in it (a dash where nothing is), and Overall. Worked out as Documents
    works them out (js/doc-model.js), so a project's matrix (js/project.js) agrees with Documents.
-   window.CMDocMatrix.of('workers' | 'equipment') -> { cols: [{ cat, name }], row(i) -> { cells: [{ st, tip } | null], worst } } | null
+   window.CMDocMatrix.of('workers' | 'equipment' | 'products') -> { cols: [{ cat, name }], row(i) -> { cells: [{ st, tip } | null], worst } } | null
    TONE: a status's dot (is-ok, is-pend, …). */
 (() => {
   const M = window.DOC_MODEL; if (!M) return;
@@ -20,6 +20,10 @@
   const EQ_CATS = [['conformity', 'Conformity'], ['documentation', 'Documentation'], ['inspections', 'Inspections'], ['maintenance', 'Maintenance'], ['calibration', 'Calibration'], ['specific', 'Specific equipment'], ['insurance', 'Insurance']];
   const EQ_SEC = Object.fromEntries(EQ_CATS.map(([k, l]) => [l, k]));
   const eqCatOf = (d) => EQ_SEC[secOf(d)] || 'specific';
+  // a product's or material's (only the categories it has documents in)
+  const PR_CATS = [['technical', 'Technical'], ['compliance', 'Compliance'], ['food', 'Food'], ['traceability', 'Traceability'], ['environment', 'Environment']];
+  const PR_SEC = Object.fromEntries(PR_CATS.map(([k, l]) => [l, k]));
+  const prCatOf = (d) => PR_SEC[secOf(d)] || 'compliance';
 
   // a worker's ID document and their optional ones (as Documents has them: on file or not)
   const idSt = (i) => {
@@ -54,7 +58,8 @@
       const all = [{ code: 'ID', name: 'Identity document', isId: true }, ...cols, ...(M.saveExtra ? Object.keys(EXTRA).map((code) => ({ code, name: EXTRA[code][0], isX: true })) : [])];
       cols = WK_CATS.filter(([k]) => k !== 'other' && (k !== 'coverage' || COVER_DOCS().length))
         .map(([k, l]) => ({ cat: k, name: l, docs: all.filter((d) => catOf(d) === k).sort((x, y) => (LEAD.includes(y.code) ? 1 : 0) - (LEAD.includes(x.code) ? 1 : 0)) }));
-    } else cols = EQ_CATS.map(([k, l]) => ({ cat: k, name: l, docs: cols.filter((d) => eqCatOf(d) === k) }));
+    } else if (key === 'products') cols = PR_CATS.map(([k, l]) => ({ cat: k, name: l, docs: cols.filter((d) => prCatOf(d) === k) })).filter((c) => c.docs.length);
+    else cols = EQ_CATS.map(([k, l]) => ({ cat: k, name: l, docs: cols.filter((d) => eqCatOf(d) === k) }));
     const docSt = (d, i) => { if (d.isId) return idSt(i); if (d.isX) return extraSt(d.code, i); const r = d.roster.find((x) => x.i === i); return r ? r.status : null; };
     const cell = (c, i) => {
       if (people && c.cat === 'coverage') return coverOf(i);
@@ -67,5 +72,11 @@
     return { cols: cols.map(({ cat, name }) => ({ cat, name })), row };
   };
 
-  window.CMDocMatrix = { of, TONE, STATUS };
+  // any documents ({ code, name, section }) under the same columns, the ones with something in them (a
+  // supplier's workers, machines or materials on a project: js/project.js)
+  const CATS = { workers: WK_CATS.filter(([k]) => k !== 'other'), equipment: EQ_CATS, products: PR_CATS };
+  const catKey = (key, d) => (key === 'workers' ? catOf(d) : key === 'products' ? prCatOf(d) : eqCatOf(d));
+  const group = (key, docs) => (CATS[key] || []).map(([k, l]) => ({ cat: k, name: l, codes: docs.filter((d) => catKey(key, d) === k).map((d) => d.code) })).filter((c) => c.codes.length);
+
+  window.CMDocMatrix = { of, group, TONE, STATUS };
 })();
