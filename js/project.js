@@ -49,9 +49,13 @@
 .pjp-seg button span { font-size: 0.75rem; color: var(--color-ink-subtle); font-variant-numeric: tabular-nums; }
 .pjp-seg button:focus-visible { outline: 2px solid var(--color-graphite); outline-offset: 1px; }
 .pjp-seg.is-sm { margin: 0; }
+.pjp-seg.is-sm.pjp-sub { margin: 0 0 1.5rem; }
 .pjp-seg.is-sm button { height: 2rem; padding: 0 0.75rem; font-size: 0.8125rem; }
 .pjp-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1rem; margin: 0 0 1rem; }
 .pjp-tools-l { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+/* filters on two rows: the supplier and the search, then the status tabs */
+.pjp-tools.pjp-tools-stack { flex-direction: column; align-items: flex-start; }
+.pjp-tools-stack > .pjp-tools-l { width: 100%; }
 .pjp-sel { height: 2.5rem; padding: 0 2.25rem 0 0.875rem; border: 1px solid var(--color-line); border-radius: 0.625rem; font: inherit; font-size: 0.875rem; color: var(--color-ink); appearance: none; -webkit-appearance: none; cursor: pointer;
   background: var(--color-surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236e6e6a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 0.75rem center / 0.875rem; }
 .pjp-sel:focus-visible { outline: 2px solid var(--color-graphite); outline-offset: 1px; }
@@ -264,17 +268,17 @@ html[data-theme="dark"] .pjh-role.is-supplier { background: #2e6e68; color: #ebf
 .co-k.is-zero .co-k-n { color: var(--color-sand-400); }
 .pjo-sec .co-sub-head-top { margin-bottom: 1.25rem; }
 .pjo-sec + .pjo-sec { margin-top: 3.5rem; }
-/* ALMA under the overview's cards, on her side (as on Documents) */
-.pjo-drop { margin: 1.5rem 0 3rem; }
 .co-drop.co-drop-h { height: auto; flex-direction: row; align-items: center; justify-content: flex-start; text-align: left; gap: 1.5rem; padding: 1.25rem 1.75rem; border-radius: 1.25rem; }
 .co-drop-h .alma-media { position: relative; left: auto; top: auto; translate: none; flex: none; width: 6.5rem; max-width: none; margin: 0 2.25rem 0 0.5rem; }
 .co-drop-h.has-file .alma-media { transform: none; }
 .co-drop-w { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
 .co-drop-h .co-drop-t { font-size: 1.25rem; }
 .co-drop-h .co-drop-acts { flex-direction: row; margin: 0 0 0 auto; }
-/* a client's project: your documents for it, ALMA above them (between the cards and the notes) */
-.pjs-mine { margin: 3rem 0; }
-.pjs-mine .pjo-drop { margin: 0 0 1.5rem; }
+/* the Company documents tab: ALMA right under the tabs, over the tables she files into */
+.pjo-drop { margin: 0 0 2.5rem; }
+/* its two tables, the company's documents and your own for this project (both views) */
+.pjs-sec + .pjs-sec { margin-top: 3rem; }
+.pjs-sec .co-sec-head { margin-bottom: 1.25rem; }
 @media (max-width: 72rem) { .pjo-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 40rem) { .pjh-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem 1.25rem; } .pjo-kpis { grid-template-columns: minmax(0, 1fr); } .co-k-n { font-size: 2.5rem; } }
 @media (max-width: 60rem) { .pjp-grid { grid-template-columns: minmax(0, 1fr); } }
@@ -471,7 +475,7 @@ html[data-theme="dark"] .pjh-role.is-supplier { background: #2e6e68; color: #ebf
   const tabFromHash = () => (location.hash || '').slice(1);
   // editing: Edit project is open (the head's fields, and under them the documents required, in place of the tabs)
   let tab = '', M = null, editing = false;
-  const f = { st: 'all', sup: '' };
+  const f = { st: 'all', sup: '', mst: 'all' };
 
   const PJ_ME = (() => { try { return (JSON.parse(sessionStorage.getItem('cm-person') || 'null') || {}).name || ''; } catch (e) { return ''; } })();
   const initials = (n) => String(n || '?').split(/\s+/).filter(Boolean).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
@@ -628,9 +632,10 @@ html[data-theme="dark"] .pjh-role.is-supplier { background: #2e6e68; color: #ebf
   const segOf = () => `<div class="pjp-seg" role="tablist" aria-label="${own ? 'Project' : 'Your part of the project'}">${TABS().map(([k, l, n]) => `<button type="button" role="tab" id="pjp-t-${k}" aria-controls="pjp-panel" aria-selected="${k === tab}" tabindex="${k === tab ? 0 : -1}" data-tab="${k}">${l}${n != null ? ` <span>${n}</span>` : ''}</button>`).join('')}</div>`;
 
   // a status filter over a list, with each status's count (only the ones there are)
-  const filterOf = (l, label) => {
+  // (key: which filter it sets, f.st by default; f.mst for your own workers' and machines' matrix)
+  const filterOf = (l, label, key = 'st') => {
     const t = tally(l), opts = [['all', 'All', l.length]].concat(ORDER.filter((k) => t[k]).map((k) => [k, ST[k][0], t[k]]));
-    return `<div class="pjp-seg is-sm" role="radiogroup" aria-label="${label}">${opts.map(([k, lb, n]) => `<button type="button" role="radio" aria-checked="${f.st === k}" data-st="${k}">${lb} <span>${n}</span></button>`).join('')}</div>`;
+    return `<div class="pjp-seg is-sm" role="radiogroup" aria-label="${label}">${opts.map(([k, lb, n]) => `<button type="button" role="radio" aria-checked="${f[key] === k}" data-${key}="${k}">${lb} <span>${n}</span></button>`).join('')}</div>`;
   };
   const supSelect = (l) => {
     const names = [...new Set(l.map((x) => x.sup))].sort((a, b) => (a.includes('(you)') ? -1 : b.includes('(you)') ? 1 : a.localeCompare(b)));
@@ -663,19 +668,18 @@ html[data-theme="dark"] .pjh-role.is-supplier { background: #2e6e68; color: #ebf
       const stat = (cls, n, label) => `<div class="pjd-stat${cls}"><b>${n}</b><span>${label}</span></div>`;
       return `${kBand(need)}
         <div class="pjo-kpis" role="list">${parts.map(kCard).join('')}</div>
-        ${almaDrop()}
         <section class="pjo-sec"><div class="co-sub-head co-sub-head-top"><h3 class="eyebrow">Needs attention</h3></div>
           <div class="co-sec-head co-sec-head-stack"><h2 class="co-h-l">What&rsquo;s holding the project up</h2><p class="co-muted">${issues.length ? `${pl(issues.length, 'supplier, worker, machine or material', 'suppliers, workers, machines and materials')} not in order yet, the most urgent first.` : 'Every supplier, worker, machine and material on this project is in order.'}</p></div>
           ${issues.length ? `${qTools('ov-issues', 'Search by name or supplier')}<div class="co-card co-tbl-card"><table class="co-tbl pjp-tbl" data-paged="pjo-attention" data-tq-for="ov-issues"><thead><tr><th style="width:30%">Name</th><th style="width:14%">Type</th><th style="width:22%">Supplier</th><th style="width:34%">Status</th></tr></thead><tbody>
             ${issues.map((i) => `<tr class="is-link" tabindex="0" role="link" ${i.k === 'suppliers' ? `data-sup-id="${esc(i.id)}" aria-label="Open ${esc(i.name)}"` : (() => { const k = M[i.k].findIndex((x) => x.name === i.name && x.sup === i.sup); return k >= 0 && (M[i.k][k].docs || []).length ? `data-pjit="${i.k}:${k}" aria-label="Open ${esc(i.name)}&rsquo;s documents"` : `data-open-tab="${i.k}" data-open-sup="${esc(i.sup)}" aria-label="${esc(i.name)}: see it in ${KIND[i.k][0]}"`; })()}><td><span class="n">${esc(nb(i.name))}</span><span class="d">${esc(sub(i) || '')}</span></td><td>${KIND[i.k][3]}</td><td><span class="n">${esc(nb(i.k === 'suppliers' ? (i.by || 'You') : i.sup))}</span>${i.k === 'suppliers' ? `<span class="d">${i.by ? 'Brought them in' : 'Your supplier'}</span>` : ''}</td><td>${badge(i.st, i.why)}</td></tr>`).join('')}
           </tbody></table></div>` : ''}</section>
-        ${projMatrix(M.sups.slice().sort(byWorst))}
-        <section class="pjo-sec"><div class="co-sub-head co-sub-head-top"><h3 class="eyebrow">Your company</h3></div>
-          <div class="co-sec-head co-sec-head-stack"><h2 class="co-h-l">Your documents for this project</h2><p class="co-muted">What every works has, wherever it is: the contract, the handover of the site, the permit and the safety plan.</p></div>
-          <div id="pjo-mine">${mineTable()}</div></section>`;
+        ${projMatrix(M.sups.slice().sort(byWorst))}`;
     },
-    // your own company's documents that it asks for
-    company: () => compPanel(),
+    // ALMA right under the tabs (she files what is dropped on her against its row below); your own company's
+    // documents that it asks for; then your own for this project (the four every works has)
+    company: () => `${almaDrop()}${compPanel()}
+      <section class="pjs-sec"><div class="co-sec-head co-sec-head-stack"><h2 class="co-h-l">Your documents for this project</h2><p class="co-muted">What every works has, wherever it is: the contract, the handover of the site, the permit and the safety plan.</p></div>
+        <div id="pjo-mine">${mineTable()}</div></section>`,
     suppliers: () => {
       const l = M.sups.filter(keep).sort(byWorst);
       return `<div class="pjp-tools"><div class="pjp-tools-l">${qBox('tab-sups', 'Search by name or work')}${filterOf(M.sups, 'Suppliers by status')}</div><button type="button" class="pj-add" data-add="suppliers">${PLUS}Add suppliers</button></div>
@@ -685,10 +689,13 @@ html[data-theme="dark"] .pjh-role.is-supplier { background: #2e6e68; color: #ebf
         ${SITE_LEGEND}`;
     },
     // yours, as on a client's project (Add workers, Consents, Sharing, Mark as off site); then your suppliers'
-    workers: () => `<div class="co-sub-head pjs-grp pjs-grp-first"><h3 class="eyebrow">Your workers</h3></div>${teamPanel(TEAM.workers)}
-      <div class="co-sub-head pjs-grp"><h3 class="eyebrow">Your suppliers&rsquo; workers</h3></div>${listPanel(M.workers.filter((w) => !w.own), 'Workers', 'Worker', (w) => `<span class="n">${esc(w.name)}</span><span class="d">${esc(w.role)}</span>`, 'workers')}`,
-    equipment: () => `<div class="co-sub-head pjs-grp pjs-grp-first"><h3 class="eyebrow">Your equipment</h3></div>${teamPanel(TEAM.equipment)}
-      <div class="co-sub-head pjs-grp"><h3 class="eyebrow">Your suppliers&rsquo; equipment</h3></div>${listPanel(M.equipment.filter((m) => !m.own), 'Equipment', 'Machine', (m) => `<span class="n">${esc(m.name)}</span><span class="d">${esc(m.ref)}</span>`, 'machines')}`,
+    // Overview: yours as Documents has them (the matrix), then your suppliers'; On site: yours on it (dates, consents, off site)
+    workers: () => `${subSeg()}${sub() === 'site' ? `<div class="co-sub-head pjs-grp pjs-grp-first"><h3 class="eyebrow">Your workers</h3></div>${teamPanel(TEAM.workers)}
+      <div class="co-sub-head pjs-grp"><h3 class="eyebrow">Your suppliers&rsquo; workers</h3></div>${siteList(M.workers.filter((w) => !w.own), 'Worker', (w) => `<span class="n">${esc(w.name)}</span><span class="d">${esc(w.role)}</span>`, 'workers')}` : `<div class="co-sub-head pjs-grp pjs-grp-first"><h3 class="eyebrow">Your workers</h3></div>${mxPanel(TEAM.workers)}
+      <div class="co-sub-head pjs-grp"><h3 class="eyebrow">Your suppliers&rsquo; workers</h3></div>${listPanel(M.workers.filter((w) => !w.own), 'Workers', 'Worker', (w) => `<span class="n">${esc(w.name)}</span><span class="d">${esc(w.role)}</span>`, 'workers')}`}`,
+    equipment: () => `${subSeg()}${sub() === 'site' ? `<div class="co-sub-head pjs-grp pjs-grp-first"><h3 class="eyebrow">Your equipment</h3></div>${teamPanel(TEAM.equipment)}
+      <div class="co-sub-head pjs-grp"><h3 class="eyebrow">Your suppliers&rsquo; equipment</h3></div>${siteList(M.equipment.filter((m) => !m.own), 'Machine', (m) => `<span class="n">${esc(m.name)}</span><span class="d">${esc(m.ref)}</span>`, 'machines')}` : `<div class="co-sub-head pjs-grp pjs-grp-first"><h3 class="eyebrow">Your equipment</h3></div>${mxPanel(TEAM.equipment)}
+      <div class="co-sub-head pjs-grp"><h3 class="eyebrow">Your suppliers&rsquo; equipment</h3></div>${listPanel(M.equipment.filter((m) => !m.own), 'Equipment', 'Machine', (m) => `<span class="n">${esc(m.name)}</span><span class="d">${esc(m.ref)}</span>`, 'machines')}`}`,
     materials: () => `<div class="co-sub-head pjs-grp pjs-grp-first"><h3 class="eyebrow">Your materials</h3></div>${teamPanel(TEAM.materials)}
       <div class="co-sub-head pjs-grp"><h3 class="eyebrow">Your suppliers&rsquo; materials</h3></div>${listPanel(M.materials.filter((m) => !m.own), 'Materials', 'Material', (m) => `<span class="n">${esc(m.name)}</span><span class="d">${esc(m.ref)}</span>`, 'materials')}`,
     // what every supplier on it must have, in Edit project (not a tab): changed here, every status on the project follows.
@@ -706,9 +713,18 @@ html[data-theme="dark"] .pjh-role.is-supplier { background: #2e6e68; color: #ebf
         <div class="pjp-exp">${EXP.map(([t, d]) => `<section class="pjp-card"><h3>${t}<span class="co-badge b-neu">Coming soon</span></h3><p>${d}</p><button type="button" class="btn btn-quiet btn-sm" disabled>Export</button></section>`).join('')}</div>`;
     },
   };
+  // your suppliers' workers or machines on site: whose, their days on it and whether they're there today
+  // (a supplier and a search, as their Overview list; the status of their documents is in Overview)
+  const siteList = (all, col, cell, noun) => {
+    const kind = noun === 'workers' ? null : 'equipment', l = all.filter((x) => !f.sup || x.sup === f.sup);
+    return `<div class="pjp-tools"><div class="pjp-tools-l">${all.length ? supSelect(all) + qBox(`site-${noun}`, `Search by name or ${noun === 'workers' ? 'role' : 'serial number'}`) : ''}</div></div>
+      <div class="co-card co-tbl-card"><table class="co-tbl pjp-tbl" data-tq-for="site-${noun}"><thead><tr><th style="width:30%">${col}</th><th style="width:26%">Supplier</th><th style="width:14%">Entry date</th><th style="width:14%">End date</th><th class="c" style="width:16%">On site</th></tr></thead><tbody>
+      ${l.length ? l.map((x) => { const d = wkSite(x, kind); return `<tr${itemTr(kind || 'workers', M[kind || 'workers'].indexOf(x), x)}><td>${cell(x)}</td><td><span class="n">${esc(nb(x.sup))}</span></td><td>${esc(d.entry || '—')}</td><td>${esc(d.exit || '—')}</td><td class="c">${siteDotOf(d)}</td></tr>`; }).join('')
+        : `<tr><td colspan="5" class="pjp-none co-tbl-empty">${all.length ? `No ${noun} match that.` : `<b>No ${noun} on this project yet.</b>Your suppliers add theirs.`}</td></tr>`}</tbody></table></div>${all.length ? SITE_LEGEND : ''}`;
+  };
   const listPanel = (all, label, col, cell, noun) => {
     const l = all.filter(keep).sort(byWorst), kind = noun === 'workers' ? null : noun === 'machines' ? 'equipment' : 'materials';
-    return `<div class="pjp-tools"><div class="pjp-tools-l">${all.length ? qBox(`tab-${noun}`, `Search by name or ${noun === 'workers' ? 'role' : noun === 'machines' ? 'serial number' : 'batch'}`) : ''}${filterOf(all, `${label} by status`)}${all.length ? supSelect(all) : ''}</div></div>
+    return `<div class="pjp-tools pjp-tools-stack"><div class="pjp-tools-l">${all.length ? supSelect(all) + qBox(`tab-${noun}`, `Search by name or ${noun === 'workers' ? 'role' : noun === 'machines' ? 'serial number' : 'batch'}`) : ''}</div>${filterOf(all, `${label} by status`)}</div>
       <div class="co-card co-tbl-card"><table class="co-tbl pjp-tbl" data-tq-for="tab-${noun}"><thead><tr><th style="width:30%">${col}</th><th style="width:26%">Supplier</th><th class="c" style="width:12%">On site</th><th style="width:32%">Status</th></tr></thead><tbody>
       ${l.length ? l.map((x) => `<tr${itemTr(kind || 'workers', M[kind || 'workers'].indexOf(x), x)}><td>${cell(x)}</td><td><span class="n">${esc(nb(x.sup))}</span></td><td class="c">${siteDotOf(wkSite(x, kind), kind === 'materials')}</td><td>${badge(x.st, x.why)}</td></tr>`).join('')
         : `<tr><td colspan="4" class="pjp-none co-tbl-empty">${all.length ? `No ${noun} match that.` : `<b>No ${noun} on this project yet.</b>Your suppliers add theirs and choose which of their documents you see.`}</td></tr>`}</tbody></table></div>${all.length ? legendOf(kind === 'materials') : ''}`;
@@ -736,7 +752,6 @@ html[data-theme="dark"] .pjh-role.is-supplier { background: #2e6e68; color: #ebf
       return `${p.isNotified && empty ? `<p class="pjp-note is-new">${BELL}<span><b>${esc(nb(p.client))} added you to this project.</b> Add the suppliers, workers, machines and materials you&rsquo;re bringing, and choose the documents they see for each.</span></p>` : ''}
         ${kBand(need)}
         <div class="pjo-kpis" role="list">${parts.map(kCard).join('')}</div>
-        ${supSection()}
         <div class="pjp-grid"><div class="pjp-col">
           <section class="pjp-card"><h3>What you see of this project</h3><p>The project&rsquo;s ID and name, the client, the region and who invited you, as above. ${esc(nb(p.client))} shares only this with its suppliers. The rest of the project, its other suppliers and their teams, stay theirs.</p></section>
         </div><div class="pjp-col">
@@ -748,9 +763,11 @@ html[data-theme="dark"] .pjh-role.is-supplier { background: #2e6e68; color: #ebf
       <div class="co-card co-tbl-card"><table class="co-tbl pjp-tbl"><thead><tr><th style="width:24%">Supplier</th><th style="width:30%">Their work</th><th style="width:12%">Entry date</th><th style="width:12%">End date</th><th style="width:12%">Status</th><th style="width:10%" aria-label="Remove"></th></tr></thead><tbody>
       ${team.subs.length ? team.subs.map((s, k) => `<tr><td><span class="n">${esc(nb(s.name))}</span><span class="d">${esc(s.city || '')}</span></td><td class="pjp-work"><select class="pjp-in" data-work="${k}" aria-label="${esc(s.name)}: type of work">${s.work ? '' : '<option value="" selected>Choose the type of work</option>'}${PJ.WORK_TYPES.map((t) => `<option${t === s.work ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select><input class="pjp-in" data-detail="${k}" value="${esc(s.detail || '')}" placeholder="${s.work === 'Other' ? 'Say what they’ll do' : 'Add details (optional)'}" aria-label="${esc(s.name)}: details of the work" autocomplete="off"></td><td class="pjp-dt">${esc(s.entry || p.start || '—')}</td><td class="pjp-dt">${esc(s.exit || p.deadline || '—')}</td><td><span class="co-badge b-info">Notified</span><span class="d">On ${esc(s.on)}</span></td><td class="pjp-x"><button type="button" class="link-btn" data-rm="subs:${k}">Remove</button></td></tr>`).join('')
         : '<tr><td colspan="6" class="pjp-none co-tbl-empty"><b>None of your suppliers on it yet.</b>Add one and they&rsquo;re notified, with what you need them to do.</td></tr>'}</tbody></table></div>`,
-    workers: () => teamPanel(TEAM.workers),
-    equipment: () => teamPanel(TEAM.equipment),
-    company: () => compPanel(),
+    // Overview: yours on it as Documents has them (the matrix); On site: dates, consents, off site
+    workers: () => `${subSeg()}${sub() === 'site' ? teamPanel(TEAM.workers) : mxPanel(TEAM.workers)}`,
+    equipment: () => `${subSeg()}${sub() === 'site' ? teamPanel(TEAM.equipment) : mxPanel(TEAM.equipment)}`,
+    // ALMA right under the tabs; the company documents it asks for, then your own for this project
+    company: () => `${supDrop()}${compPanel()}${supSection()}`,
     materials: () => teamPanel(TEAM.materials),
   };
   // a worker's consents, as the matrices: of what the project asks of each worker, how many shared and
@@ -763,6 +780,32 @@ html[data-theme="dark"] .pjh-role.is-supplier { background: #2e6e68; color: #ebf
     return `<td class="c" data-sort="${n}"><span class="cd-dot ${tone}" aria-hidden="true"></span><span class="d">${n} of ${codes.length}</span></td>`;
   };
   const CONSENT_LEGEND = '<p class="cd-legend"><span><span class="cd-dot is-ok"></span>All asked for</span><span><span class="cd-dot is-pend"></span>Some</span><span><span class="cd-dot is-none"></span>None</span></p>';
+  // ---- Workers and Equipment: two views, Overview and On site (kept per tab while the page is open) ----
+  const SUB = {};
+  const sub = () => SUB[tab] || 'overview';
+  const subSeg = () => `<div class="pjp-seg is-sm pjp-sub" role="radiogroup" aria-label="${tab === 'workers' ? 'Workers' : 'Equipment'}">${[['overview', 'Overview'], ['site', 'On site']].map(([k, l]) => `<button type="button" role="radio" aria-checked="${sub() === k}" data-sub="${k}">${l}</button>`).join('')}</div>`;
+  // yours on the project, as Documents has them (js/doc-matrix.js): a column per kind of document, a dot for
+  // how it stands, Overall; a row opens what you share of it, as On site does
+  const mxPanel = (T) => {
+    const X = window.CMDocMatrix && window.CMDocMatrix.of(T.kind), l = team[T.key], One = T.one.charAt(0).toUpperCase() + T.one.slice(1);
+    if (!l.length) return `<div class="co-card co-tbl-card"><table class="co-tbl pjp-tbl"><tbody><tr><td class="pjp-none co-tbl-empty"><b>No ${T.many} on it yet.</b>Add them in On site, and choose what ${esc(nb(p.client))} sees of each.</td></tr></tbody></table></div>`;
+    if (!X) return '';
+    const { TONE, STATUS: ST } = window.CMDocMatrix;
+    // each one's Overall as the lists' statuses, by its colour (red or needs attention: needs attention; amber:
+    // expiring soon; else in order), for the filter
+    const all = l.map((x, k) => { const r = X.row(x.i), t = TONE[r.worst]; return { x, k, r, st: t === 'pend' ? 'soon' : t === 'warn' || t === 'bad' ? 'miss' : 'ok' }; });
+    const shown = all.filter((o) => f.mst === 'all' || o.st === f.mst);
+    const rows = shown.map(({ x, k, r }) => {
+      const [n, s] = nameOf(T.kind, x.i);
+      return `<tr class="is-link${x.off ? ' is-off' : ''}" tabindex="0" role="button" data-tmit="${T.id}:${k}" aria-label="Open ${esc(plain(n))}&rsquo;s documents"><td><span class="n">${n}</span><span class="d">${x.off ? `Off site since ${esc(x.off)}` : s}</span></td>${r.cells.map((c, j) => (c
+        ? `<td class="c"><span class="cd-dot is-${TONE[c.st]}" title="${c.tip}"></span><span class="sr-only">${X.cols[j].name}: ${c.tip}</span></td>`
+        : '<td class="c"><span class="cd-dash" title="Not asked of this one">&mdash;</span></td>')).join('')}<td><span class="co-badge ${ST[r.worst][1]}">${ST[r.worst][0]}</span></td></tr>`;
+    }).join('') || `<tr><td colspan="${X.cols.length + 2}" class="pjp-none co-tbl-empty">No ${T.many} with that status.</td></tr>`;
+    const legend = [['ok', 'Valid'], ['pend', 'Expiring'], ['warn', 'Needs attention'], ['bad', 'Missing or expired']].map(([c, t]) => `<span><span class="cd-dot is-${c}"></span>${t}</span>`).join('');
+    return `<div class="pjp-tools pjp-tools-stack"><div class="pjp-tools-l">${qBox(`mx-${T.id}`, `Search by name or ${T.kind === 'workers' ? 'role' : 'serial number'}`)}</div>${filterOf(all, `Your ${T.many} by status`, 'mst')}</div>
+      <div class="co-card co-tbl-card pjs-mx-wrap"><table class="co-tbl cd-tbl cd-matrix${T.kind === 'workers' ? ' cd-matrix-cats' : ''}" data-tq-for="mx-${T.id}"><thead><tr><th>${One}</th>${X.cols.map((c) => `<th class="c">${c.name}</th>`).join('')}<th>Overall</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <p class="cd-legend">${legend}${T.kind === 'workers' ? '<span><span class="cd-dot is-neu"></span>Not uploaded</span>' : ''}<span><span class="cd-dash">&mdash;</span>Not asked of them</span></p>`;
+  };
   const teamPanel = (T) => {
     const l = team[T.key], One = T.one.charAt(0).toUpperCase() + T.one.slice(1);
     return `<p class="pjp-note">${EYE}<span>Seen by ${seenBy}. For each ${T.one}, only the documents you consent to share, and to download.</span></p>
@@ -988,13 +1031,13 @@ html[data-theme="dark"] .pjh-role.is-supplier { background: #2e6e68; color: #ebf
   const supSection = () => {
     const l = supMine(); if (!l.length) return '';
     const on = l.filter((d) => d.status !== 'missing').length;
-    return `<section class="pjo-sec pjs-mine"><div class="co-sub-head co-sub-head-top"><h3 class="eyebrow">Your company</h3></div>
-      <div class="co-sec-head co-sec-head-stack"><h2 class="co-h-l">Your documents for this project</h2><p class="co-muted">What ${esc(nb(p.client))} asks of you for ${esc(p.name)} itself: ${on} of ${l.length} on file. Only ${esc(nb(p.client))} sees them.</p></div>
-      ${supUp() ? `<div class="co-drop co-drop-h pjo-drop pjs-drop" id="pjs-drop" role="button" tabindex="0" aria-label="Drop your documents for this project on ALMA, or press to browse">
-        <span class="alma-media" aria-hidden="true">${ALMA_FIG}</span>
-        <span class="co-drop-w"><span class="eyebrow">ALMA</span><span class="co-drop-t">Drop your documents for this project on me.</span><span class="co-muted co-drop-s">The subcontract, the site activity declaration, the safety plan adherence, the RAMS, the insurance. I read each one, check it and file it below. <a href="#" data-pjs-browse>Or browse on your device</a></span></span></div>` : ''}
+    return `<section class="pjs-sec"><div class="co-sec-head co-sec-head-stack"><h2 class="co-h-l">Your documents for this project</h2><p class="co-muted">What ${esc(nb(p.client))} asks of you for ${esc(p.name)} itself: ${on} of ${l.length} on file. Only ${esc(nb(p.client))} sees them.</p></div>
       <div id="pjs-mine">${supMineTable()}</div></section>`;
   };
+  // ALMA for your documents for this project, under the Company documents tab's tabs (only when it asks for some)
+  const supDrop = () => (supUp() && supMine().length ? `<div class="co-drop co-drop-h pjo-drop pjs-drop" id="pjs-drop" role="button" tabindex="0" aria-label="Drop your documents for this project on ALMA, or press to browse">
+        <span class="alma-media" aria-hidden="true">${ALMA_FIG}</span>
+        <span class="co-drop-w"><span class="eyebrow">ALMA</span><span class="co-drop-t">Drop your documents for this project on me.</span><span class="co-muted co-drop-s">The subcontract, the site activity declaration, the safety plan adherence, the RAMS, the insurance. I read each one, check it and file it below. <a href="#" data-pjs-browse>Or browse on your device</a></span></span></div>` : '');
   // ALMA's drawer, with the files dropped (or none: it asks for them); the table follows what she filed
   const supOpen = (files) => { if (!supUp()) return; window.CMUpload.open(`pj:${p.id}`, { files: files ? [...files] : [], onSaved: () => { paint(); } }); };
   const supCss = () => {
@@ -1208,7 +1251,7 @@ table[data-tq-for] th.c .cd-sort { justify-content: center; }
   };
   const go = (k, focus) => {
     const keys = TABS().map((t) => t[0]); if (!keys.includes(k)) k = keys[0];
-    if (k !== tab) { f.st = 'all'; f.sup = ''; }
+    if (k !== tab) { f.st = 'all'; f.sup = ''; f.mst = 'all'; }
     tab = k; history.replaceState(null, '', `${location.pathname}${location.search}${k === keys[0] ? '' : '#' + k}`);
     paint(focus);
   };
@@ -1649,6 +1692,8 @@ table[data-tq-for] th.c .cd-sort { justify-content: center; }
     // Documents required isn't a tab any more: it's in Edit project
     if (e.target.closest('[data-tab="required"]')) { editHead(); const r = body.querySelector('#pjp-panel'); if (r) r.scrollIntoView({ behavior: 'smooth' }); return; }
     const t = e.target.closest('[data-tab]'); if (t) { go(t.dataset.tab, `[data-tab="${t.dataset.tab}"][role="tab"]`); if (t.closest('#pjp-panel')) scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    const sb = e.target.closest('[data-sub]'); if (sb) { SUB[tab] = sb.dataset.sub; paint(`[data-sub="${sb.dataset.sub}"]`); return; }
+    const ms = e.target.closest('[data-mst]'); if (ms) { f.mst = ms.dataset.mst; paint(`[data-mst="${f.mst}"]`); return; }
     const s = e.target.closest('[data-st]'); if (s) { f.st = s.dataset.st; paint(`[data-st="${f.st}"]`); return; }
     const a = e.target.closest('[data-add]'); if (a) { consentWas = {}; supWas = {}; openPick(a.dataset.add); return; }
     const sh = e.target.closest('[data-share]'); if (sh) { const [key, k] = sh.dataset.share.split(':'); openShare(key, +k); return; }
