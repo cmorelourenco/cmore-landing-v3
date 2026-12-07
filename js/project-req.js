@@ -63,10 +63,9 @@
   const persona = document.documentElement.dataset.persona;
   const KEY = 'cm-pj-req' + ({ beatriz: '-beatriz', walmart: '-walmart', ajlee: '-ajlee' }[persona] || '');
   const saved = () => { try { return JSON.parse(sessionStorage.getItem(KEY) || '{}') || {}; } catch (e) { return {}; } };
-  // (all: the reference project, FC-2026-100, asks for every document there is; every: the supplier
-  // reference project, ME-2026-150, too, without making anything valid)
+  // (all: the reference project, FC-2026-100, asks for every document there is)
   const everything = (country) => catalog(country).flatMap((a) => a.docs.map((d) => d.code));
-  const reqOf = (p) => { const s = saved()[p.id]; return s || p.req || (p.all || p.every ? everything(p.country || 'Portugal') : defaults(p.country || 'Portugal', true)); };
+  const reqOf = (p) => { const s = saved()[p.id]; return s || p.req || (p.all ? everything(p.country || 'Portugal') : defaults(p.country || 'Portugal', true)); };
   const save = (id, codes) => { const s = saved(); s[id] = codes; try { sessionStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} };
   // presets: sets of documents saved by name, to pick on the next project instead of ticking them again
   // (per company, as the rest: [{ name, codes }])
