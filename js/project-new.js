@@ -290,7 +290,7 @@ select.np-in { appearance: none; padding-right: 2.25rem; cursor: pointer;
   const paint = (focus) => {
     box.innerHTML = f.step === 1 ? step1() : f.step === 2 ? stepDocs() : step2();
     // the documents: the picker draws itself, and keeps what's ticked as it changes
-    if (f.step === 2 && window.CMProjectReq) window.CMProjectReq.picker(box.querySelector('#np-req'), { country: f.country, selected: f.req, onChange: (c) => { f.req = c; } });
+    if (f.step === 2 && window.CMProjectReq) window.CMProjectReq.picker(box.querySelector('#np-req'), { country: f.country, selected: f.req, mem: f, onChange: (c) => { f.req = c; } });
     if (focus) { const el = box.querySelector(focus); if (el) el.focus({ preventScroll: true }); }
   };
   const paintMenu = () => { const m = box.querySelector('#np-menu'), q = box.querySelector('#np-q'); if (!m) return; m.hidden = !f.open; m.innerHTML = f.open ? menu() : ''; q.setAttribute('aria-expanded', String(f.open)); };

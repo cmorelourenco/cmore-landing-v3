@@ -1298,7 +1298,7 @@ table[data-tq-for] th.c .cd-sort { justify-content: center; }
     body.innerHTML = editing ? `<div id="pjp-panel" class="pjp-editing">${OWNER.required()}</div>` : `${segOf()}<div id="pjp-panel">${panel()}</div>`;
     if (editing && RQ) {
       const was = [...REQ].sort().join();
-      reqPick = RQ.picker(body.querySelector('#pjp-req'), { country: p.country || 'Portugal', selected: REQ.slice(), onChange: (c) => {
+      reqPick = RQ.picker(body.querySelector('#pjp-req'), { country: p.country || 'Portugal', selected: REQ.slice(), id: p.id, onChange: (c) => {
         const t = body.querySelector('[data-req-said]'); if (!t) return;
         const changed = [...c].sort().join() !== was; t.textContent = changed ? `${pl(c.length, 'document')} asked for, from ${REQ.length}. Save to apply it to the project.` : 'No changes yet.';
       } });

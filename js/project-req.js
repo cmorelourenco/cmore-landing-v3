@@ -4,7 +4,7 @@
    the project's country; what the law asks for (mandatory, or when it applies) ticked to begin with.
    The list drives the project's matrices and every status in it (js/project.js).
    window.CMProjectReq: AREAS, catalog(country), defaults(country), reqOf(project), save(id, codes),
-   picker(element, { country, selected, onChange }) -> { get() }: with a row of presets (sets of documents saved by
+   picker(element, { country, selected, onChange, id, mem }) -> { get() } (id: the project's, for the PJ-03 template upload; mem: an object to keep it in instead, for a new project): with a row of presets (sets of documents saved by
    name, 'cm-pj-presets…', to pick on the next project instead of ticking them again).
    Kept for the tab, per company ('cm-pj-req…'); a project started here keeps its own in its record. */
 (() => {
@@ -63,9 +63,10 @@
   const persona = document.documentElement.dataset.persona;
   const KEY = 'cm-pj-req' + ({ beatriz: '-beatriz', walmart: '-walmart', ajlee: '-ajlee' }[persona] || '');
   const saved = () => { try { return JSON.parse(sessionStorage.getItem(KEY) || '{}') || {}; } catch (e) { return {}; } };
-  // (all: the reference project, FC-2026-100, asks for every document there is)
+  // (all: the reference project, FC-2026-100, asks for every document there is; every: the supplier
+  // reference project, ME-2026-150, too, without making anything valid)
   const everything = (country) => catalog(country).flatMap((a) => a.docs.map((d) => d.code));
-  const reqOf = (p) => { const s = saved()[p.id]; return s || p.req || (p.all ? everything(p.country || 'Portugal') : defaults(p.country || 'Portugal', true)); };
+  const reqOf = (p) => { const s = saved()[p.id]; return s || p.req || (p.all || p.every ? everything(p.country || 'Portugal') : defaults(p.country || 'Portugal', true)); };
   const save = (id, codes) => { const s = saved(); s[id] = codes; try { sessionStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} };
   // presets: sets of documents saved by name, to pick on the next project instead of ticking them again
   // (per company, as the rest: [{ name, codes }])
@@ -116,6 +117,12 @@
 .prq-pre select:focus-visible { outline: 2px solid var(--color-graphite); outline-offset: 1px; }
 .prq-pre .prq-pre-acts { display: inline-flex; align-items: center; gap: 0.75rem; margin-left: auto; }
 .prq-pre .prq-pre-msg { flex-basis: 100%; margin: 0; font-size: 0.8125rem; color: var(--color-ink-subtle); }
+.prq-tpl.d { display: block; margin: 0.375rem 0 0 1.8125rem; font-size: 0.75rem; color: var(--color-ink-subtle); }
+.prq-req-tpl { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 0.5rem; }
+.prq-tpl.d b { font-weight: 500; color: var(--color-ink); }
+.prq-tpl-b { display: inline-flex; align-items: center; gap: 0.3125rem; height: 2rem; padding: 0 0.625rem; border: 1px solid var(--color-line); border-radius: 0.5rem; background: var(--color-surface); font: inherit; font-size: 0.8125rem; font-weight: 500; color: var(--color-ink); white-space: nowrap; cursor: pointer; }
+.prq-tpl-b:hover { border-color: var(--color-ink-subtle); background: var(--color-off-white); }
+.prq-tpl-b svg { width: 0.9375rem; height: 0.9375rem; color: var(--color-ink-subtle); }
 .prq-none { padding: 2rem 1rem; text-align: center; font-size: 0.875rem; color: var(--color-ink-subtle); }
 `;
   document.head.appendChild(css);
@@ -145,6 +152,23 @@
     delDlg.hidden = false; document.documentElement.classList.add('dlg-open');
     setTimeout(() => delDlg.querySelector('.btn[data-prq-dx]').focus(), 30);
   };
+  // ---- the safety plan adherence declaration (PJ-03) is the owner's own form: they upload their template
+  // here, and their suppliers download it from the project, sign it and give it back on ALMA. Kept per
+  // project (sessionStorage cm-pj-tpl: { <project id>: { name, at } }); the file itself in js/doc-files.js
+  // ('pjtpl:<project id>'). Prototype: nothing is sent to the suppliers.
+  const TPL = 'PJ-03', TKEY = KEY.replace('cm-pj-req', 'cm-pj-tpl');
+  const tpls = () => { try { return JSON.parse(sessionStorage.getItem(TKEY) || '{}') || {}; } catch (e) { return {}; } };
+  const tplOf = (pid, mem) => (mem ? mem.tpl || null : (pid && tpls()[pid]) || null);
+  const tplSave = (pid, file, mem) => {
+    if (mem) { mem.tpl = { name: file.name, at: Date.now() }; return; }
+    const t = tpls(); t[pid] = { name: file.name, at: Date.now() };
+    try { sessionStorage.setItem(TKEY, JSON.stringify(t)); } catch (e) {}
+    if (window.CMFiles) window.CMFiles.put('pjtpl:' + pid, file);
+  };
+  const UP_I = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5"/></svg>';
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const tplNote = (t) => { const d = t && new Date(t.at); return `<span class="prq-tpl d">${t ? `Your template: <b>${esc(t.name)}</b> &middot; uploaded ${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}` : 'Your own form: upload your template. Your suppliers download it, sign it and give it back.'}</span>`; };
+  const tplBtn = (t) => `<button type="button" class="prq-tpl-b" data-prq-tpl>${UP_I}<span>${t ? 'Replace template' : 'Upload template'}</span></button>`;
   const picker = (el, o) => {
     const cat = catalog(o.country), on = new Set(o.selected || defaults(o.country));
     let area = cat[0].area, q = '';
@@ -178,7 +202,7 @@
         <div class="prq-search"><input class="prq-q" type="search" placeholder="Search documents" aria-label="Search documents" value="${esc(q)}" data-prq-q></div>
         <div class="prq-bar"><span><b>${on.size}</b> of ${all.length} documents asked for &middot; ${nIn(A.docs)} of ${A.docs.length} in ${A.label}</span><span class="prq-acts"><button type="button" class="link-btn" data-prq-every>Select all in ${A.label}</button><button type="button" class="link-btn" data-prq-clear>Clear ${A.label}</button><button type="button" class="link-btn" data-prq-law>Only what the law asks</button></span></div>
         ${A.docs.length ? A.sections.map((s, k) => `<div class="prq-sec" data-prq-s="${k}"><div class="co-sub-head prq-sec-h"><label><input type="checkbox" data-prq-sec="${k}" aria-label="All of ${esc(s.name)}"><h3 class="eyebrow">${esc(s.name)}</h3></label><span class="co-muted" data-prq-n="${k}"></span></div>
-          <div class="co-card co-tbl-card"><table class="co-tbl prq-tbl" data-paged="prq-${A.area}-${k}"><thead><tr><th>Document name</th><th style="width:25%">For</th><th style="width:25%">Requirement</th></tr></thead><tbody>${s.docs.map((d) => `<tr data-text="${esc(fold(en(d.name) + ' ' + d.code + ' ' + s.name))}"><td><label class="prq-doc"><input type="checkbox" data-prq-doc="${esc(d.code)}"${on.has(d.code) ? ' checked' : ''}><span class="t"><span class="n">${esc(en(d.name))}</span><span class="d">${esc(d.code)}</span></span></label></td><td>${LEVEL[d.level] || ''}</td><td>${REQ[d.requirement] || ''}</td></tr>`).join('')}</tbody></table></div></div>`).join('')
+          <div class="co-card co-tbl-card"><table class="co-tbl prq-tbl" data-paged="prq-${A.area}-${k}"><thead><tr><th>Document name</th><th style="width:25%">For</th><th style="width:25%">Requirement</th></tr></thead><tbody>${s.docs.map((d) => `<tr data-text="${esc(fold(en(d.name) + ' ' + d.code + ' ' + s.name))}"><td><label class="prq-doc"><input type="checkbox" data-prq-doc="${esc(d.code)}"${on.has(d.code) ? ' checked' : ''}><span class="t"><span class="n">${esc(en(d.name))}</span><span class="d">${esc(d.code)}</span></span></label>${d.code === TPL && (o.id || o.mem) ? tplNote(tplOf(o.id, o.mem)) : ''}</td><td>${LEVEL[d.level] || ''}</td><td>${d.code === TPL && (o.id || o.mem) ? `<span class="prq-req-tpl">${REQ[d.requirement] || ''}${tplBtn(tplOf(o.id, o.mem))}</span>` : REQ[d.requirement] || ''}</td></tr>`).join('')}</tbody></table></div></div>`).join('')
           : `<p class="prq-none">No ${A.label.toLowerCase()} documents apply in ${esc(o.country)}.</p>`}</div>`;
       sync(); filter();
       if (focus) { const b = el.querySelector(focus); if (b) b.focus({ preventScroll: true }); }
@@ -201,6 +225,11 @@
       el.querySelectorAll('.prq-sec').forEach((s) => { let any = false; s.querySelectorAll('tbody tr').forEach((tr) => { tr.hidden = !!t && !tr.dataset.text.includes(t); any = any || !tr.hidden; }); s.hidden = !any; });
     };
     el.addEventListener('click', (e) => {
+      if (e.target.closest('[data-prq-tpl]')) {
+        const inp = Object.assign(document.createElement('input'), { type: 'file', accept: '.pdf,.doc,.docx,application/pdf' });
+        inp.addEventListener('change', () => { const f = inp.files && inp.files[0]; if (!f) return; tplSave(o.id, f, o.mem); paint('[data-prq-tpl]'); });
+        inp.click(); return;
+      }
       if (e.target.closest('[data-prq-pre-save]')) { naming = true; paintPre('[data-prq-pre-name]'); return; }
       if (e.target.closest('[data-prq-pre-no]')) { naming = false; paintPre(); return; }
       if (e.target.closest('[data-prq-pre-ok]')) { savePre(); return; }
@@ -220,7 +249,7 @@
       if (e.target.closest('[data-prq-law]')) { on.clear(); defaults(o.country).forEach((c) => on.add(c)); paint('[data-prq-law]'); }
     });
     // a click anywhere on a document's row ticks it
-    el.addEventListener('click', (e) => { const tr = e.target.closest('.prq-tbl tbody tr'); if (!tr || e.target.closest('label, input')) return; const b = tr.querySelector('[data-prq-doc]'); if (b) { b.checked = !b.checked; b.dispatchEvent(new Event('change', { bubbles: true })); } });
+    el.addEventListener('click', (e) => { const tr = e.target.closest('.prq-tbl tbody tr'); if (!tr || e.target.closest('label, input, button')) return; const b = tr.querySelector('[data-prq-doc]'); if (b) { b.checked = !b.checked; b.dispatchEvent(new Event('change', { bubbles: true })); } });
     // key: saved from the keyboard (Enter), so the focus moves on to the presets; with the mouse, it stays put
     const savePre = (key) => {
       const inp = el.querySelector('[data-prq-pre-name]'), name = inp ? inp.value.trim().replace(/\s+/g, ' ') : '';
@@ -299,5 +328,5 @@
     });
   };
 
-  window.CMProjectReq = { EXTRA, AREAS, REQ, LEVEL, catalog, defaults, reqOf, save, picker, en, supDocs, supSave, ownDocs, ownSave };
+  window.CMProjectReq = { tplOf, EXTRA, AREAS, REQ, LEVEL, catalog, defaults, reqOf, save, picker, en, supDocs, supSave, ownDocs, ownSave };
 })();
