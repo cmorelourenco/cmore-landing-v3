@@ -1006,6 +1006,10 @@ html:is([data-persona="walmart"], [data-persona="ajlee"]) .persona-walmart-hide 
 :is(.sp-tbl, .co-tbl, .cd-h-tbl, .cd-fields, .cmu-diff, .tm-perm) :is(th, td):first-child { text-align: left !important; }
 :is(.sp-tbl, .co-tbl, .cd-h-tbl, .cd-fields, .cmu-diff, .tm-perm) :is(th, td):last-child:not(:first-child) { text-align: right !important; }
 :is(.sp-tbl, .co-tbl, .cd-h-tbl, .cd-fields, .cmu-diff, .tm-perm) td[colspan]:first-child { text-align: left !important; }
+/* a matrix's last column of dots (and an on-site column last): centred under its title, as the dots before it */
+:is(.sp-tbl, .co-tbl) td:last-child:not(:first-child):has(> .cd-dot),
+:is(.sp-tbl, .co-tbl):has(tbody td:last-child:not(:first-child) > .cd-dot) th:last-child:not(:first-child) { text-align: center !important; }
+:is(.sp-tbl, .co-tbl):has(tbody td:last-child:not(:first-child) > .cd-dot) th:last-child:not(:first-child) .cd-sort { justify-content: center; }
 /* what sits in a cell as a block or a row of its own follows the cell */
 :is(.sp-tbl, .co-tbl, .cd-h-tbl, .cd-fields, .cmu-diff, .tm-perm) :is(th, td):not(:first-child):not(:last-child) > .cm-exp { justify-items: center; }
 :is(.sp-tbl, .co-tbl, .cd-h-tbl, .cd-fields, .cmu-diff, .tm-perm) td:not(:first-child):not(:last-child) > .esgq-src-btn { display: block; width: fit-content; margin-inline: auto; }
