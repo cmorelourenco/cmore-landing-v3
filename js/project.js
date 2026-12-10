@@ -30,6 +30,12 @@
   const fmt = (d) => `${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}`;
   const addM = (d, m) => { const x = new Date(d); x.setMonth(x.getMonth() + m); return x; };
   const today = () => fmt(new Date());
+  // suppliers invited to your project: { <supplier id>: { st: 'pending' | 'declined' | 'accepted', on } }
+  let M_INVS = [];
+  const SINV_SEED = { 'FC-2026-031': ['pending', 'declined'], 'FC-2026-018': ['pending'], 'FC-2026-052': ['declined', 'pending'], 'FC-2026-044': ['pending', 'pending'], 'FC-2026-023': ['declined'], 'FC-2026-036': ['pending', 'declined'] };
+  const sinvKey = () => 'cm-pj-sinv-' + new URLSearchParams(location.search).get('id');
+  const sinv = () => { try { return JSON.parse(sessionStorage.getItem(sinvKey()) || '{}') || {}; } catch (e) { return {}; } };
+  const sinvSet = (id, st) => { const a = sinv(); a[id] = { st, on: fmt(new Date()) }; try { sessionStorage.setItem(sinvKey(), JSON.stringify(a)); } catch (e) {} };
   const ME = 'CCER Construções';
 
   const id = new URLSearchParams(location.search).get('id');
@@ -431,12 +437,25 @@ html[data-theme="dark"] .pjh-role.is-supplier { background: #2e6e68; color: #ebf
     const ownEq = () => team.equipment.filter((t) => DM && DM.EQUIPMENT[t.i]).map((t) => { const d = docsOf('equipment', t.i); return { name: plain(DM.EQUIPMENT[t.i][0]), ref: plain(DM.EQUIPMENT[t.i][1]), sup: `${ME} (you)`, st: stOf(d), why: whyOf(d), own: true, i: t.i, off: t.off }; });
     const ownMat = () => team.products.filter((t) => DM && DM.PRODUCTS[t.i]).map((t) => { const d = docsOf('products', t.i); return { name: plain(DM.PRODUCTS[t.i][0]), ref: plain(DM.PRODUCTS[t.i][1]), sup: `${ME} (you)`, st: stOf(d), why: whyOf(d), own: true, i: t.i, off: t.off }; });
     // the suppliers you add here: notified, nothing from them yet
-    const addedSups = (have) => team.subs.filter((x) => !have.some((y) => y.id === x.id)).map((x) => ({ id: x.id, name: x.name, work: PJ.workText(x) || '—', entry: x.entry || p.start || '', exit: x.exit || p.deadline || '', by: null, st: 'miss', why: 'No documents on it yet', fresh: true }));
+    const addedSups = (have) => team.subs.filter((x) => !have.some((y) => y.id === x.id)).map((x) => ({ id: x.id, name: x.name, work: PJ.workText(x) || '—', entry: x.entry || p.start || '', exit: x.exit || p.deadline || '', by: null, st: 'miss', why: 'No documents on it yet', fresh: true, on: x.on }));
+    // invited, not on it until they accept: awaiting their reply, or declined (Resend invite). On some of
+    // the demo projects (never the reference one) one or two were invited before; every supplier you invite
+    // here waits for its reply (in the prototype nobody answers). What was resent: cm-pj-sinv-<id>
+    const invSt = sinv();
+    const split = (l) => {
+      const seeded = (SINV_SEED[p.id] || []).length && !p.isNew ? SINV_SEED[p.id] : [];
+      const pool2 = S ? S.list().filter((x) => x.status !== 'invited' && !l.some((y) => !y.fresh && y.id === x.id)) : [];
+      const seedL = seeded.map((st, k) => { const x = pool2[(p.h + k * 7) % Math.max(1, pool2.length)]; return x && { id: x.id, name: x.name, work: (x.services && x.services[0]) || '—', entry: p.start || '', exit: p.deadline || '', by: null, inv: st, on: fmt(new Date(Date.now() - (3 + k * 4 + (p.h % 5)) * 864e5)) }; }).filter((x, k, a) => x && a.findIndex((y) => y && y.id === x.id) === k);
+      const added = l.filter((x) => x.fresh && !seedL.some((y) => y.id === x.id)).map((x) => Object.assign({}, x, { inv: 'pending' }));
+      const invs = seedL.concat(added).map((x) => (invSt[x.id] ? Object.assign(x, { inv: invSt[x.id].st, on: invSt[x.id].on }) : x));
+      M_INVS = invs.filter((x) => x.inv !== 'accepted');
+      return l.filter((x) => !x.fresh || (invSt[x.id] || {}).st === 'accepted');
+    };
     const ownWorkers = () => team.workers.filter((t) => DM && DM.PERSON[t.i]).map((t) => { const x = DM.PERSON[t.i], d = docsOf('workers', t.i); return { name: plain(x.name), role: plain(x.role), sup: `${ME} (you)`, st: stOf(d), why: whyOf(d), own: true, i: t.i, off: t.off }; });
     // a project started here: the suppliers you added, each notified, no documents from them yet
     if (p.isNew) {
       const sups = (p.sups || []).map((x) => ({ id: x.id, name: x.name, work: PJ.workText(x) || '—', entry: x.entry, exit: x.exit, by: null, st: 'miss', why: 'No documents on it yet', fresh: true }));
-      return { sups: sups.concat(addedSups(sups)), workers: ownWorkers(), equipment: ownEq(), materials: ownMat() };
+      return { sups: split(sups.concat(addedSups(sups))), workers: ownWorkers(), equipment: ownEq(), materials: ownMat() };
     }
     const end = Date.parse(p.deadline), start = Number.isNaN(end) ? addM(new Date(), -7) : addM(new Date(end), -14);
     const pool = S ? S.list().filter((s) => s.status !== 'invited') : [];
@@ -475,7 +494,7 @@ html[data-theme="dark"] .pjh-role.is-supplier { background: #2e6e68; color: #ebf
       const s = active[(k * 3) % active.length], st = k === 2 && active.some((a) => a.st === 'miss') ? 'miss' : 'ok';
       materials.push({ name: MATS[(p.h + k * 5) % MATS.length], ref: `Batch ${String(R(`b${k}`) % 90000 + 10000)}`, sup: st === 'miss' ? active.find((a) => a.st === 'miss').name : s.name, st, why: st === 'ok' ? 'Declaration of performance and data sheets on file' : why('mat', st, `t${k}`) });
     }
-    return { sups: sups.concat(addedSups(sups)), workers, equipment, materials };
+    return { sups: split(sups.concat(addedSups(sups))), workers, equipment, materials };
   };
 
   // ==== the page ==================================================================================
@@ -636,7 +655,7 @@ html[data-theme="dark"] .pjh-role.is-supplier { background: #2e6e68; color: #ebf
   // ---- the tabs ----
   let SPP = null;
   const TABS = () => SPP ? SPP.tabs() : own
-    ? [['overview', 'Overview'], ['company', 'Company documents', reqOf('company', false).length], ['suppliers', 'Suppliers', M.sups.length], ['workers', 'Workers', M.workers.length], ['equipment', 'Equipment', M.equipment.length], ['materials', 'Materials', M.materials.length], ['exports', 'Exports']]
+    ? [['overview', 'Overview'], ['company', 'Company documents', reqOf('company', false).length], ['suppliers', 'Suppliers', M.sups.length + M_INVS.length], ['workers', 'Workers', M.workers.length], ['equipment', 'Equipment', M.equipment.length], ['materials', 'Materials', M.materials.length], ['exports', 'Exports']]
     : [['about', 'Overview'], ['company', 'Company documents', reqOf('company', false).length], ['suppliers', 'Your suppliers', team.subs.length], ['workers', 'Workers', team.workers.length], ['equipment', 'Equipment', team.equipment.length], ['materials', 'Materials', team.products.length]];
   const segOf = () => `<div class="pjp-seg" role="tablist" aria-label="${own ? 'Project' : 'Your part of the project'}">${TABS().map(([k, l, n]) => `<button type="button" role="tab" id="pjp-t-${k}" aria-controls="pjp-panel" aria-selected="${k === tab}" tabindex="${k === tab ? 0 : -1}" data-tab="${k}">${l}${n != null ? ` <span>${n}</span>` : ''}</button>`).join('')}</div>`;
 
@@ -691,10 +710,13 @@ html[data-theme="dark"] .pjh-role.is-supplier { background: #2e6e68; color: #ebf
         <div id="pjo-mine">${mineTable()}</div></section>`,
     suppliers: () => {
       const l = M.sups.filter(keep).sort(byWorst);
-      return `<div class="pjp-tools"><div class="pjp-tools-l">${qBox('tab-sups', 'Search by name or work')}${filterOf(M.sups, 'Suppliers by status')}</div><button type="button" class="pj-add" data-add="suppliers">${PLUS}Add suppliers</button></div>
+      // invited, not on it yet: not opened until they accept; declined, Resend invite
+      const invRow = (s) => `<tr class="pjs-inv" data-inv-sup="${esc(s.id)}"><td><span class="n">${esc(nb(s.name))}</span><span class="d">${esc(s.work)}</span></td><td><span class="n">You</span><span class="d">Your supplier</span></td><td class="c"><span class="cd-dash">&mdash;</span></td><td class="c"><span class="cd-dash" title="Not on the project yet">&mdash;</span><span class="sr-only">Not on the project yet</span></td>
+        <td class="c">${s.inv === 'declined' ? `<span class="pjs-inv-st"><span class="co-badge b-over" title="Declined on ${esc(s.on)}">Declined</span><button type="button" class="link-btn" data-inv-resend="${esc(s.id)}" aria-label="Resend the invite to ${esc(s.name)}">Resend invite</button></span>` : `<span class="co-badge b-neu" title="Invited on ${esc(s.on)}. They&rsquo;re on the project once they accept.">Awaiting reply</span>`}</td></tr>`;
+      return `<div class="pjp-tools"><div class="pjp-tools-l">${qBox('tab-sups', 'Search by name or work')}${filterOf(M.sups.concat(M_INVS), 'Suppliers by status')}</div><button type="button" class="pj-add" data-add="suppliers">${PLUS}Add suppliers</button></div>
         <div class="co-card co-tbl-card pjs-mx-wrap"><table class="co-tbl pjp-tbl pjs-sups" data-tq-for="tab-sups"><thead><tr><th style="width:30%">Supplier</th><th style="width:22%">Brought in by</th><th class="c" style="width:12%">Workers</th><th class="c" style="width:14%">On site</th><th class="c" style="width:22%">Status</th></tr></thead><tbody>
         ${l.length ? l.map((s) => `<tr class="is-link" tabindex="0" role="link" data-sup-id="${esc(s.id)}" aria-label="Open ${esc(s.name)}"><td><span class="n">${esc(nb(s.name))}</span><span class="d">${esc(s.work)}</span></td><td>${s.by ? `<span class="n">${byLink(s.by)}</span><span class="d">Their supplier</span>` : '<span class="n">You</span><span class="d">Your supplier</span>'}</td><td class="c">${M.workers.filter((w) => w.sup === s.name).length}</td><td class="c">${siteDotOf(s)}</td><td class="c">${badge(s.st, s.why)}</td></tr>`).join('')
-          : `<tr><td colspan="5" class="pjp-none co-tbl-empty">${M.sups.length ? 'No supplier with that status.' : '<b>No suppliers on this project yet.</b>'}</td></tr>`}</tbody></table></div>
+          : (f.st === 'all' && M_INVS.length ? '' : `<tr><td colspan="5" class="pjp-none co-tbl-empty">${M.sups.length ? 'No supplier with that status.' : '<b>No suppliers on this project yet.</b>'}</td></tr>`)}${f.st === 'all' ? M_INVS.map(invRow).join('') : ''}</tbody></table></div>
         ${SITE_LEGEND}`;
     },
     // yours, as on a client's project (Add workers, Consents, Sharing, Mark as off site); then your suppliers'
@@ -1086,6 +1108,8 @@ table[data-tq-for] th.c .cd-sort { justify-content: center; }
 /* closer to the fields above it (the head's section ends in 2rem of padding) */
 .pjp-editing { margin-top: -0.75rem; }
 .pjs-sups th.c, .pjs-sups td.c { text-align: center; }
+.pjs-inv-st { display: inline-flex; flex-direction: column; align-items: center; gap: 0.25rem; }
+.pjs-inv-st .link-btn { font-size: 0.8125rem; }
 .pjs-pj .pjs-mx th.c, .pjs-pj .pjs-mx td.c { width: auto; }
 .pjs-pj .pjs-mx th:first-child { width: 26%; }
 .pjs-pj .co-muted .link-btn { font: inherit; vertical-align: baseline; }
@@ -1355,7 +1379,7 @@ table[data-tq-for] th.c .cd-sort { justify-content: center; }
     dwKind = what; if (dw) delete dw.dataset.tried;
     let rows, title, sub;
     if (what === 'suppliers') {
-      const on = new Set(team.subs.map((s) => s.id).concat(own && M ? M.sups.map((s) => s.id) : []));
+      const on = new Set(team.subs.map((s) => s.id).concat(own && M ? M.sups.concat(M_INVS).map((s) => s.id) : []));
       rows = (S ? S.list() : []).filter((s) => s.status !== 'invited').map((s) => pickRow(s.id, { name: s.name, sub: (s.services || []).join(' ') }, on.has(s.id), on.has(s.id), on.has(s.id) ? 'On this project already' : [(s.services || [])[0], s.city].filter(Boolean).join(' · '))).join('');
       title = 'Add your suppliers'; sub = `They&rsquo;re notified, and see this project&rsquo;s ID, name, client and region.`;
     } else {
@@ -1687,7 +1711,8 @@ table[data-tq-for] th.c .cd-sort { justify-content: center; }
     if (errs.length) { errs[0].focus(); return; }
     supPicked.forEach((id) => { const s0 = S.byId(id); if (s0) team.subs.push({ id: s0.id, name: s0.name, city: s0.city || '', work: '', types: styOf(id), on: today(), entry: fromIso(v(id, 'entry').value), exit: fromIso(v(id, 'exit').value) }); });
     const n = supPicked.length;
-    toast(n === 1 ? `${nb(S.byId(supPicked[0]).name)} is added and notified.` : `${n} suppliers added. Each one is notified.`);
+    if (own) toast(n === 1 ? `${nb(S.byId(supPicked[0]).name)} is invited. They’re on the project once they accept.` : `${n} suppliers invited. Each is on the project once they accept.`);
+    else toast(n === 1 ? `${nb(S.byId(supPicked[0]).name)} is added and notified.` : `${n} suppliers added. Each one is notified.`);
     supPicked = null; supWas = {}; save(); close(); paint();
   };
   const openConsents = (picked) => {
@@ -1763,6 +1788,8 @@ table[data-tq-for] th.c .cd-sort { justify-content: center; }
     const sb = e.target.closest('[data-sub]'); if (sb) { SUB[tab] = sb.dataset.sub; paint(`[data-sub="${sb.dataset.sub}"]`); return; }
     const ms = e.target.closest('[data-mst]'); if (ms) { f.mst = ms.dataset.mst; paint(`[data-mst="${f.mst}"]`); return; }
     const s = e.target.closest('[data-st]'); if (s) { f.st = s.dataset.st; paint(`[data-st="${f.st}"]`); return; }
+    const rs = e.target.closest('[data-inv-resend]');
+    if (rs) { const x = M_INVS.find((y) => y.id === rs.dataset.invResend); sinvSet(rs.dataset.invResend, 'pending'); M = ownerModel(); applyReq(); paint(); toast(`Invite sent again to ${nb(x ? x.name : '')}. They’re on the project once they accept.`); const r = document.querySelector(`[data-inv-sup="${CSS.escape(rs.dataset.invResend)}"] .co-badge`); if (r) { r.tabIndex = -1; r.focus({ preventScroll: true }); } return; }
     const a = e.target.closest('[data-add]'); if (a) { consentWas = {}; supWas = {}; openPick(a.dataset.add); return; }
     const sh = e.target.closest('[data-share]'); if (sh) { const [key, k] = sh.dataset.share.split(':'); openShare(key, +k); return; }
     const rm = e.target.closest('[data-rm]');
