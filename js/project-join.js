@@ -2,7 +2,8 @@
    project opens on its Overview and ALMA walks you through your part of it, as she sets up a new
    company (js/guided-upload.js): first big over the page, then docked at its side, a step at a time.
      Workers, Machines, Materials, Suppliers — each opens the project's own Add drawer (js/project.js);
-     adding something moves on to the next step. Documents, when the project asks any of yours: to the
+     adding something moves on to the next step. The drawer for workers, machines and materials also has
+     a Skip, for someone who brings none of them (on the project alone). Documents, when the project asks any of yours: to the
      Company documents tab, where you drop them on her.
    Any step, or all of it, can be skipped; Back goes to the one before. Kept for the tab
    (sessionStorage cm-pj-join: { id, passed, intro, ended }), so a reload comes back to the same step. */
@@ -96,6 +97,11 @@
       P.add(x.k);
     }
   }
+  // Skip in the step's drawer (workers, machines, materials): none of those, on to the next step
+  document.addEventListener('cm-pj-guide-skip', () => {
+    if (!waiting || !dock) return;
+    waiting = null; setTimeout(next, 340);
+  });
   // back from the step's drawer: something added moves on; closed without, the same step again
   document.addEventListener('cm-pj-drawer-closed', () => {
     if (!waiting || !dock) return;

@@ -190,6 +190,7 @@ select.pjp-in { appearance: none; padding-right: 2rem; cursor: pointer;
 .docd-foot .btn[aria-disabled="true"] { background: var(--color-mid-beige); border-color: transparent; color: var(--color-sand-500); box-shadow: none; cursor: not-allowed; transform: none; }
 .pjp-all { display: flex; align-items: center; justify-content: space-between; gap: 1rem; font-size: 0.8125rem; color: var(--color-ink-subtle); }
 .pjp-foot-r { display: flex; align-items: center; gap: 0.75rem; }
+.pjp-foot-r .pjp-skip { font-size: 0.875rem; white-space: nowrap; }
 /* the head as a hero, as on My company: the project's name big, what it is under it, its facts in a row */
 #pjp-head.pjh { max-width: none; gap: 0; }
 .pjh-id { display: flex; flex-direction: column; gap: 0.625rem; margin-top: 1rem; }
@@ -1337,8 +1338,13 @@ table[data-tq-for] th.c .cd-sort { justify-content: center; }
     dw.hidden = false; void dw.offsetWidth; dw.classList.add('is-open'); document.documentElement.style.overflow = 'hidden';
     setTimeout(() => { const q = dw.querySelector('.pjp-q') || dw.querySelector('.docd-panel'); q.focus({ preventScroll: true }); }, 40);
   };
+  // opened from ALMA's guide (js/project-join.js) for workers, machines or materials: a Skip as well, for
+  // someone who brings none (on the project alone, say), so the guide goes on to its next step
+  let guideSkip = false;
+  const SKIP_B = () => (guideSkip ? '<button type="button" class="link-btn pjp-skip" data-dw-skip>Skip</button>' : '');
   const close = () => {
     if (!dw || dw.hidden) return;
+    guideSkip = false;
     dw.classList.remove('is-open'); document.documentElement.style.overflow = '';
     setTimeout(() => { if (!dw.classList.contains('is-open')) dw.hidden = true; }, 320);
     if (back && back.isConnected) back.focus({ preventScroll: true });
@@ -1360,7 +1366,7 @@ table[data-tq-for] th.c .cd-sort { justify-content: center; }
     // the search as every other one (.co-search): the icon, and what it looks through
     const ph = what === 'suppliers' ? 'Search by name or work' : `Search by name or ${what === 'workers' ? 'role' : what === 'equipment' ? 'serial number' : 'reference'}`;
     drawer(title, sub, `${rows ? `<label class="co-search pjp-dq">${QI}<input type="search" class="pjp-q" placeholder="${ph}" aria-label="${ph}" autocomplete="off"></label><ul class="pjp-pick">${rows}</ul><p class="pjp-none" data-pick-none hidden>Nothing matches that.</p>` : '<p class="pjp-none">Nothing to add yet.</p>'}`,
-      `<span data-pick-n>None selected</span><span class="pjp-foot-r"><button type="button" class="btn btn-quiet btn-sm" data-dx>Cancel</button><button type="button" class="btn btn-primary btn-sm" data-do-next disabled>Next</button></span>`);
+      `<span data-pick-n>None selected</span><span class="pjp-foot-r">${SKIP_B()}<button type="button" class="btn btn-quiet btn-sm" data-dx>Cancel</button><button type="button" class="btn btn-primary btn-sm" data-do-next disabled>Next</button></span>`);
     // back from Consents: the ones picked, still picked
     if (pre) pre.forEach((k) => { const c = dw.querySelector(`[data-pick="${CSS.escape(k)}"]`); if (c) c.checked = true; });
     count();
@@ -1691,7 +1697,7 @@ table[data-tq-for] th.c .cd-sort { justify-content: center; }
     dw.querySelector('#pjp-dw-t').textContent = 'Consents';
     dw.querySelector('.docd-t p').innerHTML = `What ${esc(nb(p.client))} can see and download of the documents this project asks of each ${T.one}. All off to start with.`;
     dw.querySelector('.docd-body').innerHTML = picked.map((i) => csBlock(T, i, consentWas[i])).join('');
-    dw.querySelector('.docd-foot').innerHTML = `<span data-cs-n></span><span class="pjp-foot-r"><button type="button" class="btn btn-quiet btn-sm" data-cs-back>Back</button><button type="button" class="btn btn-primary btn-sm" data-do-consent>Add ${pl(picked.length, T.one)}</button></span>`;
+    dw.querySelector('.docd-foot').innerHTML = `<span data-cs-n></span><span class="pjp-foot-r">${SKIP_B()}<button type="button" class="btn btn-quiet btn-sm" data-cs-back>Back</button><button type="button" class="btn btn-primary btn-sm" data-do-consent>Add ${pl(picked.length, T.one)}</button></span>`;
     csCount(dw);
     dw.querySelector('.docd-panel').focus({ preventScroll: true });
     dw.querySelector('.docd-body').scrollTop = 0;
@@ -1808,6 +1814,7 @@ table[data-tq-for] th.c .cd-sort { justify-content: center; }
   });
   document.addEventListener('click', (e) => {
     if (!dw || !dw.contains(e.target)) return;
+    if (e.target.closest('[data-dw-skip]')) { document.dispatchEvent(new CustomEvent('cm-pj-guide-skip')); close(); return; }
     if (e.target.closest('[data-all]')) { dw.querySelectorAll('[data-pick]').forEach((c) => { c.checked = true; }); count(); return; }
     const off = e.target.closest('[data-do-next][aria-disabled="true"], [data-do-add][aria-disabled="true"]');
     if (off) { dw.dataset.tried = '1'; count(); return; }
@@ -1847,7 +1854,7 @@ table[data-tq-for] th.c .cd-sort { justify-content: center; }
 
   // a client's project you've just joined: ALMA walks you through your part of it (js/project-join.js)
   if (!own) window.CMProjectPage = { id: p.id, name: p.name, client: nb(p.client), alma: ALMA_FIG, toast,
-    add: (what) => { consentWas = {}; supWas = {}; openPick(what); }, count: (k) => (team[k] || []).length,
+    add: (what) => { consentWas = {}; supWas = {}; guideSkip = what !== 'suppliers'; openPick(what); }, count: (k) => (team[k] || []).length,
     docs: () => !!(supUp() && supMine().length), toDocs: () => { go('company'); scrollTo({ top: 0, behavior: 'smooth' }); } };
   if (own) { M = ownerModel(); applyReq(); supCss(); }
   // one of your suppliers on it: their page on this project

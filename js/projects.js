@@ -17,8 +17,10 @@
     {id: 'FC-2026-018', name: 'EN13 resurfacing, Vila do Conde', own: 'owner', client: 'Infraestruturas de Portugal', sector: 'Roads & Bridges', city: 'Vila do Conde', district: 'Porto', suppliers: 4, workers: 28, start: '3 Mar 2026', deadline: '', miss: 0},
     {id: 'FC-2025-047', name: 'Garcia de Orta secondary school renovation', own: 'owner', client: 'Parque Escolar', sector: 'Education', city: 'Porto', district: 'Porto', suppliers: 3, workers: 19, start: '8 Sep 2025', deadline: '15 Jan 2027', miss: 1},
     {id: 'FC-2026-052', name: 'Quinta da Boavista apartments', own: 'owner', client: 'Boavista Living, S.A.', sector: 'Residential', city: 'Porto', district: 'Porto', suppliers: 5, workers: 33, start: '20 Apr 2026', deadline: '', miss: 0},
-    // Casais's invitation (js/project-notify.js): on the list once Miguel accepts it
-    {id: 'CS-2027-004', name: 'Campanhã intermodal terminal, phase 2', own: 'supplier', client: 'Casais', sector: 'General contractor', city: 'Porto', district: 'Porto', suppliers: 0, workers: 0, start: '1 Feb 2027', deadline: '30 Nov 2027', miss: 0, invite: true},
+    // the invitations to join a client's project (js/project-notify.js): on the list once Miguel accepts one
+    {id: 'CS-2027-004', name: 'Campanhã intermodal terminal, phase 2', own: 'supplier', client: 'Casais', sector: 'General contractor', city: 'Porto', district: 'Porto', suppliers: 0, workers: 0, start: '1 Feb 2027', deadline: '30 Nov 2027', miss: 0, invite: true, invited: 'today'},
+    {id: 'TD-2027-011', name: 'Matosinhos seafront promenade, stage 3', own: 'supplier', client: 'Teixeira Duarte', sector: 'General contractor', city: 'Matosinhos', district: 'Porto', suppliers: 0, workers: 0, start: '15 Mar 2027', deadline: '31 Dec 2027', miss: 0, invite: true, invited: '2 days ago'},
+    {id: 'ME-2027-018', name: 'Gaia riverside hotel, structure', own: 'supplier', client: 'Mota‑Engil', sector: 'General contractor', city: 'Vila Nova de Gaia', district: 'Porto', suppliers: 0, workers: 0, start: '3 May 2027', deadline: '28 Feb 2028', miss: 0, invite: true, invited: '5 days ago'},
     {id: 'ME-2026-112', name: 'Data centre shell, Building B', own: 'supplier', client: 'Mota‑Engil', sector: 'General contractor', city: 'Matosinhos', district: 'Porto', suppliers: 9, workers: 12, start: '2 Feb 2026', deadline: '30 Nov 2026', miss: 1},
     {id: 'CF-2026-027', name: 'Clinic fit-out, level 3', own: 'supplier', client: 'CUF', sector: 'Healthcare', city: 'Porto', district: 'Porto', suppliers: 7, workers: 8, start: '15 Jun 2026', deadline: '', miss: 0},
     {id: 'SN-2026-064', name: 'Warehouse expansion', own: 'supplier', client: 'Sonae MC', sector: 'Logistics', city: 'Maia', district: 'Porto', suppliers: 11, workers: 6, start: '7 Jan 2027', deadline: '28 Feb 2027', miss: 2},
@@ -90,12 +92,13 @@
   // ---- a client's project, as its supplier sees it -------------------------------------------------
   // who the work is for (the project's client) and who added you: the company in the Client column
   const FOR = { 'ME-2026-112': 'Atlântico Data Centres, S.A.', 'ME-2026-131': 'Atlântico Data Centres, S.A.', 'CF-2026-027': 'CUF', 'CF-2026-033': 'CUF', 'SN-2026-064': 'Sonae MC', 'SN-2026-071': 'Sonae MC',
-    'CS-2026-008': 'Águas do Douro e Paiva', 'CS-2027-004': 'Metro do Porto', 'AB-2026-090': 'Câmara Municipal de Braga', 'TD-2026-014': 'APDL, Port of Leixões' };
+    'CS-2026-008': 'Águas do Douro e Paiva', 'CS-2027-004': 'Metro do Porto', 'TD-2027-011': 'Câmara Municipal de Matosinhos', 'ME-2027-018': 'Douro Hospitality, S.A.', 'AB-2026-090': 'Câmara Municipal de Braga', 'TD-2026-014': 'APDL, Port of Leixões' };
   // the two that just added you (the bell says so, js/project-notify.js): nothing of yours on them yet
   // and the one you joined from Casais's invitation (cm-pj-invite: { st: 'accepted' | 'declined', on })
-  const INVITE_ID = 'CS-2027-004';
-  const invite = () => { try { return JSON.parse(ss('cm-pj-invite') || 'null') || {}; } catch (e) { return {}; } };
-  const NOTIFIED = ['ME-2026-131', 'SN-2026-071', INVITE_ID];
+  const INVITE_IDS = ['CS-2027-004', 'TD-2027-011', 'ME-2027-018'];
+  // what was answered, per project ({ <id>: { st, on } }; an older tab kept Casais's alone: { st, on })
+  const invite = () => { try { const v = JSON.parse(ss('cm-pj-invite') || 'null') || {}; return v.st ? { [INVITE_IDS[0]]: v } : v; } catch (e) { return {}; } };
+  const NOTIFIED = ['ME-2026-131', 'SN-2026-071'].concat(INVITE_IDS);
   // what you put on a client's project: your suppliers, and the workers, machines and materials you
   // bring, each with the documents you share for it (null: all it has on file). Kept for the tab; until
   // you change it, the ones you'd already been on carry some of your crew and machines
@@ -115,7 +118,7 @@
   const E0 = edits(), ed = (p) => Object.assign({}, p, E0[p.id] || {});
   const all = added().map(ed).map((p) => Object.assign({}, p, { h: hash(p.id), own: 'owner', isNew: true, docs: { asked: 0, ok: 0, look: 0, miss: 0 }, ongoing: !p.deadline, region: where(p), role: 'Owner',
     suppliers: (p.sups || []).length, workers: 0, text: fold([p.id, p.name, p.client, ...peopleOf(p).map((x) => x.name), p.city, p.district, p.country].concat((p.sups || []).map((x) => x.name)).join(' ')) }))
-    .concat((hasProjects() ? PROJECTS : []).filter((p) => !p.invite || invite().st === 'accepted').map(ed).map((p) => {
+    .concat((hasProjects() ? PROJECTS : []).filter((p) => !p.invite || (invite()[p.id] || {}).st === 'accepted').map(ed).map((p) => {
     const h = hash(p.id), miss = p.miss, look = p.all ? 0 : (h % 3 === 0 ? 1 : 0) + (miss && h % 2 ? 1 : 0);
     const asked = p.all ? (window.CMProjectReq ? window.CMProjectReq.reqOf(p).length : p.asked) : 9 + (h % 9);
     const docs = { asked, ok: asked - miss - look, look, miss };
@@ -177,6 +180,15 @@
 .pj-k.is-on, .pj-k.is-on:hover { border-color: var(--color-ink-subtle); box-shadow: none; transform: none; }
 .pj-k .co-k-chip.is-neu, .pj-k .co-k-chip.is-zero { background: var(--color-mid-beige); color: var(--color-ink-subtle); }
 .pj-block { min-width: 0; }
+.pj-inv { margin: 0 0 2rem; }
+.pj-inv-t { display: flex; align-items: center; gap: 0.5rem; margin: 0; font-size: 1.125rem; font-weight: 600; }
+.pj-inv-n { display: inline-grid; place-items: center; min-width: 1.375rem; height: 1.375rem; padding: 0 0.375rem; border-radius: 9999px; background: var(--color-coral); color: #fff; font-size: 0.75rem; font-weight: 600; }
+.pj-inv-s { margin: 0.25rem 0 0; font-size: 0.875rem; color: var(--color-ink-subtle); }
+.pj-inv-tbl td { vertical-align: middle; }
+.pj-tbl.pj-inv-tbl td:nth-child(-n+4), .pj-tbl.pj-inv-tbl td:nth-child(-n+4) .n { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: break-word; }
+.pj-tbl.pj-inv-tbl td:nth-child(n+5) { white-space: nowrap; }
+.pj-inv-tbl .pj-inv-a { width: 12rem; text-align: right; }
+.pj-inv-b { display: inline-flex; gap: 0.5rem; justify-content: flex-end; }
 .pj-tbl { table-layout: fixed; min-width: 60rem; }
 .pj-tbl th:nth-child(1) { width: 30%; } .pj-tbl th:nth-child(2) { width: 18%; } .pj-tbl th:nth-child(3) { width: 10%; }
 .pj-tbl th:nth-child(4) { width: 10%; } .pj-tbl th:nth-child(5) { width: 11%; } .pj-tbl th:nth-child(6) { width: 8%; } .pj-tbl th:nth-child(7) { width: 13%; }
@@ -480,6 +492,35 @@ html[data-theme="dark"] .pj-tbl .pj-role.is-supplier { background: #2e6e68; colo
     if (want && Object.values(DOCST).includes(want)) f.docs.add(want);
     go(1);
     if (attention) return;
+    // ---- invitations to join a client's project, between the cards and the search: accept or decline
+    // here as in the bell (js/project-notify.js). Only those not answered yet; none, no table ----
+    const PN = window.CMProjectNotes, block = document.querySelector('.pj-block');
+    const pending = () => (hasProjects() && PN && PN.inviteOf ? PROJECTS.filter((p) => p.invite).map((p) => ({ p, I: PN.inviteOf(p.id) })).filter((x) => x.I && !x.I.state()) : []);
+    const invRow = ({ p }) => `<tr data-pji="${esc(p.id)}"><td><span class="n">${esc(p.name)}</span><span class="d">${esc(p.id)}</span></td><td><span class="n">${esc(p.client)}</span><span class="d">${esc(p.sector || '')}</span></td>
+          <td>${esc(FOR[p.id] || p.client)}</td><td>${esc(`${p.city}, ${p.district}`)}</td><td>${esc(p.start)}</td><td>${esc(p.deadline)}</td><td>${esc(p.invited || '')}</td>
+          <td class="pj-inv-a"><span class="pj-inv-b"><button type="button" class="btn btn-quiet btn-sm" data-pji-no aria-label="Decline ${esc(p.client)}&rsquo;s invitation to ${esc(p.name)}">Decline</button><button type="button" class="btn btn-primary btn-sm" data-pji-yes aria-label="Accept ${esc(p.client)}&rsquo;s invitation to ${esc(p.name)}">Accept</button></span></td></tr>`;
+    if (block && pending().length) {
+      const sec = document.createElement('section'); sec.className = 'pj-inv'; sec.setAttribute('aria-labelledby', 'pj-inv-t');
+      const paintInv = () => {
+        const l = pending(); if (!l.length) { sec.remove(); return; }
+        sec.innerHTML = `<div class="co-sub-head pj-inv-head"><div><h2 id="pj-inv-t" class="pj-inv-t">Invitations to join a project <span class="pj-inv-n">${l.length}</span></h2>
+          <p class="pj-inv-s">Accept and it&rsquo;s in your Projects, below. The client then sees the workers, machines and materials you add, and only the documents you choose.</p></div></div>
+        <div class="co-card co-tbl-card"><table class="co-tbl pj-tbl pj-inv-tbl" data-unpaged><thead><tr><th style="width:21%">Project</th><th style="width:13%">Invited by</th><th style="width:15%">Client</th><th style="width:12%">Region</th><th style="width:9.5%">Start date</th><th style="width:9.5%">End date</th><th style="width:9%">Invited</th><th class="pj-inv-a"><span class="sr-only">Accept or decline</span></th></tr></thead>
+        <tbody>${l.map(invRow).join('')}</tbody></table></div>`;
+      };
+      paintInv(); block.before(sec);
+      sec.addEventListener('click', (e) => {
+        const tr = e.target.closest('tr[data-pji]'); if (!tr) return;
+        const x = pending().find((y) => y.p.id === tr.dataset.pji); if (!x) return;
+        if (e.target.closest('[data-pji-yes]')) { x.I.accept(); return; }
+        if (e.target.closest('[data-pji-no]')) x.I.decline(() => {
+          paintInv();
+          const el = Object.assign(document.createElement('div'), { className: 'pj-toast', textContent: `You declined ${x.p.client}’s invitation. ${x.p.name} isn’t in your Projects.` });
+          el.setAttribute('role', 'status'); document.body.appendChild(el); setTimeout(() => el.remove(), 4000);
+          const f = sec.isConnected ? sec.querySelector('[data-pji-yes]') : document.querySelector('[data-pj-tools] input'); if (f) f.focus({ preventScroll: true });
+        });
+      });
+    }
     // back from new-project.html: what was started
     try { const t = sessionStorage.getItem('cm-pj-toast'); if (t) { sessionStorage.removeItem('cm-pj-toast'); const el = Object.assign(document.createElement('div'), { className: 'pj-toast', textContent: t }); el.setAttribute('role', 'status'); document.body.appendChild(el); setTimeout(() => el.remove(), 4200); } } catch (e) {}
     // an older link to one project (?project=FC-2026-031): its page
@@ -493,5 +534,5 @@ html[data-theme="dark"] .pj-tbl .pj-role.is-supplier { background: #2e6e68; colo
     'Electrical installations', 'Plumbing and drainage', 'HVAC', 'Fire protection', 'Lifts and escalators', 'Telecoms and security systems',
     'Scaffolding', 'Crane and lifting services', 'Landscaping', 'Site cleaning', 'Site security', 'Waste management', 'Transport and logistics', 'Other'];
   const workText = (x) => { const t = (x && x.work) || '', d = ((x && x.detail) || '').trim(); return t === 'Other' ? d || 'Other' : [t, d].filter(Boolean).join(' · '); };
-  window.CMProjects = { GUEST_ID, GUEST_BY, saveEdit, statusOf, statusHtml, setHold, STATUS, WORK_TYPES, workText, all: () => all.slice(), open: (id) => { const p = all.find((x) => x.id === id); if (p) open(p); }, teamOf, saveTeam, NOTIFIED, INVITE_ID, invite, where, peopleOf, itemsOf, hasProjects, pl };
+  window.CMProjects = { GUEST_ID, GUEST_BY, saveEdit, statusOf, statusHtml, setHold, STATUS, WORK_TYPES, workText, all: () => all.slice(), open: (id) => { const p = all.find((x) => x.id === id); if (p) open(p); }, teamOf, saveTeam, NOTIFIED, INVITE_IDS, invite, where, peopleOf, itemsOf, hasProjects, pl };
 })();

@@ -75,7 +75,7 @@
   const TICK = '<svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M16.7 5.3a1 1 0 0 1 0 1.4l-8 8a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4L8 12.6l7.3-7.3a1 1 0 0 1 1.4 0Z" clip-rule="evenodd"/></svg>';
 
   // an invitation to a project opens in place, as in the bell, with its Accept and Decline (js/project-notify.js)
-  const INV = window.CMProjectNotes && window.CMProjectNotes.invite, isInv = (x) => !!(INV && x.el && x.el.dataset.pjInvite);
+  const PN = window.CMProjectNotes, invOf = (x) => (PN && PN.inviteOf && x && x.el && x.el.dataset.pjInvite ? PN.inviteOf(x.el.dataset.pjInvite) : null), isInv = (x) => !!invOf(x);
   const opened = new Set();
   const draw = () => {
     const list = all.filter(inTab).filter(matches);
@@ -84,7 +84,7 @@
       return `<tr class="nf-row${u ? ' is-unread' : ''}${op ? ' is-open' : ''}" data-id="${esc(x.id)}" tabindex="0" role="${inv ? 'button' : 'link'}"${inv ? ` aria-expanded="${op}"` : ''} aria-label="${esc(plain)}${u ? ', unread' : ''}">
         <td><div class="nf-n"><span class="nt-mark ${x.prio}" title="${PRIO[x.prio]}"></span><div><span class="sr-only">${PRIO[x.prio]}: </span><span class="nf-t">${x.t}${u ? '<span class="nf-dot" aria-hidden="true"></span>' : ''}</span><span class="nf-d">${x.d}</span></div></div></td>
         <td>${esc(x.about)}</td><td class="nf-when">${esc(x.when)}</td>
-        <td class="nf-acts"><button type="button" class="cd-up cd-kebab" data-kmenu aria-haspopup="menu" aria-expanded="false" title="More" aria-label="More for ${esc(plain)}">${DOTS}</button></td></tr>${op ? `<tr class="nf-inv-row" data-follows><td colspan="4"><div class="nt-inv nf-inv">${INV.body()}</div></td></tr>` : ''}`;
+        <td class="nf-acts"><button type="button" class="cd-up cd-kebab" data-kmenu aria-haspopup="menu" aria-expanded="false" title="More" aria-label="More for ${esc(plain)}">${DOTS}</button></td></tr>${op ? `<tr class="nf-inv-row" data-follows><td colspan="4"><div class="nt-inv nf-inv">${invOf(x).body()}</div></td></tr>` : ''}`;
     }).join('') : `<tr><td class="nf-none" colspan="4">${q || on.about.size || on.prio.size ? 'No notifications match that.' : tab === 'archived' ? 'Nothing archived yet. Archive a notification once it&rsquo;s dealt with.' : tab === 'unread' ? 'You&rsquo;re all caught up.' : tab === 'read' ? 'Nothing read yet.' : 'No notifications yet.'}</td></tr>`;
     const n = { all: all.filter((x) => !st.arch[x.id]).length, unread: all.filter(isUnread).length, read: all.filter((x) => !st.arch[x.id] && !isUnread(x)).length, archived: all.filter((x) => st.arch[x.id]).length };
     tabsEl.querySelectorAll('[data-n]').forEach((s) => { s.textContent = n[s.dataset.n] || ''; });
@@ -124,8 +124,10 @@
     else location.href = a.getAttribute('href');
   };
   rows.addEventListener('click', (e) => {
-    if (INV && e.target.closest('[data-inv-yes]')) { INV.accept(); return; }
-    if (INV && e.target.closest('[data-inv-no]')) { INV.decline(() => { gather(); draw(); setTimeout(() => { const r = rows.querySelector('tr.is-open'); if (r) r.focus({ preventScroll: true }); }, 80); }); return; }
+    // an invitation's Accept or Decline, in the row under it
+    const ir = e.target.closest('tr.nf-inv-row'), I = ir && invOf(all.find((y) => y.id === (ir.previousElementSibling || {}).dataset?.id));
+    if (I && e.target.closest('[data-inv-yes]')) { I.accept(); return; }
+    if (I && e.target.closest('[data-inv-no]')) { const id = ir.previousElementSibling.dataset.id; I.decline(() => { gather(); draw(); setTimeout(() => { const r = rows.querySelector(`tr[data-id="${CSS.escape(id)}"]`); if (r) r.focus({ preventScroll: true }); }, 80); }); return; }
     const tr = e.target.closest('tr[data-id]'); if (!tr) return;
     const x = all.find((y) => y.id === tr.dataset.id); if (!x) return;
     const k = e.target.closest('[data-kmenu]'); if (k) { e.stopPropagation(); menu.toggle(k, x); return; }
