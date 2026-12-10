@@ -255,6 +255,11 @@ window.DOC_MODEL = (() => {
   const EQARCH_KEY = 'cm-eq-archived' + SUF;
   const eqArch = (() => { try { return JSON.parse(sessionStorage.getItem(EQARCH_KEY) || '{}') || {}; } catch (e) { return {}; } })();
   const saveEqArchive = (i, day) => { if (day) eqArch[i] = day; else delete eqArch[i]; try { sessionStorage.setItem(EQARCH_KEY, JSON.stringify(eqArch)); } catch (e) {} };
+  // a machine's profile as edited from its page (js/company-details.js), { machine: { field: value } }:
+  // what the user typed wins over what the list or its documents said
+  const EQEDIT_KEY = 'cm-eq-edits' + SUF;
+  const eqEdits = (() => { try { return JSON.parse(sessionStorage.getItem(EQEDIT_KEY) || '{}') || {}; } catch (e) { return {}; } })();
+  const saveEqEdit = (i, patch) => { eqEdits[i] = Object.assign(eqEdits[i] || {}, patch); try { sessionStorage.setItem(EQEDIT_KEY, JSON.stringify(eqEdits)); } catch (e) {} };
   // the equipment register (Registo de equipamentos): the last one ALMA read, { file, on, n }
   const EQREG_KEY = 'cm-eq-register' + SUF;
   const eqRegister = () => { try { return JSON.parse(sessionStorage.getItem(EQREG_KEY) || 'null'); } catch (e) { return null; } };
@@ -418,6 +423,14 @@ window.DOC_MODEL = (() => {
     Object.assign(m, { operators: ops, certified: i <= 3, poweredTruck: i <= 3, road: i >= 4 && i <= 6, refrigerant: i === 7 || i === 8, lifting: false, pressure: false, portableElectrical: false, measuring: false,
       plate: { 4: 'AR 4DF&#8209;219', 5: 'AR 7TR&#8209;0441', 6: 'AR 2BX&#8209;118' }[i] || '', yearBuilt: [2021, 2019, 2022, 2020, 2023, 2021, 2020, 2017, 2019, 2022, 2016, 2018][i],
       sites: [[2], [2], [0], [2], [2], [2], [0], [0], [1], [0], [0], [1]][i], hours: i >= 4 && i <= 8 ? null : 2140 + i * 611 });
+  });
+  // what was changed with Edit profile (its kind, so the documents asked of it, stays as it was;
+  // a new year built can still swap EQ-01 for EQ-02); its name on every list follows
+  Object.keys(eqEdits).forEach((k) => {
+    const m = MACHINE[+k], e = eqEdits[k]; if (!m || !e) return;
+    Object.assign(m, e, { edited: true });
+    if (['type', 'brand', 'model'].some((f) => f in e)) EQUIPMENT[+k][0] = `${m.type}${m.brand || m.model ? ` &middot; ${[m.brand, m.model].filter(Boolean).join(' ')}` : ''}`;
+    if ('ref' in e || 'serial' in e) EQUIPMENT[+k][1] = m.ref || `Serial ${m.serial}`;
   });
 
   // Each document's state: [status, issued, expires, note, { ref, by, edited }]. A document
@@ -967,5 +980,5 @@ window.DOC_MODEL = (() => {
     if (/\d{4}/.test(t)) return `<span class="cm-exp"><b>${esc(t)}</b></span>`;
     return `<span class="cm-exp is-note">${esc(t)}</span>`;
   };
-  return { SPARE, admissionOf, saveEqArchive, savePrArchive, saveProducts, PR_BASE, PRODUCT, prRegister, savePrRegister, saveMachines, EQ_BASE, eqRegister, saveEqRegister, saveId, idOf, saveExtra, extraOf, saveList, listedOn, DESIGNATED, register, saveRegister, saveLater, CREW_BASE, versionsOf, allVersionsOf, seenBy, expHtml, ORG, profileOf, companyOptional, saveDoc, saveRecord, saveCrew, crew, needing, URGENCY, CAT, R, LBL, en, esc, byCode, MONTHS, PERSONA, WORKERS, EQUIPMENT, PRODUCTS, NONEU, SPECIAL_RISK, OPERATORS, STREETS, SITES, nif, PERSON, RENTALS, MACHINE, DEMO, D, PROFILE, STATUS, STATUSES, RANK, counted, worstOf, AREA_META, LEVEL_OF, NOUN, BY_LEVEL, recordName, recordSub, recordTag, issuerOf, refOf, shown, DOCS, AREAS, AREA_TITLE, TAIL, GROUPS_OF, isOk, isPend, isBad, fold, textOf, NA_KEY, naMarks, saveNa, me, corrected: () => `Corrected by ${me === "You" ? "you" : esc(me)}`, today, NA_REASONS, reasonsFor, canNa, markNa, undoNa, DATA };
+  return { SPARE, admissionOf, saveEqArchive, saveEqEdit, savePrArchive, saveProducts, PR_BASE, PRODUCT, prRegister, savePrRegister, saveMachines, EQ_BASE, eqRegister, saveEqRegister, saveId, idOf, saveExtra, extraOf, saveList, listedOn, DESIGNATED, register, saveRegister, saveLater, CREW_BASE, versionsOf, allVersionsOf, seenBy, expHtml, ORG, profileOf, companyOptional, saveDoc, saveRecord, saveCrew, crew, needing, URGENCY, CAT, R, LBL, en, esc, byCode, MONTHS, PERSONA, WORKERS, EQUIPMENT, PRODUCTS, NONEU, SPECIAL_RISK, OPERATORS, STREETS, SITES, nif, PERSON, RENTALS, MACHINE, DEMO, D, PROFILE, STATUS, STATUSES, RANK, counted, worstOf, AREA_META, LEVEL_OF, NOUN, BY_LEVEL, recordName, recordSub, recordTag, issuerOf, refOf, shown, DOCS, AREAS, AREA_TITLE, TAIL, GROUPS_OF, isOk, isPend, isBad, fold, textOf, NA_KEY, naMarks, saveNa, me, corrected: () => `Corrected by ${me === "You" ? "you" : esc(me)}`, today, NA_REASONS, reasonsFor, canNa, markNa, undoNa, DATA };
 })();

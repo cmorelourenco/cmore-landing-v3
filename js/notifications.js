@@ -8,8 +8,8 @@
   const N = window.CMNotes, rows = document.querySelector('[data-nf-rows]'); if (!N || !rows) return;
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const PRIO = { 'nt-over': 'Urgent', 'nt-pend': 'Needs a look', 'nt-info': 'For your information' };
-  // what came before the bell's: already read, a few weeks back (Miguel's company; the other demo
-  // companies start with what's in their bell)
+  // what came before the bell's: already read, a few weeks back, for each demo company (the test
+  // user's company is new, so it has none)
   const PAST = {
     miguel: [
       ['nt-info', 'ALMA filed your Tax Clearance Certificate', 'Valid until 14 April 2027. Clients on your projects see it now.', 'Documents', '12 Oct', 'company-details.html'],
@@ -21,7 +21,28 @@
       ['nt-info', 'Mota&#8209;Engil asked to see your company documents', 'You shared them on 12 September.', 'Consents', '11 Sep', 'my-company.html?filled#consents'],
       ['nt-info', 'Welcome to C&#8209;MORE', 'Your company profile is ready. Drop your documents on ALMA to fill it in.', 'Account', '10 Sep', 'my-company.html?filled'],
     ],
+    beatriz: [
+      ['nt-pend', 'A client asked for your Conflict Minerals Report', 'You don&rsquo;t have one on file yet. Drop it on ALMA when you do.', 'Documents', '2 Oct', 'company-details.html?open=UN-23'],
+      ['nt-pend', 'Your certificate of insurance expires in 30 days', 'The earliest policy on your COI ends 1 November.', 'Documents', '2 Oct', 'company-details.html?open=UN-05'],
+      ['nt-pend', 'Asankragwa Cocoa Farmers joined, with gaps', 'Their plot geolocation isn&rsquo;t in yet. ALMA asked them for it.', 'My suppliers', '24 Sep', 'suppliers.html'],
+      ['nt-info', 'Belgian Cocoa Works can now see your carbon footprint reports', 'You allowed it on 12 August, with your product overview.', 'Consents', '12 Aug', 'my-company.html?filled#consents'],
+      ['nt-info', 'Welcome to C&#8209;MORE', 'Veridian Harvest&rsquo;s profile is ready. Drop your documents on ALMA to fill it in.', 'Account', '10 Aug', 'my-company.html?filled'],
+    ],
+    walmart: [
+      ['nt-pend', 'An associate&rsquo;s food handler card expires in 60 days', 'Maria Gonzalez &middot; it runs out on 5 December.', 'Documents', '6 Oct', 'company-details.html?area=workers'],
+      ['nt-pend', 'Cyber insurance expires in 30 days', 'It runs out on 1 November. Drop the renewal on ALMA.', 'Documents', '2 Oct', 'company-details.html?open=UN-27'],
+      ['nt-pend', 'Ozark Valley Dairy&rsquo;s insurance expires in 30 days', 'Their certificate of insurance runs out on 31 October.', 'My suppliers', '1 Oct', 'suppliers.html'],
+      ['nt-pend', 'The reach truck&rsquo;s inspection needs a look', 'Powered Industrial Truck Inspection Record. Check it before its next shift.', 'Documents', '29 Sep', 'company-details.html?area=equipment'],
+      ['nt-info', 'ALMA filed the tractor&rsquo;s DOT inspection', 'DOT Annual Vehicle Inspection Report &middot; valid until 12 September 2027.', 'Documents', '12 Sep', 'company-details.html?area=equipment'],
+      ['nt-info', 'Welcome to C&#8209;MORE', 'Walmart&rsquo;s profile is ready. Invite your suppliers from My suppliers.', 'Account', '8 Sep', 'my-company.html?filled'],
+    ],
+    ajlee: [
+      ['nt-pend', 'Your human rights statement expires in 60 days', 'Human Rights and Forced Labour Statement &middot; it runs out on 6 December. Walmart sees it.', 'Documents', '7 Oct', 'company-details.html?open=UN-22'],
+      ['nt-info', 'Blue Ridge Outfitters found you on C&#8209;MORE', 'They may ask to see your documents. You choose what they see.', 'Consents', '18 Sep', 'my-company.html?filled#consents'],
+      ['nt-info', 'Welcome to C&#8209;MORE', 'Walmart invited Carolina Knits. Drop your documents on ALMA to fill in your profile.', 'Account', '15 Sep', 'my-company.html?filled'],
+    ],
   };
+  const TEST = (() => { try { return /^test@c-more\.test$/i.test((JSON.parse(sessionStorage.getItem('cm-person')) || {}).email || ''); } catch (e) { return false; } })();
   const st = N.st;
   const decode = (h) => { const t = document.createElement('textarea'); t.innerHTML = h; return t.value; };
   // the bell's, as they are now (the notification scripts add theirs as the page loads)
@@ -31,7 +52,7 @@
     return { id: N.idOf(a), el: a, prio: (mark.match(/nt-(over|pend|info)/) || ['nt-info'])[0], t: (a.querySelector('.nt-body b') || {}).innerHTML || '',
       d: (a.querySelector('.nt-body > span') || {}).innerHTML || '', about: about || 'Other', when: when || '', unread: a.classList.contains('is-unread') };
   });
-  const past = () => (PAST[N.persona] || []).map(([prio, t, d, about, when, href], k) => ({ id: `past:${N.persona}:${k}`, prio, t, d, about, when, href, unread: false }));
+  const past = () => ((!TEST && PAST[N.persona]) || []).map(([prio, t, d, about, when, href], k) => ({ id: `past:${N.persona}:${k}`, prio, t, d, about, when, href, unread: false }));
   let all = [];
   const isUnread = (x) => (st.arch[x.id] ? false : x.id in st.read ? !st.read[x.id] : x.unread);
   const gather = () => { all = fromBell().concat(past()); };

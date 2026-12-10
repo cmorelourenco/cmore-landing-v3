@@ -998,8 +998,8 @@
       <div class="cd-area-head cd-arch-head"><div><h2 class="co-h-l">${m.type}${m.brand || m.model ? ` <span class="soft">&middot; ${m.brand === 'CCER (in&#8209;house)' ? m.model : [m.brand, m.model].filter(Boolean).join(' ')}</span>` : ''}</h2><p class="co-muted">${m.ref || `Serial ${m.serial}`}${m.yearBuilt ? ` &middot; built ${m.yearBuilt}` : ''} &middot; ${m.owned.toLowerCase().replace(/(&middot;|·).*$/, '').trim()} &middot; <span class="co-badge ${wc}">${wl}</span></p></div>${sw}</div>
       ${gonebar}
       ${!gone && next && next.status === 'attention' ? `<p class="cd-restricted cd-attn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4m0 4h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>Periodic inspection due ${next.exp}. Book it, and drop the report on ALMA when it is done.</p>` : ''}
-      <div class="cd-group"><div class="co-sub-head cd-group-k"><h3 class="eyebrow">Equipment profile</h3><span class="co-muted">${m.manual ? `Added ${esc(m.addedOn || m.since || '')} by hand` : m.isNew ? `Added ${esc(m.since || '')}, ${(m.how || 'from the equipment register').replace(/^\w/, (x) => x.toLowerCase())}` : per.some((x) => !NO_FILE.includes(x.status) && x.status !== 'na') ? 'Read by ALMA from its documents' : 'Data only, no file'}</span></div>
-        <div class="co-card cd-card-pad"><dl class="pd-grid">
+      <div class="cd-group"><div class="co-sub-head cd-group-k"><h3 class="eyebrow">Equipment profile</h3><span class="co-muted">${m.manual ? `Added ${esc(m.addedOn || m.since || '')} by hand` : m.isNew ? `Added ${esc(m.since || '')}, ${(m.how || 'from the equipment register').replace(/^\w/, (x) => x.toLowerCase())}` : per.some((x) => !NO_FILE.includes(x.status) && x.status !== 'na') ? 'Read by ALMA from its documents' : 'Data only, no file'}</span>${gone || !M.saveEqEdit ? '' : `<button type="button" class="btn co-btn-light btn-sm wk-edit-b" data-eq-edit="${i}"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m13.5 3.5 3 3L7 16H4v-3l9.5-9.5Z"/></svg>Edit profile</button>`}</div>
+        <div class="co-card cd-card-pad" data-eq-prof="${i}"><dl class="pd-grid">
           ${kv('Equipment type', m.type + cite(/^machine type$|^equipment$/))}${kv('Subtype', m.subtype ? esc(m.subtype) : NOF)}${kv('Brand', m.brand ? m.brand + cite(/^manufacturer$|make and model/) : NOF)}${kv('Model', m.model ? m.model + cite(/^model$|make and model/) : NOF)}
           ${kv('Serial number', m.serial + cite(/serial number|vin/))}${kv('Plate', m.plate ? m.plate + cite(/^plate$/) : '<span class="co-subtle">Not road&#8209;registered</span>')}${kv('Year built', !m.yearBuilt ? NOF : `${m.yearBuilt}${m.yearBuilt < 1995 ? ' <span class="co-subtle">&middot; before 1995, so EQ&#8209;02 instead of EQ&#8209;01</span>' : ''}${cite(/year built/)}`)}
           ${kv('Owned or rented', m.owned)}${kv('Internal code', m.ref || NOF)}${kv('Hours on the clock', m.hours ? m.hours.toLocaleString('en-US') + ' h' : '<span class="co-subtle">Not metered</span>')}
@@ -1318,6 +1318,44 @@ select.wk-in { appearance: none; padding-right: 2.25rem; cursor: pointer; backgr
       location.href = `company-details.html?area=workers&worker=${i}`;
     });
   };
+  // ---- editing a machine's profile, as a worker's: the card turns into its form; Save keeps it
+  // (DOC_MODEL.saveEqEdit, for the tab), logs it and shows the machine again ----
+  const OWNED = ['Owned', 'Rented', 'Leased'];
+  const MF = [['type', 'Equipment type'], ['subtype', 'Subtype'], ['brand', 'Brand'], ['model', 'Model'], ['serial', 'Serial number'], ['plate', 'Plate', '', 'If it is road-registered'],
+    ['yearBuilt', 'Year built', '', 'e.g. 2019'], ['owned', 'Owned or rented'], ['ref', 'Internal code']];
+  const eqVals = (i) => { const m = MACHINE[i]; return { type: m.type, subtype: m.subtype || '', brand: m.brand || '', model: m.model || '', serial: m.serial || '', plate: m.plate || '', yearBuilt: m.yearBuilt ? String(m.yearBuilt) : '', owned: m.owned || '', ref: m.ref || '' }; };
+  const editMachine = (i) => {
+    const card = groupsEl.querySelector(`[data-eq-prof="${i}"]`); if (!card) return;
+    const v = eqVals(i);
+    const field = ([k, l, cls, ph]) => {
+      const val = decodeH(v[k]);
+      const input = k === 'owned'
+        ? `<select class="wk-in" id="eq-${k}" data-eq-f="${k}">${(OWNED.includes(val) || !val ? OWNED : [val].concat(OWNED)).map((o) => `<option${o === val ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>`
+        : `<input class="wk-in" id="eq-${k}" data-eq-f="${k}" value="${esc(val)}"${ph ? ` placeholder="${ph}"` : ''}${k === 'yearBuilt' ? ' inputmode="numeric" maxlength="4"' : ''} autocomplete="off">`;
+      return `<div class="wk-f${cls ? ' ' + cls : ''}"><label for="eq-${k}">${l}</label>${input}<span class="wk-err" id="eq-err-${k}"></span></div>`;
+    };
+    card.innerHTML = `<form class="wk-form" data-eq-form="${i}" novalidate>${MF.map(field).join('')}
+      <div class="wk-foot"><button type="button" class="link-btn" data-eq-cancel="${i}">Cancel</button><button type="submit" class="btn btn-primary btn-sm">Save changes</button></div></form>`;
+    const b = groupsEl.querySelector(`[data-eq-edit="${i}"]`); if (b) b.hidden = true;
+    card.querySelector('#eq-type').focus();
+    card.querySelector('form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const nv = {}; card.querySelectorAll('[data-eq-f]').forEach((x) => { nv[x.dataset.eqF] = x.value.trim(); });
+      card.querySelectorAll('.wk-in').forEach((x) => x.classList.remove('is-bad')); card.querySelectorAll('.wk-err').forEach((x) => { x.textContent = ''; });
+      const bad = [['type', !nv.type, 'Give its equipment type.'], ['serial', !nv.serial, 'Give its serial number.'],
+        ['yearBuilt', nv.yearBuilt && !(/^\d{4}$/.test(nv.yearBuilt) && +nv.yearBuilt >= 1900 && +nv.yearBuilt <= new Date().getFullYear()), 'Give the year as four digits, for example 2019.']].filter((x) => x[1]);
+      if (bad.length) { bad.forEach(([k, , msg]) => { card.querySelector(`#eq-${k}`).classList.add('is-bad'); card.querySelector(`#eq-err-${k}`).textContent = msg; }); card.querySelector(`#eq-${bad[0][0]}`).focus(); return; }
+      const label = Object.fromEntries(MF.map(([k, l]) => [k, l]));
+      const changed = MF.map(([k]) => k).filter((k) => nv[k] !== decodeH(v[k]));
+      if (!changed.length) { renderMachine(i); return; }
+      const patch = {}; changed.forEach((k) => { patch[k] = k === 'yearBuilt' ? (nv[k] ? +nv[k] : null) : esc(nv[k]); });
+      M.saveEqEdit(i, patch);
+      if (window.CMEquipLog) window.CMEquipLog.add(i, { ev: 'edited', what: changed.map((k) => label[k]).join(', ') });
+      const name = `${esc(nv.type)}${nv.brand || nv.model ? ` &middot; ${esc([nv.brand, nv.model].filter(Boolean).join(' '))}` : ''}`;
+      try { sessionStorage.setItem('cm-upload-toast', `${name}: its profile is saved.`); } catch (err) {}
+      location.href = `company-details.html?area=equipment&machine=${i}`;
+    });
+  };
   const unarchive = (i, kind = 'workers') => {
     if (kind === 'equipment') {
       window.DOC_MODEL.saveEqArchive(i, null);
@@ -1372,6 +1410,8 @@ select.wk-in { appearance: none; padding-right: 2.25rem; cursor: pointer; backgr
     const cg = e.target.closest('[data-chg]'); if (cg) { e.stopPropagation(); if (pop && pop.dataset.for === cg.dataset.chg) closePop(); else { openPop(cg); pop.dataset.for = cg.dataset.chg; } return; }
     const we = e.target.closest('[data-wk-edit]'); if (we) { editWorker(+we.dataset.wkEdit); return; }
     const wx = e.target.closest('[data-wk-cancel]'); if (wx) { renderWorker(+wx.dataset.wkCancel); return; }
+    const me2 = e.target.closest('[data-eq-edit]'); if (me2) { editMachine(+me2.dataset.eqEdit); return; }
+    const mx2 = e.target.closest('[data-eq-cancel]'); if (mx2) { renderMachine(+mx2.dataset.eqCancel); return; }
     const sw = e.target.closest('[data-archive]');
     if (sw) { const i = +sw.dataset.archive, k = sw.dataset.archiveK || 'workers'; if (sw.getAttribute('aria-checked') === 'true') unarchive(i, k); else askArchive(i, k); return; }
     const ua = e.target.closest('[data-unarchive]'); if (ua) { unarchive(+ua.dataset.unarchive, ua.dataset.archiveK || 'workers'); return; }

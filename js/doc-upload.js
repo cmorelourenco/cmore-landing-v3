@@ -1536,6 +1536,9 @@ button.cmu-acc:disabled { opacity: .45; cursor: default; }
       const pCard = MQ ? mCard : `<section class="cmu-r cmu-wk-p"><span class="cmu-pic" aria-hidden="true">${esc(initials(v.name || q.name))}</span>${q.nameEdit
         ? `<input class="cmu-wk-nm is-edit" data-pf="name" value="${esc(v.name || q.name)}" aria-label="Their full name"><button type="button" class="btn btn-quiet btn-sm" data-wnmdone>Done</button>`
         : `<b class="cmu-wk-nmt">${esc(v.name || q.name)}</b>${q.fe && q.fe.has('name') ? corrB() : ''}<button type="button" class="link-btn" data-wnmedit>Edit name</button>`}</section>`;
+      // found from their own documents (no register line to read it from): their Internal ID, the
+      // company's own number for them, to type in if it has one
+      const iidCard = MQ || lk != null ? '' : `<section class="cmu-r cmu-manual"><dl class="cmu-fields"><div data-row="p:iid"><dt>Internal ID</dt><dd><input data-pf="iid" value="${esc(v.iid || '')}" aria-label="Internal ID" placeholder="Optional"><span class="cmu-tg">${tagP(q, 'iid')}</span></dd></div></dl></section>`;
       const dCard = (r) => {
         const k = results.indexOf(r), sl = r.slot, op = wOpen === k && r.on;
         if (!r.on) return `<section class="cmu-r cmu-wk-d is-off" data-wk="${k}"><div class="cmu-r-h"><span class="cmu-ic">${FILE}</span><div class="cmu-r-t"><h3>${esc(sl ? sl.name : r.file.name)}</h3><p>${esc(r.file.name)} &middot; left out, not saved</p></div><button type="button" class="link-btn" data-wdin="${k}">Undo</button></div></section>`;
@@ -1560,7 +1563,7 @@ button.cmu-acc:disabled { opacity: .45; cursor: default; }
       const all = easy ? `<button class="cmu-acc" type="button" data-wdall>${TICK}Accept all</button>` : tot && acc === tot ? '<button class="cmu-acc" type="button" data-wdunall>Unaccept all</button>' : '';
       const bar = (end) => `<div class="cmu-bar${end ? ' cmu-bar-end' : ''}"><span>${acc} of ${tot} accepted</span>${all}</div>`;
       const docs = nD ? `<h3 class="cmu-h">Documents &middot; ${nD}</h3>${bar()}${D.map(dCard).join('')}${regCard}${bar(true)}` : `<p class="cmu-dnone">No documents of ${MQ ? 'its' : 'theirs'} in these files.</p>`;
-      $('cmu-body').innerHTML = top + (q.moved ? `<p class="cmu-note" role="status">${q.moved}</p>` : '') + pCard + docs;
+      $('cmu-body').innerHTML = top + (q.moved ? `<p class="cmu-note" role="status">${q.moved}</p>` : '') + pCard + iidCard + docs;
       wkFoot();
     };
     // typed over: the field reads as corrected at once (no repaint, so the field keeps the focus)
@@ -1717,7 +1720,7 @@ button.cmu-acc:disabled { opacity: .45; cursor: default; }
         const v = q.prof || {}, w = q.was || {}, dd = {};
         if (v.role !== w.role) crew.roles[q.i] = M.esc(v.role);
         if (v.name && v.name !== w.name) crew.names[q.i] = M.esc(v.name.trim());
-        ['birth', 'nationality', 'tax', 'ss', 'address', 'since'].forEach((f) => { if (v[f] !== w[f]) dd[f] = v[f]; });
+        ['birth', 'nationality', 'tax', 'ss', 'address', 'since', 'iid'].forEach((f) => { if (v[f] !== w[f]) dd[f] = f === 'iid' ? M.esc((v[f] || '').trim()) : v[f]; });
         if (Object.keys(dd).length) crew.details[q.i] = dd;
         if (v.type !== w.type || v.no !== w.no || v.valid !== w.valid) M.saveId(q.i, { type: v.type, no: v.no, valid: v.valid });
       });
@@ -1731,7 +1734,7 @@ button.cmu-acc:disabled { opacity: .45; cursor: default; }
       // the new products, at the end of the product list, with what the list said of them
       const freshPs = found ? found.people.filter((q) => q.i == null && q.decision === 'ok' && isP(q)).sort((a, b) => (a.ni == null ? 1e9 : a.ni) - (b.ni == null ? 1e9 : b.ni)) : [];
       const prodOf = (q) => Object.assign({}, q.prof || q.prod, { on: M.today(), how: q.manual ? '' : q.byDocs ? 'From its documents' : 'From the product list', manual: !!q.manual });
-      fresh.forEach((q) => { const v = q.prof || {}; crew.added.push([q.name, q.role || '', q.type, q.no, q.valid, M.today(), { birth: v.birth || '', nationality: v.nationality || '', tax: v.tax || '', ss: v.ss || '', address: v.address || '', since: v.since || '', employment: v.employment || '', iid: v.iid || '', manual: !!q.manual }]); });
+      fresh.forEach((q) => { const v = q.prof || {}; crew.added.push([q.name, q.role || '', q.type, q.no, q.valid, M.today(), { birth: v.birth || '', nationality: v.nationality || '', tax: v.tax || '', ss: v.ss || '', address: v.address || '', since: v.since || '', employment: v.employment || '', iid: M.esc((v.iid || '').trim()), manual: !!q.manual }]); });
       done.forEach((r, j) => {
         const s = r.slot, at = s.fresh ? s.fresh.ni : s.i, k = results.indexOf(r);
         // who a list names: the workers it covers, as each one's file shows it
