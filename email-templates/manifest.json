@@ -1,111 +1,67 @@
 {
- "versions": {
-  "v1": {
-   "name": "Ground",
-   "blurb": "Light beige ground with a single white sheet. Coral underline on one word, the activate rule, pill button. The calmest of the four and the closest to the landing page body copy."
-  },
-  "v2": {
-   "name": "Graphite band",
-   "blurb": "Graphite header and footer bands taken from the early-access strip, with a 2px coral rule. Drawn cards and the graphite filled button. Strongest brand presence."
-  },
-  "v3": {
-   "name": "Sphere",
-   "blurb": "The grainy spheres from the hero behind a light-to-bold headline with a coral full stop. Centred, airy and the most editorial."
-  },
-  "v4": {
-   "name": "Pixel",
-   "blurb": "Built from the square devices: code digits in drawn tiles, the Turn progress bar for expiry, numbered steps in the reset. Most structured."
-  }
- },
- "types": {
-  "2fa": "Sign-in code",
-  "reset": "Password reset",
-  "welcome": "Welcome"
- },
  "emails": [
   {
-   "v": "v1",
    "t": "2fa",
-   "file": "v1-2fa.html",
+   "file": "2fa.html",
+   "label": "Sign-in code",
    "subject": "Your C-MORE sign-in code: 482913",
    "pre": "Use 482913 to finish signing in. It expires in 10 minutes."
   },
   {
-   "v": "v1",
    "t": "reset",
-   "file": "v1-reset.html",
+   "file": "reset.html",
+   "label": "Password reset",
    "subject": "Reset your C-MORE password",
    "pre": "Choose a new password. The link works once and expires in 60 minutes."
   },
   {
-   "v": "v1",
    "t": "welcome",
-   "file": "v1-welcome.html",
+   "file": "welcome.html",
+   "label": "Welcome",
    "subject": "Welcome to C-MORE, Marta",
-   "pre": "Marta, your account for Lusofrio, Lda is ready. Here is how to get started."
+   "pre": "Marta, your account for Lusofrio, Lda is ready."
   },
   {
-   "v": "v2",
-   "t": "2fa",
-   "file": "v2-2fa.html",
-   "subject": "Your C-MORE sign-in code: 482913",
-   "pre": "Use 482913 to finish signing in. It expires in 10 minutes."
+   "t": "expiring-one",
+   "file": "expiring-one.html",
+   "label": "Expiring \u00b7 one",
+   "subject": "ISO 9001 certificate expires in 12 days",
+   "pre": "Your ISO 9001 certificate expires on 22 Dec 2026. Upload the renewed version before then."
   },
   {
-   "v": "v2",
-   "t": "reset",
-   "file": "v2-reset.html",
-   "subject": "Reset your C-MORE password",
-   "pre": "Choose a new password. The link works once and expires in 60 minutes."
+   "t": "expiring-many",
+   "file": "expiring-many.html",
+   "label": "Expiring \u00b7 several",
+   "subject": "4 documents are expiring soon",
+   "pre": "4 of Lusofrio, Lda's documents expire in the next weeks. The first one on 22 Dec 2026."
   },
   {
-   "v": "v2",
-   "t": "welcome",
-   "file": "v2-welcome.html",
-   "subject": "Welcome to C-MORE, Marta",
-   "pre": "Marta, your account for Lusofrio, Lda is ready. Here is how to get started."
+   "t": "expiring-count",
+   "file": "expiring-count.html",
+   "label": "Expiring \u00b7 count only",
+   "subject": "4 documents are expiring soon",
+   "pre": "4 of Lusofrio, Lda's documents expire in the next 30 days. The first one on 22 Dec 2026."
   },
   {
-   "v": "v3",
-   "t": "2fa",
-   "file": "v3-2fa.html",
-   "subject": "Your C-MORE sign-in code: 482913",
-   "pre": "Use 482913 to finish signing in. It expires in 10 minutes."
+   "t": "invite",
+   "file": "invite.html",
+   "label": "Supplier invitation",
+   "subject": "CCER invited you to Hospital de S\u00e3o Jo\u00e3o on C-MORE",
+   "pre": "CCER wants to work with Frigoserve, Lda through C-MORE. Accept the invitation to get started."
   },
   {
-   "v": "v3",
-   "t": "reset",
-   "file": "v3-reset.html",
-   "subject": "Reset your C-MORE password",
-   "pre": "Choose a new password. The link works once and expires in 60 minutes."
+   "t": "expired-one",
+   "file": "expired-one.html",
+   "label": "Expired \u00b7 one",
+   "subject": "Public liability insurance has expired",
+   "pre": "Your Public liability insurance expired on 3 Dec 2026. Upload a valid version to stay audit ready."
   },
   {
-   "v": "v3",
-   "t": "welcome",
-   "file": "v3-welcome.html",
-   "subject": "Welcome to C-MORE, Marta",
-   "pre": "Marta, your account for Lusofrio, Lda is ready. Here is how to get started."
-  },
-  {
-   "v": "v4",
-   "t": "2fa",
-   "file": "v4-2fa.html",
-   "subject": "Your C-MORE sign-in code: 482913",
-   "pre": "Use 482913 to finish signing in. It expires in 10 minutes."
-  },
-  {
-   "v": "v4",
-   "t": "reset",
-   "file": "v4-reset.html",
-   "subject": "Reset your C-MORE password",
-   "pre": "Choose a new password. The link works once and expires in 60 minutes."
-  },
-  {
-   "v": "v4",
-   "t": "welcome",
-   "file": "v4-welcome.html",
-   "subject": "Welcome to C-MORE, Marta",
-   "pre": "Marta, your account for Lusofrio, Lda is ready. Here is how to get started."
+   "t": "expired-many",
+   "file": "expired-many.html",
+   "label": "Expired \u00b7 several",
+   "subject": "3 documents have expired",
+   "pre": "3 of Lusofrio, Lda's documents are past their expiry date. Upload valid versions to stay audit ready."
   }
  ]
 }
