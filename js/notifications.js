@@ -1,8 +1,8 @@
 /* Notifications page (notifications.html): what's in the bell, and what came before it, in one
    table. All shows what isn't archived, Unread what's still new, Read what was opened, Archived what was put away. Search
    reads the title, the text and what it's about; Filter narrows by what it's about and how urgent.
-   Open one and it's read, and it goes where the bell would take you; each row can also be marked
-   read or unread, and archived or brought back. What's read and archived is kept for this tab
+   Open one and it's read, and it goes where the bell would take you; each row's ⋮ menu (as
+   Documents') marks it read or unread, and archives it or brings it back. What's read and archived is kept for this tab
    (js/nt-state.js), so the bell shows the same. */
 (() => {
   const N = window.CMNotes, rows = document.querySelector('[data-nf-rows]'); if (!N || !rows) return;
@@ -48,6 +48,7 @@
     arch: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m20.25 7.5-.625 10.632a2.25 2.25 0 0 1-2.247 2.118H6.622a2.25 2.25 0 0 1-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125Z"/></svg>',
     back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 15 3 9m0 0 6-6M3 9h12a6 6 0 0 1 0 12h-3"/></svg>',
   };
+  const DOTS = '<svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="10" cy="4" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="10" cy="16" r="1.6"/></svg>';
   const tabsEl = document.querySelector('[data-nf-tabs]'), qEl = document.querySelector('[data-q]'), readAll = document.querySelector('[data-readall]'), clear = document.querySelector('[data-clear]');
   const fBtn = document.querySelector('[data-filt-btn]'), fPanel = document.querySelector('[data-filt-panel]'), fN = document.querySelector('[data-filt-n]');
   const TICK = '<svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M16.7 5.3a1 1 0 0 1 0 1.4l-8 8a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4L8 12.6l7.3-7.3a1 1 0 0 1 1.4 0Z" clip-rule="evenodd"/></svg>';
@@ -59,7 +60,7 @@
       return `<tr class="nf-row${u ? ' is-unread' : ''}" data-id="${esc(x.id)}" tabindex="0" role="link" aria-label="${esc(plain)}${u ? ', unread' : ''}">
         <td><div class="nf-n"><span class="nt-mark ${x.prio}" title="${PRIO[x.prio]}"></span><div><span class="sr-only">${PRIO[x.prio]}: </span><span class="nf-t">${x.t}${u ? '<span class="nf-dot" aria-hidden="true"></span>' : ''}</span><span class="nf-d">${x.d}</span></div></div></td>
         <td>${esc(x.about)}</td><td class="nf-when">${esc(x.when)}</td>
-        <td class="nf-acts">${ar ? '' : `<button type="button" class="nf-act" data-read title="${u ? 'Mark as read' : 'Mark as unread'}" aria-label="${u ? 'Mark as read' : 'Mark as unread'}: ${esc(plain)}">${u ? ICON.read : ICON.unread}</button>`}<button type="button" class="nf-act" data-arch title="${ar ? 'Move back to All' : 'Archive'}" aria-label="${ar ? 'Move back to All' : 'Archive'}: ${esc(plain)}">${ar ? ICON.back : ICON.arch}</button></td></tr>`;
+        <td class="nf-acts"><button type="button" class="cd-up cd-kebab" data-kmenu aria-haspopup="menu" aria-expanded="false" title="More" aria-label="More for ${esc(plain)}">${DOTS}</button></td></tr>`;
     }).join('') : `<tr><td class="nf-none" colspan="4">${q || on.about.size || on.prio.size ? 'No notifications match that.' : tab === 'archived' ? 'Nothing archived yet. Archive a notification once it&rsquo;s dealt with.' : tab === 'unread' ? 'You&rsquo;re all caught up.' : tab === 'read' ? 'Nothing read yet.' : 'No notifications yet.'}</td></tr>`;
     const n = { all: all.filter((x) => !st.arch[x.id]).length, unread: all.filter(isUnread).length, read: all.filter((x) => !st.arch[x.id] && !isUnread(x)).length, archived: all.filter((x) => st.arch[x.id]).length };
     tabsEl.querySelectorAll('[data-n]').forEach((s) => { s.textContent = n[s.dataset.n] || ''; });
@@ -101,11 +102,47 @@
   rows.addEventListener('click', (e) => {
     const tr = e.target.closest('tr[data-id]'); if (!tr) return;
     const x = all.find((y) => y.id === tr.dataset.id); if (!x) return;
-    if (e.target.closest('[data-read]')) { st.read[x.id] = !isUnread(x) ? false : true; refresh(); return; }
-    if (e.target.closest('[data-arch]')) { if (st.arch[x.id]) delete st.arch[x.id]; else { st.arch[x.id] = 1; st.read[x.id] = true; } refresh(); return; }
+    const k = e.target.closest('[data-kmenu]'); if (k) { e.stopPropagation(); menu.toggle(k, x); return; }
     go(x);
   });
   rows.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('tr[data-id]')) { e.preventDefault(); e.target.click(); } });
+
+  // a row's ⋮ menu, as Documents' (js/doc-upload.js): Mark as read (or unread), Archive (or back)
+  const menu = (() => {
+    let m = null, btn = null, cur = null;
+    const close = (back) => { if (!m || m.hidden) return; m.hidden = true; if (btn) { btn.setAttribute('aria-expanded', 'false'); btn.classList.remove('is-on'); if (back && btn.isConnected) btn.focus({ preventScroll: true }); } btn = null; };
+    const build = () => {
+      m = document.createElement('div'); m.className = 'cd-kmenu'; m.setAttribute('role', 'menu'); m.hidden = true; document.body.appendChild(m);
+      m.addEventListener('click', (e) => {
+        const it = e.target.closest('[data-k]'); if (!it) return; const x = cur; close();
+        if (it.dataset.k === 'read') st.read[x.id] = isUnread(x);
+        else if (st.arch[x.id]) delete st.arch[x.id]; else { st.arch[x.id] = 1; st.read[x.id] = true; }
+        refresh();
+      });
+      m.addEventListener('keydown', (e) => {
+        const its = [...m.querySelectorAll('.cd-km-i')], i = its.indexOf(document.activeElement);
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); its[(i + (e.key === 'ArrowDown' ? 1 : its.length - 1)) % its.length].focus(); }
+        else if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); e.stopPropagation(); close(true); }
+      });
+      document.addEventListener('click', (e) => { if (!m.hidden && !m.contains(e.target) && !e.target.closest('[data-kmenu]')) close(); });
+      addEventListener('scroll', () => close(), { passive: true, capture: true });
+      addEventListener('resize', () => close());
+    };
+    const toggle = (b, x) => {
+      if (!m) build();
+      if (btn === b && !m.hidden) { close(true); return; }
+      close(); btn = b; cur = x;
+      const ar = !!st.arch[x.id], u = isUnread(x);
+      m.innerHTML = (ar ? '' : `<button type="button" class="cd-km-i" role="menuitem" data-k="read">${u ? ICON.read : ICON.unread}${u ? 'Mark as read' : 'Mark as unread'}</button>`)
+        + `<button type="button" class="cd-km-i" role="menuitem" data-k="arch">${ar ? ICON.back : ICON.arch}${ar ? 'Move back to All' : 'Archive'}</button>`;
+      m.setAttribute('aria-label', b.getAttribute('aria-label')); m.hidden = false;
+      b.setAttribute('aria-expanded', 'true'); b.classList.add('is-on');
+      const r = b.getBoundingClientRect(), h = m.offsetHeight, up = r.bottom + 6 + h > innerHeight - 8 && r.top - 6 - h > 8;
+      m.style.top = `${up ? r.top - 6 - h : r.bottom + 6}px`; m.style.left = `${Math.max(8, r.right - m.offsetWidth)}px`;
+      m.querySelector('.cd-km-i').focus({ preventScroll: true });
+    };
+    return { toggle };
+  })();
 
   // the bell and this page are the same notifications: a change in one shows in the other
   const nt = document.getElementById('nt');
