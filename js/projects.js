@@ -17,6 +17,8 @@
     {id: 'FC-2026-018', name: 'EN13 resurfacing, Vila do Conde', own: 'owner', client: 'Infraestruturas de Portugal', sector: 'Roads & Bridges', city: 'Vila do Conde', district: 'Porto', suppliers: 4, workers: 28, start: '3 Mar 2026', deadline: '', miss: 0},
     {id: 'FC-2025-047', name: 'Garcia de Orta secondary school renovation', own: 'owner', client: 'Parque Escolar', sector: 'Education', city: 'Porto', district: 'Porto', suppliers: 3, workers: 19, start: '8 Sep 2025', deadline: '15 Jan 2027', miss: 1},
     {id: 'FC-2026-052', name: 'Quinta da Boavista apartments', own: 'owner', client: 'Boavista Living, S.A.', sector: 'Residential', city: 'Porto', district: 'Porto', suppliers: 5, workers: 33, start: '20 Apr 2026', deadline: '', miss: 0},
+    // Casais's invitation (js/project-notify.js): on the list once Miguel accepts it
+    {id: 'CS-2027-004', name: 'Campanhã intermodal terminal, phase 2', own: 'supplier', client: 'Casais', sector: 'General contractor', city: 'Porto', district: 'Porto', suppliers: 0, workers: 0, start: '1 Feb 2027', deadline: '30 Nov 2027', miss: 0, invite: true},
     {id: 'ME-2026-112', name: 'Data centre shell, Building B', own: 'supplier', client: 'Mota‑Engil', sector: 'General contractor', city: 'Matosinhos', district: 'Porto', suppliers: 9, workers: 12, start: '2 Feb 2026', deadline: '30 Nov 2026', miss: 1},
     {id: 'CF-2026-027', name: 'Clinic fit-out, level 3', own: 'supplier', client: 'CUF', sector: 'Healthcare', city: 'Porto', district: 'Porto', suppliers: 7, workers: 8, start: '15 Jun 2026', deadline: '', miss: 0},
     {id: 'SN-2026-064', name: 'Warehouse expansion', own: 'supplier', client: 'Sonae MC', sector: 'Logistics', city: 'Maia', district: 'Porto', suppliers: 11, workers: 6, start: '7 Jan 2027', deadline: '28 Feb 2027', miss: 2},
@@ -88,9 +90,12 @@
   // ---- a client's project, as its supplier sees it -------------------------------------------------
   // who the work is for (the project's client) and who added you: the company in the Client column
   const FOR = { 'ME-2026-112': 'Atlântico Data Centres, S.A.', 'ME-2026-131': 'Atlântico Data Centres, S.A.', 'CF-2026-027': 'CUF', 'CF-2026-033': 'CUF', 'SN-2026-064': 'Sonae MC', 'SN-2026-071': 'Sonae MC',
-    'CS-2026-008': 'Águas do Douro e Paiva', 'AB-2026-090': 'Câmara Municipal de Braga', 'TD-2026-014': 'APDL, Port of Leixões' };
+    'CS-2026-008': 'Águas do Douro e Paiva', 'CS-2027-004': 'Metro do Porto', 'AB-2026-090': 'Câmara Municipal de Braga', 'TD-2026-014': 'APDL, Port of Leixões' };
   // the two that just added you (the bell says so, js/project-notify.js): nothing of yours on them yet
-  const NOTIFIED = ['ME-2026-131', 'SN-2026-071'];
+  // and the one you joined from Casais's invitation (cm-pj-invite: { st: 'accepted' | 'declined', on })
+  const INVITE_ID = 'CS-2027-004';
+  const invite = () => { try { return JSON.parse(ss('cm-pj-invite') || 'null') || {}; } catch (e) { return {}; } };
+  const NOTIFIED = ['ME-2026-131', 'SN-2026-071', INVITE_ID];
   // what you put on a client's project: your suppliers, and the workers, machines and materials you
   // bring, each with the documents you share for it (null: all it has on file). Kept for the tab; until
   // you change it, the ones you'd already been on carry some of your crew and machines
@@ -110,7 +115,7 @@
   const E0 = edits(), ed = (p) => Object.assign({}, p, E0[p.id] || {});
   const all = added().map(ed).map((p) => Object.assign({}, p, { h: hash(p.id), own: 'owner', isNew: true, docs: { asked: 0, ok: 0, look: 0, miss: 0 }, ongoing: !p.deadline, region: where(p), role: 'Owner',
     suppliers: (p.sups || []).length, workers: 0, text: fold([p.id, p.name, p.client, ...peopleOf(p).map((x) => x.name), p.city, p.district, p.country].concat((p.sups || []).map((x) => x.name)).join(' ')) }))
-    .concat((hasProjects() ? PROJECTS : []).map(ed).map((p) => {
+    .concat((hasProjects() ? PROJECTS : []).filter((p) => !p.invite || invite().st === 'accepted').map(ed).map((p) => {
     const h = hash(p.id), miss = p.miss, look = p.all ? 0 : (h % 3 === 0 ? 1 : 0) + (miss && h % 2 ? 1 : 0);
     const asked = p.all ? (window.CMProjectReq ? window.CMProjectReq.reqOf(p).length : p.asked) : 9 + (h % 9);
     const docs = { asked, ok: asked - miss - look, look, miss };
@@ -256,7 +261,7 @@ html[data-theme="dark"] .pj-tbl .pj-role.is-supplier { background: #2e6e68; colo
   // the Documents column, as the Documents tables' Status: the worst first, and the chevron
   const badgeOf = (x) => (!x.asked ? '<span class="co-badge b-neu">None asked yet</span>' : x.miss ? `<span class="co-badge b-over">${x.miss} missing</span>` : x.look ? `<span class="co-badge b-pend">${x.look} to look at</span>` : '<span class="co-badge b-ok">All valid</span>');
   const rowOf = (p) => `<tr class="pj-row${p.isNew || p.isNotified ? ' is-new' : ''}" tabindex="0" role="link" data-pj="${esc(p.id)}" aria-label="${esc(p.name)}, ${esc(p.id)}${p.isNew || p.isNotified ? ', new' : ''}: open the project">`
-    + `<td${p.isNew || p.isNotified ? ` title="${p.isNotified ? 'New: you were just added to it' : 'New: added recently'}"` : ''}><span class="n">${esc(p.name)}${p.isNew || p.isNotified ? '<span class="sr-only"> (new)</span>' : ''}</span><span class="d">${esc(p.id)}<span class="co-badge pj-role ${p.role === 'Owner' ? 'is-owner' : 'is-supplier'}">${p.role}</span></span></td>`
+    + `<td${p.isNew || p.isNotified ? ` title="${p.isNotified ? (p.invite ? 'New: you joined it' : 'New: you were just added to it') : 'New: added recently'}"` : ''}><span class="n">${esc(p.name)}${p.isNew || p.isNotified ? '<span class="sr-only"> (new)</span>' : ''}</span><span class="d">${esc(p.id)}<span class="co-badge pj-role ${p.role === 'Owner' ? 'is-owner' : 'is-supplier'}">${p.role}</span></span></td>`
     + `<td><span class="n">${esc(p.client)}</span><span class="d">${esc(p.sector || '')}</span></td>`
     + `<td>${p.start ? esc(p.start) : '<span class="cd-dash">&mdash;</span>'}</td>`
     + `<td>${p.deadline ? esc(p.deadline) : '<span class="cd-dash" title="No end date set">&mdash;</span>'}</td>`
@@ -488,5 +493,5 @@ html[data-theme="dark"] .pj-tbl .pj-role.is-supplier { background: #2e6e68; colo
     'Electrical installations', 'Plumbing and drainage', 'HVAC', 'Fire protection', 'Lifts and escalators', 'Telecoms and security systems',
     'Scaffolding', 'Crane and lifting services', 'Landscaping', 'Site cleaning', 'Site security', 'Waste management', 'Transport and logistics', 'Other'];
   const workText = (x) => { const t = (x && x.work) || '', d = ((x && x.detail) || '').trim(); return t === 'Other' ? d || 'Other' : [t, d].filter(Boolean).join(' · '); };
-  window.CMProjects = { GUEST_ID, GUEST_BY, saveEdit, statusOf, statusHtml, setHold, STATUS, WORK_TYPES, workText, all: () => all.slice(), open: (id) => { const p = all.find((x) => x.id === id); if (p) open(p); }, teamOf, saveTeam, NOTIFIED, where, peopleOf, itemsOf, hasProjects, pl };
+  window.CMProjects = { GUEST_ID, GUEST_BY, saveEdit, statusOf, statusHtml, setHold, STATUS, WORK_TYPES, workText, all: () => all.slice(), open: (id) => { const p = all.find((x) => x.id === id); if (p) open(p); }, teamOf, saveTeam, NOTIFIED, INVITE_ID, invite, where, peopleOf, itemsOf, hasProjects, pl };
 })();

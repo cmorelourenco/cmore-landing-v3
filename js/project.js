@@ -758,7 +758,7 @@ html[data-theme="dark"] .pjh-role.is-supplier { background: #2e6e68; color: #ebf
       const parts = [['suppliers', team.subs, 'Your suppliers', 'None on it yet.'], ['workers', st(TEAM.workers), '', 'Add the ones you bring.'], ['equipment', st(TEAM.equipment), '', 'Add the ones you bring.'], ['materials', st(TEAM.materials), '', 'Add what you supply or use.']];
       const need = parts.reduce((n, [, l]) => n + l.filter((x) => x.st === 'miss' || x.st === 'soon').length, 0);
       const empty = !team.subs.length && !team.workers.length && !team.equipment.length && !team.products.length;
-      return `${p.isNotified && empty ? `<p class="pjp-note is-new">${BELL}<span><b>${esc(nb(p.client))} added you to this project.</b> Add the suppliers, workers, machines and materials you&rsquo;re bringing, and choose the documents they see for each.</span></p>` : ''}
+      return `${p.isNotified && empty ? `<p class="pjp-note is-new">${BELL}<span><b>${p.invite ? 'You joined this project.' : `${esc(nb(p.client))} added you to this project.`}</b> Add the suppliers, workers, machines and materials you&rsquo;re bringing, and choose the documents they see for each.</span></p>` : ''}
         ${kBand(need)}
         <div class="pjo-kpis" role="list">${parts.map(kCard).join('')}</div>
         <div class="pjp-grid"><div class="pjp-col">
@@ -1342,6 +1342,7 @@ table[data-tq-for] th.c .cd-sort { justify-content: center; }
     dw.classList.remove('is-open'); document.documentElement.style.overflow = '';
     setTimeout(() => { if (!dw.classList.contains('is-open')) dw.hidden = true; }, 320);
     if (back && back.isConnected) back.focus({ preventScroll: true });
+    document.dispatchEvent(new CustomEvent('cm-pj-drawer-closed'));
   };
   const pickRow = (key, x, on, dis, sub) => `<li><label class="${on ? 'is-on' : ''}${dis ? ' is-dis' : ''}" data-text="${esc(fold(x.name + ' ' + (x.sub || '')))}"><input type="checkbox" data-pick="${esc(key)}"${on ? ' checked' : ''}${dis ? ' disabled' : ''}><span class="t"><span class="n">${esc(nb(x.name))}</span><span class="d">${esc(sub)}</span></span>${x.badge || ''}</label></li>`;
   const openPick = (what, pre) => {
@@ -1844,6 +1845,10 @@ table[data-tq-for] th.c .cd-sort { justify-content: center; }
   });
   addEventListener('hashchange', () => { if (!curWk && tabFromHash() !== tab) go(tabFromHash()); });
 
+  // a client's project you've just joined: ALMA walks you through your part of it (js/project-join.js)
+  if (!own) window.CMProjectPage = { id: p.id, name: p.name, client: nb(p.client), alma: ALMA_FIG, toast,
+    add: (what) => { consentWas = {}; supWas = {}; openPick(what); }, count: (k) => (team[k] || []).length,
+    docs: () => !!(supUp() && supMine().length), toDocs: () => { go('company'); scrollTo({ top: 0, behavior: 'smooth' }); } };
   if (own) { M = ownerModel(); applyReq(); supCss(); }
   // one of your suppliers on it: their page on this project
   const curSup = own && supId ? M.sups.find((x) => x.id === supId) : null;
