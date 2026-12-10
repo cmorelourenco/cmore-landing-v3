@@ -39,8 +39,8 @@
    "t": "expiring-count",
    "file": "expiring-count.html",
    "label": "Expiring \u00b7 count only",
-   "subject": "4 documents are expiring soon",
-   "pre": "4 of Lusofrio, Lda's documents expire in the next 30 days. The first one on 22 Dec 2026."
+   "subject": "14 documents are expiring soon",
+   "pre": "14 of Lusofrio, Lda's documents expire in the next 30 days. The first one on 22 Dec 2026."
   },
   {
    "t": "invite",
