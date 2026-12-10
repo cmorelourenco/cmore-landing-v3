@@ -360,6 +360,8 @@ window.DOC_MODEL = (() => {
     const x = Object.assign({}, add[6] || {}, crew.details[i] || {});
     if (Object.keys(x).length) {
       ['birth', 'address', 'tax', 'ss'].forEach((k) => { if (x[k]) p[k] = x[k]; });
+      // their internal ID: optional, so one cleared on Edit stays cleared
+      if (x.iid != null) p.iid = x.iid;
       if (x.since) p.since = x.since;
       if (x.nationality) { p.nationalityName = x.nationality; p.nationality = /portug/i.test(x.nationality) ? 'PT' : ''; p.nationalityRead = true; if (p.nationality === 'PT') p.passportOnly = false; }
       // what the user changed on their profile (js/company-details.js, Edit): their employment and ID,
@@ -405,7 +407,7 @@ window.DOC_MODEL = (() => {
     // one added from a register: what it said of it, and not on a site yet
     const a = i >= EQ_BASE ? eqAdded[i - EQ_BASE] : null;
     if (!a) return m;
-    return Object.assign(m, { type: a.type, brand: a.brand, model: a.model, serial: a.serial, yearBuilt: +a.year || null, ref: a.ref || '', owned: a.owned || 'Owned', certified: false, operators: [], sites: [0], hours: null, isNew: true, since: a.on, manual: !!a.manual, how: a.how || '', plate: a.plate || '', addedOn: a.on,
+    return Object.assign(m, { type: a.type, subtype: a.subtype || '', brand: a.brand, model: a.model, serial: a.serial, yearBuilt: +a.year || null, ref: a.ref || '', owned: a.owned || 'Owned', certified: false, operators: [], sites: [0], hours: null, isNew: true, since: a.on, manual: !!a.manual, how: a.how || '', plate: a.plate || '', addedOn: a.on,
       measuring: /level|laser|measur/i.test(a.type), road: /truck|dumper|tractor/i.test(a.type), lifting: /crane|lift|loader|hoist|forklift/i.test(a.type), pressure: /compressor/i.test(a.type), portableElectrical: /welding|cutter|bender|generator|light tower|laser/i.test(a.type) });
   });
 

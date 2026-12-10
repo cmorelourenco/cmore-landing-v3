@@ -310,7 +310,7 @@ window.CMUpload = (() => {
     const kinds = [...new Map(pool.concat(regSlot(), eqHere() ? [eqRegSlot()] : [], prHere() ? [prRegSlot()] : []).map((sl) => [sl.code, sl])).values()];
     // a machine, on the list or not: its name, and its serial number as what identifies it
     const mName = (m) => plain(`${m.type} · ${m.brand ? `${m.brand} ` : ''}${m.model}`);
-    const knownM = (m, i) => get('m' + i, () => ({ i, kind: 'equipment', name: mName(m), type: 'Serial number', no: plain(m.serial), mach: { type: plain(m.type), brand: plain(m.brand), model: plain(m.model), serial: plain(m.serial), year: String(m.yearBuilt), ref: plain(m.ref) } }));
+    const knownM = (m, i) => get('m' + i, () => ({ i, kind: 'equipment', name: mName(m), type: 'Serial number', no: plain(m.serial), mach: { type: plain(m.type), subtype: plain(m.subtype || ''), brand: plain(m.brand), model: plain(m.model), serial: plain(m.serial), year: String(m.yearBuilt), ref: plain(m.ref) } }));
     const freshM = ([type, brand, model, serial, year, ref]) => get('e' + fold(serial), () => ({ i: null, kind: 'equipment', name: mName({ type, brand, model }), type: 'Serial number', no: serial, mach: { type, brand, model, serial, year, ref, owned: 'Owned' } }));
     const serials = new Set((M.MACHINE || []).map((m) => fold(plain(m.serial))));
     // a product, on the list or not: its name, and its manufacturer's reference as what identifies it
@@ -1185,10 +1185,10 @@ button.cmu-acc:disabled { opacity: .45; cursor: default; }
     };
     // ---- then she reads each one's details from the files (a register has them all; an ID document,
     // what's on it), shown as she read them and open to changes, as a document's fields are
-    const PF = [['name', 'Full name'], ['role', 'Job category'], ['type', 'ID document'], ['no', 'Document number'], ['valid', 'Valid until', 1], ['birth', 'Birth date', 1],
+    const PF = [['name', 'Full name'], ['iid', 'Internal ID'], ['role', 'Job category'], ['type', 'ID document'], ['no', 'Document number'], ['valid', 'Valid until', 1], ['birth', 'Birth date', 1],
       ['nationality', 'Nationality'], ['tax', 'Tax number (NIF)'], ['ss', 'Social security number (NISS)'], ['address', 'Home address'], ['since', 'Start date', 1]];
     // a machine's details: what its profile has, as the register gives them
-    const PFM = [['type', 'Equipment type'], ['brand', 'Brand'], ['model', 'Model'], ['serial', 'Serial number'], ['year', 'Year built'], ['ref', 'Internal code'], ['owned', 'Owned or rented']];
+    const PFM = [['type', 'Equipment type'], ['subtype', 'Subtype'], ['brand', 'Brand'], ['model', 'Model'], ['serial', 'Serial number'], ['year', 'Year built'], ['ref', 'Internal code'], ['owned', 'Owned or rented']];
     // a product's: what its profile has, as the list gives them
     const PFP = [['name', 'Product'], ['maker', 'Manufacturer'], ['ref', 'Reference / model'], ['family', 'Product family'], ['code', 'Internal code']];
     const isM = (q) => q.kind === 'equipment', isP = (q) => q.kind === 'products', isR = (q) => isM(q) || isP(q);
@@ -1209,7 +1209,7 @@ button.cmu-acc:disabled { opacity: .45; cursor: default; }
       if (isP(q)) { q.prof = Object.assign({}, q.prod); return q.prof; }
       if (q.i != null) {
         const p = M.PERSON[q.i] || { id: ['', '', ''] };
-        q.prof = { name: plain(p.name), role: plain(p.role), type: plain(p.id[0]), no: plain(p.id[1]), valid: plain(p.id[2] || ''), birth: plain(p.birth || ''), nationality: plain(p.nationalityName || ''), tax: plain(p.tax || ''), ss: plain(p.ss || ''), address: plain(p.address || ''), since: plain(p.since || '') };
+        q.prof = { name: plain(p.name), role: plain(p.role), type: plain(p.id[0]), no: plain(p.id[1]), valid: plain(p.id[2] || ''), birth: plain(p.birth || ''), nationality: plain(p.nationalityName || ''), tax: plain(p.tax || ''), ss: plain(p.ss || ''), address: plain(p.address || ''), since: plain(p.since || ''), iid: plain(p.iid || '') };
         q.was = Object.assign({}, q.prof); return q.prof;
       }
       const h = hash(q.name), reg = q.lists.length > 0, pp = q.type === 'Passport', mo = (k) => M.MONTHS[(h + k) % 12];
@@ -1221,6 +1221,8 @@ button.cmu-acc:disabled { opacity: .45; cursor: default; }
         tax: reg || q.files.length > 1 ? nifOf(h) : '', ss: reg || q.files.length > 1 ? String(11000000000 + h * 104729).slice(0, 11).replace(/(\d{3})(\d{4})(\d{4})/, '$1 $2 $3') : '',
         address: reg ? `${STREET[h % STREET.length]} ${10 + (h % 400)}, ${4000 + (h % 370)}-${String(100 + (h % 899))} Porto` : '',
         since: reg ? fmt(since) : '',
+        // the company's own number for them: on its worker register, not on their documents
+        iid: reg ? `W-${String(1000 + (h % 9000))}` : '',
       };
       return q.prof;
     };
@@ -1248,10 +1250,10 @@ button.cmu-acc:disabled { opacity: .45; cursor: default; }
     // (ID document, tax or social security) are needed, the rest is optional; their documents, if
     // dropped here, ALMA reads and they're checked as any worker's are
     const MG = [['Worker', [['name', 'Full name'], ['role', 'Job category'], ['nationality', 'Nationality'], ['birth', 'Birth date', 'date'], ['tax', 'Tax number'], ['ss', 'Social security number'], ['address', 'Home address', 'wide']]],
-      ['Employment', [['employment', 'Contract', ['Permanent contract', 'Fixed-term contract', 'Temporary agency contract']], ['since', 'Start date', 'date']]],
+      ['Employment', [['employment', 'Contract', ['Permanent contract', 'Fixed-term contract', 'Temporary agency contract']], ['since', 'Start date', 'date'], ['iid', 'Internal ID']]],
       ['Identification', [['type', 'ID document', US ? ['Driver’s license', 'State ID', 'U.S. passport', 'Permanent resident card'] : ['Citizen card', 'Passport', 'Residence permit', 'Identity card (EU)']], ['no', 'Document number'], ['valid', 'Valid until', 'date']]]];
     // a machine's: the equipment profile's fields; what it is and its serial number are needed
-    const MGM = [['Machine', [['type', 'Equipment type'], ['brand', 'Brand'], ['model', 'Model'], ['serial', 'Serial number'], ['year', 'Year built'], ['plate', 'Plate', 'opt'], ['ref', 'Internal code'], ['owned', 'Owned or rented', ['Owned', 'Rented']]]]];
+    const MGM = [['Machine', [['type', 'Equipment type'], ['subtype', 'Subtype'], ['brand', 'Brand'], ['model', 'Model'], ['serial', 'Serial number'], ['year', 'Year built'], ['plate', 'Plate', 'opt'], ['ref', 'Internal code'], ['owned', 'Owned or rented', ['Owned', 'Rented']]]]];
     const mIsM = () => !!(manual && manual.kind === 'equipment');
     // a product's: the product profile's fields; its name and the manufacturer's reference are needed
     const MGP = [['Product', [['name', 'Commercial name'], ['maker', 'Manufacturer'], ['ref', 'Manufacturer reference / model'], ['family', 'Product family', ['Other', 'Cement', 'Concrete', 'Steel', 'Insulation', 'Coverings', 'Windows and doors']], ['code', 'Internal code'], ['standard', 'Harmonised standard'], ['ce', 'CE marked', ['No', 'Yes']], ['hazardous', 'Hazardous product', ['No', 'Yes']]]]];
@@ -1729,7 +1731,7 @@ button.cmu-acc:disabled { opacity: .45; cursor: default; }
       // the new products, at the end of the product list, with what the list said of them
       const freshPs = found ? found.people.filter((q) => q.i == null && q.decision === 'ok' && isP(q)).sort((a, b) => (a.ni == null ? 1e9 : a.ni) - (b.ni == null ? 1e9 : b.ni)) : [];
       const prodOf = (q) => Object.assign({}, q.prof || q.prod, { on: M.today(), how: q.manual ? '' : q.byDocs ? 'From its documents' : 'From the product list', manual: !!q.manual });
-      fresh.forEach((q) => { const v = q.prof || {}; crew.added.push([q.name, q.role || '', q.type, q.no, q.valid, M.today(), { birth: v.birth || '', nationality: v.nationality || '', tax: v.tax || '', ss: v.ss || '', address: v.address || '', since: v.since || '', employment: v.employment || '', manual: !!q.manual }]); });
+      fresh.forEach((q) => { const v = q.prof || {}; crew.added.push([q.name, q.role || '', q.type, q.no, q.valid, M.today(), { birth: v.birth || '', nationality: v.nationality || '', tax: v.tax || '', ss: v.ss || '', address: v.address || '', since: v.since || '', employment: v.employment || '', iid: v.iid || '', manual: !!q.manual }]); });
       done.forEach((r, j) => {
         const s = r.slot, at = s.fresh ? s.fresh.ni : s.i, k = results.indexOf(r);
         // who a list names: the workers it covers, as each one's file shows it
@@ -1873,7 +1875,7 @@ button.cmu-acc:disabled { opacity: .45; cursor: default; }
         }
         // a machine: added as typed, or with its documents read and checked as any machine's
         if (mIsM()) {
-          const mach = { type: v.type.trim(), brand: (v.brand || '').trim(), model: (v.model || '').trim(), serial: v.serial.trim(), year: (v.year || '').trim(), ref: (v.ref || '').trim(), owned: v.owned || 'Owned', plate: (v.plate || '').trim() };
+          const mach = { type: v.type.trim(), subtype: (v.subtype || '').trim(), brand: (v.brand || '').trim(), model: (v.model || '').trim(), serial: v.serial.trim(), year: (v.year || '').trim(), ref: (v.ref || '').trim(), owned: v.owned || 'Owned', plate: (v.plate || '').trim() };
           const at = manual.ret === 'who' ? files.length : 0;
           const q = { key: `manualm${found ? found.people.length : 0}`, i: null, kind: 'equipment', byDocs: true, manual: true, name: plain(`${mach.type}${mach.brand || mach.model ? ` · ${[mach.brand, mach.model].filter(Boolean).join(' ')}` : ''}`), type: 'Serial number', no: mach.serial, mach, prof: Object.assign({}, mach), files: manual.files.map((f, k) => at + k), lists: [], decision: 'ok', edited: true };
           if (manual.ret === 'who') {
@@ -2026,7 +2028,7 @@ button.cmu-acc:disabled { opacity: .45; cursor: default; }
           q2.decision = 'ok'; if (!batch.includes(q2)) batch.push(q2);
         } else if (t0 === 'm') {
           const i = +n, m = M.MACHINE[i];
-          q2 = found.people.find((x) => x.i === i && isM(x)) || (() => { const x = { key: 'm' + i, i, kind: 'equipment', byDocs: true, name: plain(M.recordName('equipment', i)), type: 'Serial number', no: plain(m.serial), mach: { type: plain(m.type), brand: plain(m.brand), model: plain(m.model), serial: plain(m.serial), year: String(m.yearBuilt), ref: plain(m.ref) }, files: [], lists: [], decision: 'ok' }; found.people.push(x); return x; })();
+          q2 = found.people.find((x) => x.i === i && isM(x)) || (() => { const x = { key: 'm' + i, i, kind: 'equipment', byDocs: true, name: plain(M.recordName('equipment', i)), type: 'Serial number', no: plain(m.serial), mach: { type: plain(m.type), subtype: plain(m.subtype || ''), brand: plain(m.brand), model: plain(m.model), serial: plain(m.serial), year: String(m.yearBuilt), ref: plain(m.ref) }, files: [], lists: [], decision: 'ok' }; found.people.push(x); return x; })();
           q2.decision = 'ok'; if (!batch.includes(q2)) batch.push(q2);
         } else {
           const i = +n, p = M.PERSON[i];

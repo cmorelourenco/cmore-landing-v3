@@ -950,7 +950,7 @@
       ${gone ? '' : `<p class="cd-restricted"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z"/></svg>Restricted personal data. Clients see it only while ${p.name.split(' ')[0]} is on one of their sites.</p>`}
       <div class="cd-group"><div class="co-sub-head cd-group-k"><h3 class="eyebrow">Worker profile</h3><span class="co-muted">${p.manual ? `Added ${esc(p.addedOn)} by hand` : p.isNew ? `Added ${esc(p.since)}, from their documents` : 'Data only, no file'}</span>${gone || !M.saveCrew ? '' : `<button type="button" class="btn co-btn-light btn-sm wk-edit-b" data-wk-edit="${i}"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m13.5 3.5 3 3L7 16H4v-3l9.5-9.5Z"/></svg>Edit profile</button>`}</div>
         <div class="co-card cd-card-pad" data-wk-prof="${i}"><dl class="pd-grid">
-          ${kv('Full name', p.name)}${kv('Job category', p.roleUnset ? '<span class="co-subtle">Not set yet</span>' : p.role)}${kv('Nationality', p.passportOnly && !p.nationalityRead ? '<span class="co-subtle">Not read yet</span>' : p.nationalityName || NOF)}
+          ${kv('Full name', p.name)}${kv('Internal ID', p.iid || NOF)}${kv('Job category', p.roleUnset ? '<span class="co-subtle">Not set yet</span>' : p.role)}${kv('Nationality', p.passportOnly && !p.nationalityRead ? '<span class="co-subtle">Not read yet</span>' : p.nationalityName || NOF)}
           ${kv('Birth date', p.birth || NOF)}${kv('Tax number', p.tax || NOF)}${kv('Social security number', p.ss || NOF)}
           ${kv('Home address', p.address || NOF)}${kv('Employment', p.employment ? `${p.employment}${p.since ? `, since ${p.since}` : ''}` : NOF)}
           ${kv('Identification', p.id[1] ? `${p.id[0]} &middot; ${p.id[1]}${p.id[2] ? `<br><span class="co-subtle">valid until ${p.id[2]}${idf && idf.file ? ' &middot; read by ALMA from their document' : ''}</span>` : ''}` : NOF)}
@@ -1000,7 +1000,7 @@
       ${!gone && next && next.status === 'attention' ? `<p class="cd-restricted cd-attn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4m0 4h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>Periodic inspection due ${next.exp}. Book it, and drop the report on ALMA when it is done.</p>` : ''}
       <div class="cd-group"><div class="co-sub-head cd-group-k"><h3 class="eyebrow">Equipment profile</h3><span class="co-muted">${m.manual ? `Added ${esc(m.addedOn || m.since || '')} by hand` : m.isNew ? `Added ${esc(m.since || '')}, ${(m.how || 'from the equipment register').replace(/^\w/, (x) => x.toLowerCase())}` : per.some((x) => !NO_FILE.includes(x.status) && x.status !== 'na') ? 'Read by ALMA from its documents' : 'Data only, no file'}</span></div>
         <div class="co-card cd-card-pad"><dl class="pd-grid">
-          ${kv('Equipment type', m.type + cite(/^machine type$|^equipment$/))}${kv('Brand', m.brand ? m.brand + cite(/^manufacturer$|make and model/) : NOF)}${kv('Model', m.model ? m.model + cite(/^model$|make and model/) : NOF)}
+          ${kv('Equipment type', m.type + cite(/^machine type$|^equipment$/))}${kv('Subtype', m.subtype ? esc(m.subtype) : NOF)}${kv('Brand', m.brand ? m.brand + cite(/^manufacturer$|make and model/) : NOF)}${kv('Model', m.model ? m.model + cite(/^model$|make and model/) : NOF)}
           ${kv('Serial number', m.serial + cite(/serial number|vin/))}${kv('Plate', m.plate ? m.plate + cite(/^plate$/) : '<span class="co-subtle">Not road&#8209;registered</span>')}${kv('Year built', !m.yearBuilt ? NOF : `${m.yearBuilt}${m.yearBuilt < 1995 ? ' <span class="co-subtle">&middot; before 1995, so EQ&#8209;02 instead of EQ&#8209;01</span>' : ''}${cite(/year built/)}`)}
           ${kv('Owned or rented', m.owned)}${kv('Internal code', m.ref || NOF)}${kv('Hours on the clock', m.hours ? m.hours.toLocaleString('en-US') + ' h' : '<span class="co-subtle">Not metered</span>')}
           ${kv('Requires certified operator', m.certified ? '<span class="co-badge b-pend">Yes</span> <span class="co-subtle">operators named below</span>' : '<span class="co-badge b-neu">No</span>')}
@@ -1262,7 +1262,7 @@
   // for the tab), logs it and shows the worker again; Cancel puts the card back ----
   const decodeH = (h) => { const t = document.createElement('textarea'); t.innerHTML = String(h || ''); return t.value; };
   const EMPLOY = ['Permanent contract', 'Fixed‑term contract', 'Full‑time', 'Part‑time', 'Temporary', 'Self‑employed'];
-  const WF = [['name', 'Full name', 'full'], ['address', 'Home address', 'full'], ['role', 'Job category'], ['nationality', 'Nationality'], ['birth', 'Birth date', '', 'e.g. 4 Jul 1990'], ['tax', 'Tax number'], ['ss', 'Social security number'],
+  const WF = [['name', 'Full name', 'full'], ['address', 'Home address', 'full'], ['iid', 'Internal ID'], ['role', 'Job category'], ['nationality', 'Nationality'], ['birth', 'Birth date', '', 'e.g. 4 Jul 1990'], ['tax', 'Tax number'], ['ss', 'Social security number'],
     ['employment', 'Employment'], ['since', 'Since', '', 'e.g. 1 Mar 2024'], ['idType', 'ID document'], ['idNo', 'ID number'], ['idValid', 'ID valid until', '', 'e.g. 12 Mar 2031']];
   if (!document.getElementById('wk-edit-css')) {
     const st = document.createElement('style'); st.id = 'wk-edit-css';
@@ -1284,7 +1284,7 @@ select.wk-in { appearance: none; padding-right: 2.25rem; cursor: pointer; backgr
 @media (max-width: 40rem) { .wk-form { grid-template-columns: minmax(0, 1fr); } }`;
     document.head.appendChild(st);
   }
-  const wkVals = (i) => { const p = PERSON[i]; return { name: p.name, role: p.roleUnset ? '' : p.role, nationality: p.nationalityName, birth: p.birth, tax: p.tax, ss: p.ss, address: p.address, employment: p.employment, since: p.since, idType: p.id[0], idNo: p.id[1], idValid: p.id[2] }; };
+  const wkVals = (i) => { const p = PERSON[i]; return { name: p.name, iid: p.iid || '', role: p.roleUnset ? '' : p.role, nationality: p.nationalityName, birth: p.birth, tax: p.tax, ss: p.ss, address: p.address, employment: p.employment, since: p.since, idType: p.id[0], idNo: p.id[1], idValid: p.id[2] }; };
   const editWorker = (i) => {
     const card = groupsEl.querySelector(`[data-wk-prof="${i}"]`); if (!card) return;
     const v = wkVals(i);
