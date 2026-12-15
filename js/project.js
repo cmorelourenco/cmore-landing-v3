@@ -1446,6 +1446,17 @@ table[data-tq-for] th.c .cd-sort { justify-content: center; }
       const on = ((team && team[T.key]) || []).filter((x) => !x.off);
       out.push({ id: T.kind, title, noun, one: T.one, many: T.many, cards: on.map((x) => { const [n, sub] = nameOf(T.kind, x.i); return { id: `${T.kind}-${x.i}`, title: plain(n), sub: plain(sub || ''), files: docsOf(T.kind, x.i).filter((d) => d.status === 'valid').map((d) => ({ key: `${T.kind}:${x.i}:${d.code}`, n: plain(d.name), d: until(d.exp) })) }; }).filter((c) => c.files.length) });
     });
+    // your suppliers on it (your own project): which of them they see, and of each, its company documents and
+    // the workers, machines and materials it brings, each with the same switches (invited ones aren't on it yet)
+    if (own && M) {
+      const docsN = (l) => l.reduce((n, x) => n + (x.docs || []).length, 0);
+      out.push({ id: 'sups', title: 'Supplier documents', noun: 'suppliers’', one: 'supplier', many: 'suppliers', cards: M.sups.slice().sort((a, b) => a.name.localeCompare(b.name)).map((x) => {
+        const comp = supDocs(x).filter((d) => d.area === 'company' || d.area === 'project').length;
+        const rows = [['company', 'Company documents', null, comp]].concat([['workers', 'Workers', 'worker'], ['equipment', 'Equipment', 'machine'], ['materials', 'Materials', 'material']].map(([k, l, one]) => { const its = M[k].filter((y) => y.sup === x.name); return [k, l, its.length && pl(its.length, one), docsN(its)]; }));
+        const fl = rows.filter(([, , what, n]) => n || what);
+        return { id: `sup-${x.id}`, title: nb(x.name), sub: x.by ? `Brought in by ${nb(x.by)}` : x.work, total: fl.reduce((n, r) => n + r[3], 0), files: rows.filter(([, , what, n]) => n || what).map(([k, l, what, n]) => ({ key: `sup:${x.id}:${k}`, n: l, d: [what, pl(n, 'document')].filter(Boolean).join(' · ') })) };
+      }).filter((c) => c.files.length) });
+    }
     return out.filter((a) => a.cards.length);
   };
   const shrDefault = (key) => { const v = shrSaved(); if (v && v.files) { const f = v.files[key] || ''; return { view: f[0] === '1', dl: f[1] === '1', cite: f[2] === '1' }; } return { view: false, dl: false, cite: false }; };
@@ -1491,10 +1502,10 @@ table[data-tq-for] th.c .cd-sort { justify-content: center; }
     const A = shrAreas[at], N = 1 + Math.max(1, shrAreas.length), last = at >= shrAreas.length - 1;
     const sw = (key, k, label) => `<button type="button" class="co-sw" role="switch" aria-checked="false" data-shr-f="${esc(key)}" data-shr-k="${k}" aria-label="${esc(label)}"><i></i></button>`;
     const heads = (g, what) => SHR_K.map(([k, l]) => `<span class="pjp-cs-h"><span>${l}</span><button type="button" class="co-sw" role="switch" aria-checked="false" data-shr-all="${g}" data-shr-k="${k}" aria-label="${l}: ${esc(what)}"><i></i></button></span>`).join('');
-    const card = (c) => `<section class="pjp-cs shr-fc" data-shr-g="${c.id}" aria-label="${esc(c.title)}"><header><span class="t"><span class="n">${esc(c.title)}</span><span class="d">${esc([c.sub, pl(c.files.length, 'document')].filter(Boolean).join(' · '))}</span></span>${heads(c.id, `all of ${c.title}’s documents`)}</header>
+    const card = (c) => `<section class="pjp-cs shr-fc" data-shr-g="${c.id}" aria-label="${esc(c.title)}"><header><span class="t"><span class="n">${esc(c.title)}</span><span class="d">${esc([c.sub, pl(c.total != null ? c.total : c.files.length, 'document')].filter(Boolean).join(' · '))}</span></span>${heads(c.id, `all of ${c.title}’s documents`)}</header>
       <ul>${c.files.map((f) => `<li><span class="t"><span class="n">${esc(f.n)}</span><span class="d">${esc(f.d)}</span></span>${sw(f.key, 'view', `View ${f.n}, ${c.title}`)}${sw(f.key, 'dl', `Download ${f.n}, ${c.title}`)}${sw(f.key, 'cite', `See what ALMA read on ${f.n}, ${c.title}`)}</li>`).join('')}</ul></section>`;
     // more than one card: one row over them all, for every one at once
-    const every = A && A.cards.length > 1 ? `<section class="pjp-cs shr-fc"><header><span class="t"><span class="n">Every ${A.one}</span><span class="d">${pl(A.cards.length, A.one)} · ${pl(A.cards.reduce((n, c) => n + c.files.length, 0), 'document')}</span></span>${heads('area', `every ${A.one}’s documents`)}</header></section>` : '';
+    const every = A && A.cards.length > 1 ? `<section class="pjp-cs shr-fc"><header><span class="t"><span class="n">Every ${A.one}</span><span class="d">${pl(A.cards.length, A.one)} · ${pl(A.cards.reduce((n, c) => n + (c.total != null ? c.total : c.files.length), 0), 'document')}</span></span>${heads('area', `every ${A.one}’s documents`)}</header></section>` : '';
     dw.querySelector('#pjp-dw-t').textContent = A ? A.title : 'What they can do';
     dw.querySelector('.docd-t p').innerHTML = `Step ${at + 2} of ${N}. ${A ? `What they can do with your ${A.noun} documents on this project: view, download, see what ALMA read.` : 'What they can do with your documents.'} The same for everyone you picked.`;
     dw.querySelector('.docd-body').innerHTML = `<section class="pjp-cs shr-cs"><header><span class="t"><span class="n">Sharing with ${esc(whoN)}</span><span class="sty-pills">${who}</span></span></header></section>
@@ -1550,10 +1561,11 @@ table[data-tq-for] th.c .cd-sort { justify-content: center; }
       const keys = shrAreas.flatMap((a) => a.cards.flatMap((c) => c.files.map((f) => f.key))), got = keys.map((k) => [k, shrOf(k)]);
       if (keys.length && !got.some(([, f]) => f.view || f.dl || f.cite)) { const h = dw.querySelector('[data-shr-can-hint]'); h.textContent = 'Nothing is turned on in any step. Turn on at least one, or nothing is shared but the project.'; h.classList.add('is-err'); return; }
       const names = shrEco().filter((c) => shrPicked.has(c.id)).map((c) => nb(c.name)), mails = shrMails.filter((m) => EMAIL_RE.test(m));
+      const supsOn = new Set(got.filter(([k, f]) => k.startsWith('sup:') && (f.view || f.dl || f.cite)).map(([k]) => k.split(':')[1])).size;
       if (mails.length) { try { const all = JSON.parse(localStorage.getItem(SHR_KEY) || '{}') || {}; all[p.id] = { view: got.some(([, f]) => f.view), dl: got.some(([, f]) => f.dl), cite: got.some(([, f]) => f.cite), files: Object.fromEntries(got.map(([k, f]) => [k, `${+!!f.view}${+!!f.dl}${+!!f.cite}`])), to: mails, on: fmt(new Date()) }; localStorage.setItem(SHR_KEY, JSON.stringify(all)); } catch (err) {} }
       close();
       const who = [names.length && (names.length === 1 ? names[0] : pl(names.length, 'company', 'companies')), mails.length && (mails.length === 1 ? mails[0] : pl(mails.length, 'email'))].filter(Boolean).join(' and ');
-      toast(`${p.name} is shared with ${who}.${names.length ? ` ${names.length === 1 ? `${names[0]} sees it in its Projects.` : `The ${names.length} companies see it in their Projects.`}` : ''}${mails.length ? ` ${mails.length === 1 ? `${mails[0]} gets` : `The ${mails.length} addresses each get`} an email with a link to it.` : ''}`);
+      toast(`${p.name} is shared with ${who}${supsOn ? `, with ${pl(supsOn, 'of your suppliers', 'of your suppliers').replace(/^1 of your suppliers$/, 'one of your suppliers')}` : ''}.${names.length ? ` ${names.length === 1 ? `${names[0]} sees it in its Projects.` : `The ${names.length} companies see it in their Projects.`}` : ''}${mails.length ? ` ${mails.length === 1 ? `${mails[0]} gets` : `The ${mails.length} addresses each get`} an email with a link to it.` : ''}`);
     }
   });
   // step 2, Consents: for each worker picked, the documents this project asks of each worker (set when
