@@ -1396,15 +1396,10 @@ table[data-tq-for] th.c .cd-sort { justify-content: center; }
     count();
   };
   // ---- Share project, in two steps: 1. who (companies in your ecosystem, and anyone by email), 2. what they can do ----
-  // your ecosystem: the companies you work with on C-MORE, your suppliers and your clients (each once, tagged)
+  // your ecosystem: your suppliers on C-MORE (each once). Clients aren't offered: a project is shared with suppliers
   const shrEco = () => {
     const by = new Map();
     (S ? S.list() : []).filter((s) => s.status !== 'invited').forEach((s) => by.set(fold(s.name), { id: `sup:${s.id}`, name: s.name, sub: [(s.services || [])[0], s.city].filter(Boolean).join(' · '), find: [(s.services || []).join(' '), s.city].join(' '), sup: true, cli: false, supId: s.id }));
-    const C = window.CM_CLIENTS; (C && C.list ? C.list() : []).forEach((c) => {
-      const k = fold(c.name), was = by.get(k);
-      if (was) { was.cli = true; return; }
-      by.set(k, { id: `cli:${c.id}`, name: c.name, sub: [c.sector, c.city].filter(Boolean).join(' · '), find: [c.sector, c.city].join(' '), sup: false, cli: true });
-    });
     return [...by.values()].sort((a, b) => a.name.localeCompare(b.name));
   };
   let shrPicked = new Set(), shrStep = 1;
@@ -1438,6 +1433,28 @@ table[data-tq-for] th.c .cd-sort { justify-content: center; }
   let shrFile = new Map();
   // your valid files on the project, as the link shows them: the company's the project asks for, then each
   // worker's, machine's and material's of yours on it (not off site)
+  // your suppliers on the project and their valid documents, by category: on your own project the ones on
+  // it (not those invited), with the workers, machines and materials each brings; on a client's project
+  // the ones you added, with what their consents let you see (js/suppliers.js). Each document: what the
+  // link keeps of it for the page that shows it (shared.html)
+  const SHR_CATS = [['company', 'Company documents'], ['workers', 'Workers', 'worker'], ['equipment', 'Equipment', 'machine'], ['materials', 'Materials', 'material']];
+  const shrSupList = () => {
+    const ok = (d) => d.status === 'valid', sec = (c) => (CAT[c] && CAT[c].section ? CAT[c].section.en : '');
+    const doc = (d, item) => ({ code: d.code, name: plain(d.name || docName(d.code)), section: plain(d.section || sec(d.code)), exp: /^\d/.test(d.exp || '') ? d.exp : '', item: item || '' });
+    if (own && M) return M.sups.slice().sort((a, b) => a.name.localeCompare(b.name)).map((x) => ({ id: x.id, name: x.name, sub: x.by ? `Brought in by ${nb(x.by)}` : x.work,
+      cats: SHR_CATS.map(([k, l, one]) => {
+        if (k === 'company') return { k, l, docs: supDocs(x).filter((d) => (d.area === 'company' || d.area === 'project') && ok(d)).map((d) => doc(d)) };
+        const its = M[k].filter((y) => y.sup === x.name);
+        return { k, l, what: its.length ? pl(its.length, one) : '', docs: its.flatMap((y) => (y.docs || []).filter(ok).map((d) => doc(d, y.name))) };
+      }) }));
+    if (own || !S || !team) return [];
+    const CATOF = { 'Workers on site': 'workers', 'Equipment on site': 'equipment' };
+    return team.subs.map((t) => S.byId(t.id)).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name)).map((x) => {
+      const seen = [...new Map(x.consents.filter((c) => c.state === 'given' && (!c.project || c.project === p.name)).flatMap((c) => c.docs).filter((d) => ok(d) && !(Date.parse(d.valid) < Date.now())).map((d) => [d.code, d])).values()];
+      const t = team.subs.find((y) => y.id === x.id) || {};
+      return { id: x.id, name: x.name, sub: PJ.workText(t) || (x.services || [])[0] || '', cats: SHR_CATS.map(([k, l]) => ({ k, l, docs: seen.filter((d) => (CATOF[d.cat] || 'company') === k).map((d) => doc({ code: d.code, name: d.name, section: d.section, exp: d.valid })) })) };
+    });
+  };
   const shrFiles = () => {
     const until = (e) => { const x = plain(e || ''); return x && x !== '—' ? (/^\d/.test(x) ? `Valid until ${x}` : x) : 'No expiry'; };
     const comp = compDocs().filter((d) => d.status === 'valid').map((d) => ({ key: `company:${d.code}`, n: plain(d.name), d: until(d.exp) }));
@@ -1446,17 +1463,13 @@ table[data-tq-for] th.c .cd-sort { justify-content: center; }
       const on = ((team && team[T.key]) || []).filter((x) => !x.off);
       out.push({ id: T.kind, title, noun, one: T.one, many: T.many, cards: on.map((x) => { const [n, sub] = nameOf(T.kind, x.i); return { id: `${T.kind}-${x.i}`, title: plain(n), sub: plain(sub || ''), files: docsOf(T.kind, x.i).filter((d) => d.status === 'valid').map((d) => ({ key: `${T.kind}:${x.i}:${d.code}`, n: plain(d.name), d: until(d.exp) })) }; }).filter((c) => c.files.length) });
     });
-    // your suppliers on it (your own project): which of them they see, and of each, its company documents and
-    // the workers, machines and materials it brings, each with the same switches (invited ones aren't on it yet)
-    if (own && M) {
-      const docsN = (l) => l.reduce((n, x) => n + (x.docs || []).length, 0);
-      out.push({ id: 'sups', title: 'Supplier documents', noun: 'suppliers’', one: 'supplier', many: 'suppliers', cards: M.sups.slice().sort((a, b) => a.name.localeCompare(b.name)).map((x) => {
-        const comp = supDocs(x).filter((d) => d.area === 'company' || d.area === 'project').length;
-        const rows = [['company', 'Company documents', null, comp]].concat([['workers', 'Workers', 'worker'], ['equipment', 'Equipment', 'machine'], ['materials', 'Materials', 'material']].map(([k, l, one]) => { const its = M[k].filter((y) => y.sup === x.name); return [k, l, its.length && pl(its.length, one), docsN(its)]; }));
-        const fl = rows.filter(([, , what, n]) => n || what);
-        return { id: `sup-${x.id}`, title: nb(x.name), sub: x.by ? `Brought in by ${nb(x.by)}` : x.work, total: fl.reduce((n, r) => n + r[3], 0), files: rows.filter(([, , what, n]) => n || what).map(([k, l, what, n]) => ({ key: `sup:${x.id}:${k}`, n: l, d: [what, pl(n, 'document')].filter(Boolean).join(' · ') })) };
-      }).filter((c) => c.files.length) });
-    }
+    // your suppliers on it: which of them they see, and of each, its company documents and the workers,
+    // machines and materials it brings, a switch set each (all its workers at once, not one by one)
+    const SL = shrSupList();
+    if (SL.length) out.push({ id: 'sups', title: 'Supplier documents', noun: 'suppliers’', one: 'supplier', many: 'suppliers', cards: SL.map((x) => {
+      const fl = x.cats.filter((c) => c.docs.length);
+      return { id: `sup-${x.id}`, title: nb(x.name), sub: x.sub, total: fl.reduce((n, c) => n + c.docs.length, 0), files: fl.map((c) => ({ key: `sup:${x.id}:${c.k}`, n: c.l, d: [c.what, pl(c.docs.length, 'document')].filter(Boolean).join(' · ') })) };
+    }).filter((c) => c.files.length) });
     return out.filter((a) => a.cards.length);
   };
   const shrDefault = (key) => { const v = shrSaved(); if (v && v.files) { const f = v.files[key] || ''; return { view: f[0] === '1', dl: f[1] === '1', cite: f[2] === '1' }; } return { view: false, dl: false, cite: false }; };
@@ -1478,11 +1491,11 @@ table[data-tq-for] th.c .cd-sort { justify-content: center; }
     const eco = shrEco(), onPj = new Set((own && M ? M.sups.map((s) => s.id) : []).concat(team ? team.subs.map((s) => s.id) : []));
     const rows = eco.map((x) => `<li><label data-text="${esc(fold(x.name + ' ' + x.find))}"><input type="checkbox" data-shr-pick="${esc(x.id)}"${shrPicked.has(x.id) ? ' checked' : ''}><span class="t"><span class="n">${esc(nb(x.name))}</span><span class="d">${esc([x.supId && onPj.has(x.supId) ? 'On this project' : '', x.sub].filter(Boolean).join(' · '))}</span></span>${shrTag(x)}</label></li>`).join('');
     dw.querySelector('#pjp-dw-t').innerHTML = `Share ${esc(p.name)}`;
-    dw.querySelector('.docd-t p').innerHTML = 'Pick the companies you work with, your suppliers and clients, or invite anyone by email. Then choose what they can do.';
+    dw.querySelector('.docd-t p').innerHTML = 'Pick your suppliers, or invite anyone by email. Then choose what they can do.';
     dw.querySelector('.docd-body').innerHTML = `<section class="pjp-cs shr-cs"><header><span class="t"><span class="n">Invite by email</span><span class="d">Anyone else, no account needed. Each gets an email with a link to ${own ? 'the project' : 'your valid documents for it: company, workers, equipment and materials'}.</span></span></header>
         <div class="shr-box"><label class="shr-mail" for="shr-in"><span class="sty-pills" data-shr-chips style="display:contents"></span><input id="shr-in" class="shr-in" type="text" inputmode="email" autocomplete="off" placeholder="name@company.com" aria-label="Email addresses" aria-describedby="shr-hint" data-shr-in></label>
         <p class="shr-hint" id="shr-hint" data-shr-hint></p></div></section>
-      ${rows ? `<label class="co-search pjp-dq">${QI}<input type="search" class="pjp-q" placeholder="Search your suppliers and clients" aria-label="Search your suppliers and clients" autocomplete="off"></label><ul class="pjp-pick">${rows}</ul><p class="pjp-none" data-pick-none hidden>Nothing matches that.</p>` : '<p class="pjp-none">No suppliers or clients yet.</p>'}`;
+      ${rows ? `<label class="co-search pjp-dq">${QI}<input type="search" class="pjp-q" placeholder="Search your suppliers" aria-label="Search your suppliers" autocomplete="off"></label><ul class="pjp-pick">${rows}</ul><p class="pjp-none" data-pick-none hidden>Nothing matches that.</p>` : '<p class="pjp-none">No suppliers yet.</p>'}`;
     dw.querySelector('.docd-foot').innerHTML = `<span data-shr-n>No one selected yet</span><span class="pjp-foot-r"><button type="button" class="btn btn-quiet btn-sm" data-dx>Cancel</button><button type="button" class="btn btn-primary btn-sm" data-shr-next aria-disabled="true">Next</button></span>`;
     shrPaint();
     dw.querySelector('.docd-body').scrollTop = 0;
@@ -1562,7 +1575,7 @@ table[data-tq-for] th.c .cd-sort { justify-content: center; }
       if (keys.length && !got.some(([, f]) => f.view || f.dl || f.cite)) { const h = dw.querySelector('[data-shr-can-hint]'); h.textContent = 'Nothing is turned on in any step. Turn on at least one, or nothing is shared but the project.'; h.classList.add('is-err'); return; }
       const names = shrEco().filter((c) => shrPicked.has(c.id)).map((c) => nb(c.name)), mails = shrMails.filter((m) => EMAIL_RE.test(m));
       const supsOn = new Set(got.filter(([k, f]) => k.startsWith('sup:') && (f.view || f.dl || f.cite)).map(([k]) => k.split(':')[1])).size;
-      if (mails.length) { try { const all = JSON.parse(localStorage.getItem(SHR_KEY) || '{}') || {}; all[p.id] = { view: got.some(([, f]) => f.view), dl: got.some(([, f]) => f.dl), cite: got.some(([, f]) => f.cite), files: Object.fromEntries(got.map(([k, f]) => [k, `${+!!f.view}${+!!f.dl}${+!!f.cite}`])), to: mails, on: fmt(new Date()) }; localStorage.setItem(SHR_KEY, JSON.stringify(all)); } catch (err) {} }
+      if (mails.length) { try { const all = JSON.parse(localStorage.getItem(SHR_KEY) || '{}') || {}; all[p.id] = { view: got.some(([, f]) => f.view), dl: got.some(([, f]) => f.dl), cite: got.some(([, f]) => f.cite), files: Object.fromEntries(got.map(([k, f]) => [k, `${+!!f.view}${+!!f.dl}${+!!f.cite}`])), sups: shrSupList().map((x) => ({ id: x.id, name: x.name, sub: x.sub, cats: x.cats.filter((c) => { const f = shrOf(`sup:${x.id}:${c.k}`); return c.docs.length && (f.view || f.dl || f.cite); }).map((c) => ({ k: c.k, l: c.l, docs: c.docs })) })).filter((x) => x.cats.length), to: mails, on: fmt(new Date()) }; localStorage.setItem(SHR_KEY, JSON.stringify(all)); } catch (err) {} }
       close();
       const who = [names.length && (names.length === 1 ? names[0] : pl(names.length, 'company', 'companies')), mails.length && (mails.length === 1 ? mails[0] : pl(mails.length, 'email'))].filter(Boolean).join(' and ');
       toast(`${p.name} is shared with ${who}${supsOn ? `, with ${pl(supsOn, 'of your suppliers', 'of your suppliers').replace(/^1 of your suppliers$/, 'one of your suppliers')}` : ''}.${names.length ? ` ${names.length === 1 ? `${names[0]} sees it in its Projects.` : `The ${names.length} companies see it in their Projects.`}` : ''}${mails.length ? ` ${mails.length === 1 ? `${mails[0]} gets` : `The ${mails.length} addresses each get`} an email with a link to it.` : ''}`);

@@ -18,7 +18,7 @@
 
   // what the link lets them do, as CCER shared it (a link sent before there was a choice: view and download)
   let can = { view: true, dl: true, cite: false };
-  try { const v = (JSON.parse(localStorage.getItem('cm-share-link') || '{}') || {})[p.id]; if (v) can = { view: !!v.view, dl: !!v.dl, cite: !!v.cite, on: v.on, files: v.files || null }; } catch (e) {}
+  try { const v = (JSON.parse(localStorage.getItem('cm-share-link') || '{}') || {})[p.id]; if (v) can = { view: !!v.view, dl: !!v.dl, cite: !!v.cite, on: v.on, files: v.files || null, sups: v.sups || [] }; } catch (e) {}
   // a file's own: as chosen for it (a link from before files: what the link allows, for every one)
   const canOf = (key) => { if (!can.files) return { view: can.view, dl: can.dl, cite: can.cite }; const f = can.files[key] || ''; return { view: f[0] === '1', dl: f[1] === '1', cite: f[2] === '1' }; };
 
@@ -44,6 +44,13 @@
     return ok ? [{ key: `company:${c}`, code: c, name: plain(d.name), section: plain(d.section || ''), exp: d.valid && d.valid !== '—' ? d.valid : '', who: BY, whoSub: 'The supplier', kind: 'company' }] : [];
   });
   AREAS.unshift(COMP);
+  // CCER's suppliers on the project, as the link keeps them: each one's valid documents in the categories
+  // CCER shared (its company documents, all its workers', machines', materials'), with what each allows
+  const SUP_OF = { company: 'Company', workers: 'Worker', equipment: 'Machine', materials: 'Material' };
+  const SUPS = { key: 'sups', title: 'Suppliers', one: 'Supplier', list: [], names: [] };
+  SUPS.rows = (can.sups || []).flatMap((x) => (x.cats || []).flatMap((c) => (c.docs || []).map((d) => ({ key: `sup:${x.id}:${c.k}`, code: d.code, name: d.name, section: d.section || '', exp: d.exp || '',
+    who: x.name, whoSub: d.item ? `${SUP_OF[c.k]}: ${d.item}` : c.k === 'company' ? 'The company' : c.l, kind: 'sup', supKind: c.k, item: d.item || '' }))));
+  if (SUPS.rows.length) AREAS.push(SUPS);
   // only what was shared: each file with what it allows, those with nothing left out
   AREAS.forEach((A) => { A.rows = A.rows.map((r) => Object.assign(r, { can: canOf(r.key) })).filter((r) => r.can.view || r.can.dl || r.can.cite); A.rows.forEach((r) => { r.opens = r.can.view || r.can.cite; }); });
   const ROWS = AREAS.flatMap((A) => A.rows), any = (k) => ROWS.some((r) => r.can[k]);
@@ -89,20 +96,20 @@
   const DL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>';
   const EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z"/><path d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg>';
   const table = (A) => `<section class="shl-sec" aria-labelledby="shl-h-${A.key}">
-      <div class="co-sec-head co-sec-head-stack"><h2 class="co-h-l" id="shl-h-${A.key}">${A.title}</h2><p class="co-muted">${A === COMP ? (A.rows.length ? `${A.rows.length} valid document${A.rows.length === 1 ? '' : 's'} the project asks of ${esc(nb(BY))} itself.` : 'Nothing valid shared here yet.') : A.rows.length ? `${A.rows.length} valid document${A.rows.length === 1 ? '' : 's'}, for ${new Set(A.rows.map((r) => r.who)).size} ${A.title === 'Equipment' ? 'machine' : A.one.toLowerCase()}${new Set(A.rows.map((r) => r.who)).size === 1 ? '' : 's'}.` : `Nothing valid shared here yet.`}</p></div>
+      <div class="co-sec-head co-sec-head-stack"><h2 class="co-h-l" id="shl-h-${A.key}">${A.title}</h2><p class="co-muted">${A === SUPS ? `${A.rows.length} valid document${A.rows.length === 1 ? '' : 's'} of ${new Set(A.rows.map((r) => r.who)).size === 1 ? `${esc(nb(A.rows[0].who))}, a supplier` : `${new Set(A.rows.map((r) => r.who)).size} suppliers`} of ${esc(nb(BY))} on this project.` : A === COMP ? (A.rows.length ? `${A.rows.length} valid document${A.rows.length === 1 ? '' : 's'} the project asks of ${esc(nb(BY))} itself.` : 'Nothing valid shared here yet.') : A.rows.length ? `${A.rows.length} valid document${A.rows.length === 1 ? '' : 's'}, for ${new Set(A.rows.map((r) => r.who)).size} ${A.title === 'Equipment' ? 'machine' : A.one.toLowerCase()}${new Set(A.rows.map((r) => r.who)).size === 1 ? '' : 's'}.` : `Nothing valid shared here yet.`}</p></div>
       <div class="co-card co-tbl-card"><table class="co-tbl shl-tbl" data-shl="${A.key}"><thead><tr><th style="width:38%">Document</th><th style="width:28%">${A.one}</th><th style="width:16%">Expiration date</th><th style="width:18%" class="r"><span class="sr">Actions</span></th></tr></thead><tbody>
       ${A.rows.length ? A.rows.map((d, k) => `<tr${d.opens ? ` class="is-link" tabindex="0" role="button" data-shl-open="${A.key}:${k}" aria-label="Open ${esc(d.name)}, ${esc(d.who)}"` : ''}><td><span class="n">${esc(d.name)}</span><span class="d">${esc(d.section)}</span></td><td><span class="n">${esc(d.who)}</span><span class="d">${esc(d.whoSub)}</span></td><td>${d.exp ? esc(d.exp) : '<span class="co-subtle">No expiry</span>'}</td>
         <td class="r"><span class="shl-acts">${d.opens ? `<button type="button" class="link-btn" data-shl-open="${A.key}:${k}">${d.can.view ? 'View' : 'ALMA&rsquo;s reading'}</button>` : ''}${d.can.dl ? `<button type="button" class="shl-dl" data-shl-dl="${A.key}:${k}" title="Download" aria-label="Download ${esc(d.name)}, ${esc(d.who)}">${DL}</button>` : ''}</span></td></tr>`).join('')
         : `<tr><td colspan="4" class="co-tbl-empty"><b>Nothing here.</b>${esc(nb(BY))} shares no ${A.title.toLowerCase()} documents on this project with you.</td></tr>`}</tbody></table></div></section>`;
-  body.innerHTML = `<p class="pjp-note shl-note">${EYE}<span><b>${esc(nb(BY))} shared its valid documents on ${esc(p.name)} with you.</b> ${total} in all, for the company itself and its workers, equipment and materials. ${mixed ? `${esc(nb(BY))} chose for each one what you can do: ${CAN.length > 1 ? `${CAN.slice(0, -1).join(', ')} or ${CAN[CAN.length - 1]}` : CAN[0] || 'see them'}, as each row shows` : `With this link you can ${said}`}. No account needed.</span></p>
+  body.innerHTML = `<p class="pjp-note shl-note">${EYE}<span><b>${esc(nb(BY))} shared its valid documents on ${esc(p.name)} with you.</b> ${total} in all, for the company itself and its workers, equipment and materials${SUPS.rows.length ? ', and its suppliers' : ''}. ${mixed ? `${esc(nb(BY))} chose for each one what you can do: ${CAN.length > 1 ? `${CAN.slice(0, -1).join(', ')} or ${CAN[CAN.length - 1]}` : CAN[0] || 'see them'}, as each row shows` : `With this link you can ${said}`}. No account needed.</span></p>
     ${AREAS.map(table).join('')}`;
 
   // ---- a document: in the drawer, as the link allows (its file, what ALMA read, Download) ----
   const OF = (key) => AREAS.find((A) => A.key === key);
   // own: what ALMA read on it, all of it: CCER chose to share her reading (a worker's included)
   const drawerDoc = (d) => ({ name: d.name, code: d.code, own: true, status: 'valid', tag: '<span class="co-badge b-ok">Valid</span>', valid: d.exp, section: d.section,
-    holder: Object.assign({ name: d.who, id: `${p.id}:${d.kind}:${d.who}` }, d.kind === 'workers' ? { employer: BY } : {}), bar: `Shared with you by ${nb(BY)}`, factsTitle: 'On this project',
-    facts: [['Project', esc(p.name)]].concat(d.kind === 'company' ? [['Asked for', `By ${esc(nb(p.forClient || p.client))}`]] : [[d.kind === 'workers' ? 'Worker' : d.kind === 'equipment' ? 'Machine' : 'Material', esc(d.who)]], [['Supplier', esc(nb(BY))]]),
+    holder: Object.assign({ name: d.item || d.who, id: `${p.id}:${d.kind}:${d.who}:${d.item}` }, d.kind === 'workers' || d.supKind === 'workers' ? { employer: d.kind === 'sup' ? d.who : BY } : {}), bar: `Shared with you by ${nb(BY)}`, factsTitle: 'On this project',
+    facts: [['Project', esc(p.name)]].concat(d.kind === 'sup' ? [['Supplier', esc(nb(d.who))]].concat(d.item ? [[SUP_OF[d.supKind], esc(d.item)]] : []) : d.kind === 'company' ? [['Asked for', `By ${esc(nb(p.forClient || p.client))}`]] : [[d.kind === 'workers' ? 'Worker' : d.kind === 'equipment' ? 'Machine' : 'Material', esc(d.who)]], d.kind === 'sup' ? [] : [['Supplier', esc(nb(BY))]]),
     noFile: !d.can.view, noRead: !d.can.cite, download: d.can.dl ? () => download(d) : null });
   const open = (ref) => {
     const [key, k] = ref.split(':'), A = OF(key); if (!A || !window.CMDocDrawer || !(A.rows[+k] || {}).opens) return;
