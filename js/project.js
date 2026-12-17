@@ -17,8 +17,10 @@
   if (document.documentElement.dataset.persona === 'beatriz') { location.replace('my-company.html?filled#products'); return; }
   // the hidden test users (Walmart, AJ Lee) have no projects
   if (['walmart', 'ajlee'].includes(document.documentElement.dataset.persona)) { location.replace('my-company.html?filled'); return; }
-  // VexCivil (a link, no account) has its own page (shared.html)
-  if (document.documentElement.dataset.persona === 'guest') { location.replace('shared.html'); return; }
+  // a project shared by a link (shared.html; VexCivil, no account): this same page, read-only, with only
+  // what CCER shared on it (localStorage cm-share-link). VexCivil anywhere else is sent there
+  const RO = /shared\.html$/.test(location.pathname), PAGE = RO ? 'shared.html' : 'project.html';
+  if (document.documentElement.dataset.persona === 'guest' && !RO) { location.replace('shared.html' + location.search + location.hash); return; }
 
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   const hash = (t) => { let h = 0; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return Math.abs(h); };
@@ -38,8 +40,15 @@
   const sinvSet = (id, st) => { const a = sinv(); a[id] = { st, on: fmt(new Date()) }; try { sessionStorage.setItem(sinvKey(), JSON.stringify(a)); } catch (e) {} };
   const ME = 'CCER Construções';
 
-  const id = new URLSearchParams(location.search).get('id');
-  const p = PJ.all().find((x) => x.id === id);
+  const id = new URLSearchParams(location.search).get('id') || (RO ? PJ.GUEST_ID : null);
+  const p = PJ.all().find((x) => x.id === id) || null;
+  // what the link shares: each of CCER's files (key: "101", View/Download/ALMA), each supplier's categories
+  // (sup:<id>:<cat>). With no link saved: CCER's own, viewable and downloadable, none of its suppliers
+  const LINK = RO && p ? (() => { try { return (JSON.parse(localStorage.getItem('cm-share-link') || '{}') || {})[p.id] || null; } catch (e) { return null; } })() : null;
+  const shCan = (key) => { if (!LINK || !LINK.files) return key.startsWith('sup:') ? { view: false, dl: false, cite: false } : { view: true, dl: true, cite: false }; const v = LINK.files[key] || ''; return { view: v[0] === '1', dl: v[1] === '1', cite: v[2] === '1' }; };
+  const shOn = (key) => { const c = shCan(key); return c.view || c.dl || c.cite; };
+  const SH_CATS = ['company', 'workers', 'equipment', 'materials'];
+  const shSup = (sid) => SH_CATS.some((c) => shOn(`sup:${sid}:${c}`));
   const sees = !p || !(window.CMAccess && window.CMAccess.sees) || window.CMAccess.sees('projects', p.id);
 
   // ---- styles: the tabs as the ecosystem's switch, the cards as on Projects, the tables as everywhere ----
@@ -384,7 +393,7 @@ html[data-theme="dark"] .pjh-role.is-supplier { background: #2e6e68; color: #ebf
   // ---- not here --------------------------------------------------------------------------------
   if (!p || !sees) {
     head.innerHTML = `<span class="eyebrow">Projects</span><h1 class="co-h-xl" style="font-weight:300">This project isn&rsquo;t here.</h1>
-      <p class="co-muted eco-lead">It may belong to another company, or your access doesn&rsquo;t include it. <a class="co-link" href="projects.html">Back to Projects</a></p>`;
+      <p class="co-muted eco-lead">It may belong to another company, or your access doesn&rsquo;t include it. ${RO ? 'Ask whoever shared it to send the link again.' : '<a class="co-link" href="projects.html">Back to Projects</a>'}</p>`;
     return;
   }
   document.getElementById('pjp-crumb').textContent = p.name;
@@ -393,13 +402,15 @@ html[data-theme="dark"] .pjh-role.is-supplier { background: #2e6e68; color: #ebf
   if (window.CMProjectNotes) window.CMProjectNotes.markRead(p.id);
 
   // the documents a worker, machine or material of yours has on file (js/doc-model.js), each with its status
-  const docsOf = (kind, i) => (DM ? DM.DOCS.filter((d) => d.kind === kind && d.roster).flatMap((d) => d.roster.filter((r) => r.i === i && (p.all || r.status !== 'notuploaded')).map((r) => ({ code: d.code, name: d.name, status: r.status, exp: r.exp })))
+  const docsOf0 = (kind, i) => (DM ? DM.DOCS.filter((d) => d.kind === kind && d.roster).flatMap((d) => d.roster.filter((r) => r.i === i && (p.all || r.status !== 'notuploaded')).map((r) => ({ code: d.code, name: d.name, status: r.status, exp: r.exp })))
     // a worker's identity document, once a file of it is in Documents (js/doc-upload.js)
     .concat(kind === 'workers' && DM && DM.idOf && DM.idOf(i) && DM.idOf(i).file ? [{ code: 'ID', name: 'Identity document', status: 'valid', exp: DM.idOf(i).valid || '—' }] : [])
     // the reference project (all): every one of them on file and valid, a dated one with 45+ days to run
     // and whatever else it asks of each one, on file too
     .concat(p.all && DM ? reqOf(kind === 'products' ? 'materials' : kind, true).filter((c) => !DM.DOCS.some((d) => d.kind === kind && d.code === c && d.roster && d.roster.some((r) => r.i === i)) && !(c === 'ID' && kind === 'workers' && DM.idOf && DM.idOf(i) && DM.idOf(i).file)).map((c) => ({ code: c, name: docName(c), status: 'valid', exp: '' })) : [])
     .map((d) => (p.all ? Object.assign(d, { status: 'valid', exp: /^\d/.test(plain(d.exp || '')) && Date.parse(plain(d.exp)) > Date.now() + 45 * 864e5 ? d.exp : /^\d/.test(plain(d.exp || '')) || !d.exp ? fmt(new Date(Date.now() + (60 + (hash(`${p.id}:${kind}:${i}:${d.code}`) % 600)) * 864e5)) : d.exp }) : d)) : []);
+  // on the link's page: only the valid files CCER shared
+  const docsOf = (kind, i) => (RO ? docsOf0(kind, i).filter((d) => d.status === 'valid' && shOn(`${kind}:${i}:${d.code}`)) : docsOf0(kind, i));
   const stOf = (docs) => { const w = DM ? DM.worstOf(docs.map((d) => d.status)) : 'valid'; const r = DM ? DM.RANK[w] : 0; return r >= 2 ? 'miss' : r === 1 ? 'soon' : 'ok'; };
   const whyOf = (docs) => { const st = stOf(docs); if (st === 'ok') return docs.length ? `${pl(docs.length, 'document')}, all valid` : 'Nothing asked for yet'; const d = docs.find((x) => stOf([x]) === st); return d ? `${plain(d.name)}: ${DM.STATUS[d.status][0].toLowerCase()}` : ''; };
   const nameOf = (kind, i) => (DM ? (kind === 'workers' ? DM.WORKERS[i] : kind === 'equipment' ? DM.EQUIPMENT[i] : DM.PRODUCTS[i]) || ['', ''] : ['', '']);
@@ -540,7 +551,7 @@ html[data-theme="dark"] .pjh-role.is-supplier { background: #2e6e68; color: #ebf
     head.classList.add('pjh');
     if (own) {
       const people = PJ.peopleOf(p).filter((y) => y.name);
-      head.innerHTML = `<span class="eyebrow">Your project</span>
+      head.innerHTML = `<span class="eyebrow">${RO ? `Shared with you by ${esc(ME)}` : 'Your project'}</span>
         <div class="pjh-id pjh-id-ed"><span class="pjh-name"><h1 class="co-name">${esc(p.name)}</h1><span class="co-badge pjh-role is-owner">Owner</span></span><span class="pjh-acts"><button type="button" class="btn co-btn-light btn-sm wk-edit-b" data-pj-edit><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m13.5 3.5 3 3L7 16H4v-3l9.5-9.5Z"/></svg>Edit project</button><button type="button" class="pj-share" data-pj-share><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 12.5V3m0 0L6.5 6.5M10 3l3.5 3.5M4 11v4.5A1.5 1.5 0 0 0 5.5 17h9a1.5 1.5 0 0 0 1.5-1.5V11"/></svg>Share project</button></span></div>
         <dl class="pjh-facts">
           ${fact('Project ID', esc(p.id))}
@@ -548,11 +559,11 @@ html[data-theme="dark"] .pjh-role.is-supplier { background: #2e6e68; color: #ebf
           ${fact('Region', esc(p.region), esc(p.isNew ? p.address : p.city))}
           ${dates()}
           ${fact('Status', PJ.statusHtml(p), stNote())}
-          ${fact('Owner', ME, p.isNew ? `Started by ${esc(p.owner || 'you')}${p.on ? ` on ${esc(p.on)}` : ''}` : 'You run the site')}
+          ${fact('Owner', ME, p.isNew ? `Started by ${esc(p.owner || 'you')}${p.on ? ` on ${esc(p.on)}` : ''}` : RO ? 'Runs the site' : 'You run the site')}
         </dl>
         ${people.length ? `<div class="pjh-people" aria-label="People on this project"><ul>${pplCards(people)}</ul></div>` : ''}`;
     } else {
-      head.innerHTML = `<span class="eyebrow">You supply ${esc(nb(p.client))}</span>
+      head.innerHTML = `<span class="eyebrow">${RO ? `Shared with you by ${esc(ME)}` : `You supply ${esc(nb(p.client))}`}</span>
         <div class="pjh-id pjh-id-ed"><span class="pjh-name"><h1 class="co-name">${esc(p.name)}</h1><span class="co-badge pjh-role is-supplier">Supplier</span></span><span class="pjh-acts"><button type="button" class="pj-share" data-pj-share><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 12.5V3m0 0L6.5 6.5M10 3l3.5 3.5M4 11v4.5A1.5 1.5 0 0 0 5.5 17h9a1.5 1.5 0 0 0 1.5-1.5V11"/></svg>Share project</button></span></div>
         <dl class="pjh-facts">
           ${fact('Project ID', esc(p.id))}
@@ -654,7 +665,8 @@ html[data-theme="dark"] .pjh-role.is-supplier { background: #2e6e68; color: #ebf
   });
   // ---- the tabs ----
   let SPP = null;
-  const TABS = () => SPP ? SPP.tabs() : own
+  const TABS = () => (RO ? TABS0().filter((t) => t[0] !== 'exports').map((t) => (t[0] === 'company' && !SPP ? [t[0], t[1], compDocs().length] : t)) : TABS0());
+  const TABS0 = () => SPP ? SPP.tabs() : own
     ? [['overview', 'Overview'], ['company', 'Company documents', reqOf('company', false).length], ['suppliers', 'Suppliers', M.sups.length + M_INVS.length], ['workers', 'Workers', M.workers.length], ['equipment', 'Equipment', M.equipment.length], ['materials', 'Materials', M.materials.length], ['exports', 'Exports']]
     : [['about', 'Overview'], ['company', 'Company documents', reqOf('company', false).length], ['suppliers', 'Your suppliers', team.subs.length], ['workers', 'Workers', team.workers.length], ['equipment', 'Equipment', team.equipment.length], ['materials', 'Materials', team.products.length]];
   const segOf = () => `<div class="pjp-seg" role="tablist" aria-label="${own ? 'Project' : 'Your part of the project'}">${TABS().map(([k, l, n]) => `<button type="button" role="tab" id="pjp-t-${k}" aria-controls="pjp-panel" aria-selected="${k === tab}" tabindex="${k === tab ? 0 : -1}" data-tab="${k}">${l}${n != null ? ` <span>${n}</span>` : ''}</button>`).join('')}</div>`;
@@ -705,7 +717,7 @@ html[data-theme="dark"] .pjh-role.is-supplier { background: #2e6e68; color: #ebf
     },
     // ALMA right under the tabs (she files what is dropped on her against its row below); your own company's
     // documents that it asks for; then your own for this project (the four every works has)
-    company: () => `${almaDrop()}${compPanel()}
+    company: () => RO ? compPanel() : `${almaDrop()}${compPanel()}
       <section class="pjs-sec"><div class="co-sec-head co-sec-head-stack"><h2 class="co-h-l">Your documents for this project</h2><p class="co-muted">What every works has, wherever it is: the contract, the handover of the site, the permit and the safety plan.</p></div>
         <div id="pjo-mine">${mineTable()}</div></section>`,
     suppliers: () => {
@@ -763,7 +775,13 @@ html[data-theme="dark"] .pjh-role.is-supplier { background: #2e6e68; color: #ebf
   };
 
   // ==== a client's project: your part of it ======================================================
-  let team = own ? null : PJ.teamOf(p);
+  let team = RO && LINK && LINK.team ? JSON.parse(JSON.stringify(LINK.team)) : own ? null : PJ.teamOf(p);
+  // the link's page, a client's project: only what of yours was shared (and the suppliers shared)
+  const roTeam = () => {
+    [['workers', 'workers'], ['equipment', 'equipment'], ['products', 'products']].forEach(([k, kind]) => { team[k] = (team[k] || []).filter((x) => !x.off && docsOf(kind, x.i).length); });
+    team.subs = (team.subs || []).filter((x) => shSup(x.id));
+  };
+  if (RO && team && !own) roTeam();
   const save = () => { PJ.saveTeam(p.id, team); if (own) { M = ownerModel(); applyReq(); } };
   const seenBy = own ? `<b>${esc(nb(p.client))}</b>, your client` : `<b>${esc(nb(p.client))}</b>, who invited you`;
   const TEAM = {
@@ -778,7 +796,7 @@ html[data-theme="dark"] .pjh-role.is-supplier { background: #2e6e68; color: #ebf
     about: () => {
       // each worker, machine and material as what you share of it stands (none shared, or off site: not counted)
       const st = (T) => team[T.key].map((x) => { const { on } = sharedOf(T.kind, x); return { st: x.off || !on.length ? null : stOf(on) }; });
-      const parts = [['suppliers', team.subs, 'Your suppliers', 'None on it yet.'], ['workers', st(TEAM.workers), '', 'Add the ones you bring.'], ['equipment', st(TEAM.equipment), '', 'Add the ones you bring.'], ['materials', st(TEAM.materials), '', 'Add what you supply or use.']];
+      const parts = [['suppliers', team.subs, 'Your suppliers', 'None on it yet.'], ['workers', st(TEAM.workers), '', RO ? 'None shared with you.' : 'Add the ones you bring.'], ['equipment', st(TEAM.equipment), '', RO ? 'None shared with you.' : 'Add the ones you bring.'], ['materials', st(TEAM.materials), '', RO ? 'None shared with you.' : 'Add what you supply or use.']];
       const need = parts.reduce((n, [, l]) => n + l.filter((x) => x.st === 'miss' || x.st === 'soon').length, 0);
       const empty = !team.subs.length && !team.workers.length && !team.equipment.length && !team.products.length;
       return `${p.isNotified && empty ? `<p class="pjp-note is-new">${BELL}<span><b>${p.invite ? 'You joined this project.' : `${esc(nb(p.client))} added you to this project.`}</b> Add the suppliers, workers, machines and materials you&rsquo;re bringing, and choose the documents they see for each.</span></p>` : ''}
@@ -790,7 +808,11 @@ html[data-theme="dark"] .pjh-role.is-supplier { background: #2e6e68; color: #ebf
           <section class="pjp-card"><h3>Who sees what you add</h3><p>${seenBy}, and the company that runs the project on C&#8209;MORE, if that&rsquo;s someone else. Nobody else on the project.</p><p>Each worker, machine and material shows only the documents you choose for it. Change them any time.</p></section>
         </div></div>`;
     },
-    suppliers: () => `<p class="pjp-note">${EYE}<span>Each supplier you add is notified and sees the project&rsquo;s ID and name, the client, the region and that <b>${ME}</b> invited them. What they put on it is seen by you and ${seenBy}.</span></p>
+    // the link's page: the suppliers shared, as a plain list
+    suppliers: () => RO ? `<div class="co-card co-tbl-card"><table class="co-tbl pjp-tbl"><thead><tr><th style="width:40%">Supplier</th><th style="width:30%">Their work</th><th style="width:15%">Entry date</th><th style="width:15%">End date</th></tr></thead><tbody>
+      ${team.subs.length ? team.subs.map((x) => `<tr><td><span class="n">${esc(nb(x.name))}</span><span class="d">${esc(x.city || '')}</span></td><td>${esc(PJ.workText(x) || '—')}</td><td class="pjp-dt">${esc(x.entry || p.start || '—')}</td><td class="pjp-dt">${esc(x.exit || p.deadline || '—')}</td></tr>`).join('')
+        : `<tr><td colspan="4" class="pjp-none co-tbl-empty"><b>None shared with you.</b>${esc(ME)} shares none of its suppliers on this project with you.</td></tr>`}</tbody></table></div>`
+      : `<p class="pjp-note">${EYE}<span>Each supplier you add is notified and sees the project&rsquo;s ID and name, the client, the region and that <b>${ME}</b> invited them. What they put on it is seen by you and ${seenBy}.</span></p>
       <div class="pjp-tools"><div class="pjp-tools-l"></div><button type="button" class="pj-add" data-add="suppliers">${PLUS}Add a supplier</button></div>
       <div class="co-card co-tbl-card"><table class="co-tbl pjp-tbl"><thead><tr><th style="width:24%">Supplier</th><th style="width:30%">Their work</th><th style="width:12%">Entry date</th><th style="width:12%">End date</th><th style="width:12%">Status</th><th style="width:10%" aria-label="Remove"></th></tr></thead><tbody>
       ${team.subs.length ? team.subs.map((s, k) => `<tr><td><span class="n">${esc(nb(s.name))}</span><span class="d">${esc(s.city || '')}</span></td><td class="pjp-work"><select class="pjp-in" data-work="${k}" aria-label="${esc(s.name)}: type of work">${s.work ? '' : '<option value="" selected>Choose the type of work</option>'}${PJ.WORK_TYPES.map((t) => `<option${t === s.work ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select><input class="pjp-in" data-detail="${k}" value="${esc(s.detail || '')}" placeholder="${s.work === 'Other' ? 'Say what they’ll do' : 'Add details (optional)'}" aria-label="${esc(s.name)}: details of the work" autocomplete="off"></td><td class="pjp-dt">${esc(s.entry || p.start || '—')}</td><td class="pjp-dt">${esc(s.exit || p.deadline || '—')}</td><td><span class="co-badge b-info">Notified</span><span class="d">On ${esc(s.on)}</span></td><td class="pjp-x"><button type="button" class="link-btn" data-rm="subs:${k}">Remove</button></td></tr>`).join('')
@@ -799,7 +821,7 @@ html[data-theme="dark"] .pjh-role.is-supplier { background: #2e6e68; color: #ebf
     workers: () => `${subSeg()}${sub() === 'site' ? teamPanel(TEAM.workers) : mxPanel(TEAM.workers)}`,
     equipment: () => `${subSeg()}${sub() === 'site' ? teamPanel(TEAM.equipment) : mxPanel(TEAM.equipment)}`,
     // ALMA right under the tabs; the company documents it asks for, then your own for this project
-    company: () => `${supDrop()}${compPanel()}${supSection()}`,
+    company: () => RO ? compPanel() : `${supDrop()}${compPanel()}${supSection()}`,
     materials: () => `${subSeg()}${sub() === 'site' ? teamPanel(TEAM.materials) : mxPanel(TEAM.materials)}`,
   };
   // a worker's consents, as the matrices: of what the project asks of each worker, how many shared and
@@ -822,6 +844,10 @@ html[data-theme="dark"] .pjh-role.is-supplier { background: #2e6e68; color: #ebf
     const X = window.CMDocMatrix && window.CMDocMatrix.of(T.kind, T.kind === 'workers' ? reqIn('workers') : null), l = team[T.key], One = T.one.charAt(0).toUpperCase() + T.one.slice(1);
     // they're added here, in Overview
     const add = `<button type="button" class="pj-add pjp-add-r" data-add="${T.id}">${PLUS}Add ${T.many}</button>`;
+    if (RO) return l.length ? `<div class="pjp-tools"><div class="pjp-tools-l">${qBox(`mx-${T.id}`, `Search by name or ${T.kind === 'workers' ? 'role' : T.kind === 'equipment' ? 'serial number' : 'batch'}`)}</div></div>
+      <div class="co-card co-tbl-card"><table class="co-tbl pjp-tbl" data-tq-for="mx-${T.id}"><thead><tr><th style="width:44%">${One}</th><th style="width:36%">Documents shared with you</th><th style="width:20%">Status</th></tr></thead><tbody>
+      ${l.map((x, k) => { const [n, sb] = nameOf(T.kind, x.i); return `<tr class="is-link" tabindex="0" role="button" data-tmit="${T.id}:${k}" aria-label="Open ${esc(plain(n))}&rsquo;s documents"><td><span class="n">${n}</span><span class="d">${sb}</span></td><td>${pl(docsOf(T.kind, x.i).length, 'document')}</td><td><span class="co-badge b-ok">Valid</span></td></tr>`; }).join('')}</tbody></table></div>`
+      : `<div class="co-card co-tbl-card"><table class="co-tbl pjp-tbl"><tbody><tr><td class="pjp-none co-tbl-empty"><b>None shared with you.</b>${esc(ME)} shares none of its ${T.many} on this project with you.</td></tr></tbody></table></div>`;
     if (!l.length) return `<div class="pjp-tools"><div class="pjp-tools-l"></div>${add}</div><div class="co-card co-tbl-card"><table class="co-tbl pjp-tbl"><tbody><tr><td class="pjp-none co-tbl-empty"><b>No ${T.many} on it yet.</b>Add the ${T.many} you&rsquo;re bringing, and choose what ${esc(nb(p.client))} sees of each.</td></tr></tbody></table></div>`;
     if (!X) return `<div class="pjp-tools"><div class="pjp-tools-l"></div>${add}</div>`;
     const { TONE, STATUS: ST } = window.CMDocMatrix;
@@ -997,7 +1023,8 @@ html[data-theme="dark"] .pjh-role.is-supplier { background: #2e6e68; color: #ebf
   // ---- your own company's documents that the project asks for (its Company ones, in Documents required) ----
   // as they stand in Documents (js/doc-model.js): valid, expiring, expired, not on file, or not applicable to you
   const C_ST = Object.assign({}, DOC_ST, { na: ['Not applicable', 'b-neu'] });
-  const compDocs = () => {
+  const compDocs = () => (RO ? compDocs0().filter((d) => d.status === 'valid' && shOn(`company:${d.code}`)) : compDocs0());
+  const compDocs0 = () => {
     const codes = reqOf('company', false), mine = DM ? DM.DOCS.filter((d) => d.area === 'company' && !d.kind && d.code) : [];
     return codes.map((c) => {
       const d = mine.find((x) => x.code === c), s = d ? d.status : 'missing';
@@ -1007,7 +1034,7 @@ html[data-theme="dark"] .pjh-role.is-supplier { background: #2e6e68; color: #ebf
       return { code: c, name: d ? plain(d.name) : docName(c), section: d ? d.section : (CAT[c] ? CAT[c].section.en : ''), status, exp: status === 'missing' || status === 'na' ? '' : d && d.valid !== '—' ? d.valid : '' };
     }).sort((a, b) => (DOC_RANK[b.status] ?? -1) - (DOC_RANK[a.status] ?? -1));
   };
-  const compDrawer = (d) => ({ name: d.name, code: d.code, own: true, status: d.status, tag: `<span class="co-badge ${C_ST[d.status][1]}">${C_ST[d.status][0]}</span>`, valid: /^\d/.test(d.exp || '') ? d.exp : '',
+  const compDrawer = (d) => ({ _k: `company:${d.code}`, name: d.name, code: d.code, own: true, status: d.status, tag: `<span class="co-badge ${C_ST[d.status][1]}">${C_ST[d.status][0]}</span>`, valid: /^\d/.test(d.exp || '') ? d.exp : '',
     note: d.status === 'missing' ? 'Not on file yet. Add it in Documents, Company.' : d.status === 'na' ? 'Marked as not applicable to your company, in Documents.' : '', holder: { name: ME, id: 'me' }, bar: `${ME}, on ${p.name}`, section: d.section,
     factsTitle: 'On this project', facts: [['Project', esc(p.name)], ['Asked for', own ? 'In Documents required, Company' : `By ${esc(nb(p.client))}`], ['Valid', esc(d.status === 'missing' ? 'Not on file' : d.status === 'na' ? 'Not applicable' : d.exp || '—')]] });
   // by section, as Documents, Company has them (in the catalog's order), each its own table; one search for all
@@ -1133,7 +1160,7 @@ table[data-tq-for] th.c .cd-sort { justify-content: center; }
   const drawerDoc = (d, s, w, kind = 'workers') => {
     const S = window.CM_SUPPLIERS, full = s && S && S.byId ? S.byId(s.id) || {} : {};
     const holder = w ? Object.assign({ name: w.name, id: `${p.id}:${kind}:${w.name}` }, kind === 'workers' ? { employer: s ? s.name : ME } : {}) : s ? { name: s.name, id: s.id, nipc: s.nipc || full.nipc, city: s.city || full.city } : { name: ME, id: 'me' };
-    return { name: d.name, code: d.code, own: w ? !!w.own : !s, status: d.status, tag: `<span class="co-badge ${DOC_ST[d.status][1]}">${DOC_ST[d.status][0]}</span>`, valid: d.exp || '', note: d.status === 'missing' ? 'ALMA has asked them for it.' : '',
+    return { _k: w && w.own ? `${kind === 'materials' ? 'products' : kind}:${w.i}:${d.code}` : s ? `sup:${s.id}:${({ project: 'company' })[d.area] || d.area || 'company'}` : `company:${d.code}`, name: d.name, code: d.code, own: w ? !!w.own : !s, status: d.status, tag: `<span class="co-badge ${DOC_ST[d.status][1]}">${DOC_ST[d.status][0]}</span>`, valid: d.exp || '', note: d.status === 'missing' ? 'ALMA has asked them for it.' : '',
       holder, bar: s ? `Shared with you by ${nb(s.name)}` : `${ME}, on ${p.name}`, factsTitle: 'On this project',
       facts: [['Project', esc(p.name)], ['For', esc(w ? w.name : d.of || '')], w && s ? [kind === 'workers' ? 'Works for' : 'Supplier', esc(nb(s.name))] : null].filter(Boolean),
       link: w && w.own ? { href: `company-details.html?${OPEN_IN[kind]}=${w.i}`, text: 'Open it in Documents' } : null,
@@ -1183,14 +1210,14 @@ table[data-tq-for] th.c .cd-sort { justify-content: center; }
     // whoever brought them in, and whoever brought those in: a step each in the crumbs, so the project stays in view
     const chain = []; for (let x = s; x.by && chain.length < 5;) { const up = M.sups.find((y) => y.name === x.by); if (!up || chain.includes(up)) break; chain.unshift(up); x = up; }
     const SEP = '<span aria-hidden="true">/</span>';
-    const trail = document.getElementById('pjp-crumb'); if (trail && trail.parentElement) trail.parentElement.innerHTML = `<a href="my-company.html?filled">My company</a>${SEP}<a href="projects.html">Projects</a>${SEP}<a href="project.html?id=${encodeURIComponent(p.id)}#suppliers">${esc(p.name)}</a>${chain.map((x) => `${SEP}<a href="${supHref(x.id)}">${esc(nb(x.name))}</a>`).join('')}${SEP}<span aria-current="page">${esc(nb(s.name))}</span>`;
+    const trail = document.getElementById('pjp-crumb'); if (trail && trail.parentElement) trail.parentElement.innerHTML = `${CRUMB0}${SEP}<a href="${PAGE}?id=${encodeURIComponent(p.id)}#suppliers">${esc(p.name)}</a>${chain.map((x) => `${SEP}<a href="${supHref(x.id)}">${esc(nb(x.name))}</a>`).join('')}${SEP}<span aria-current="page">${esc(nb(s.name))}</span>`;
     const up = chain[chain.length - 1];
-    const back = document.querySelector('.eco-crumbs-back'); if (back) { back.href = up ? supHref(up.id) : `project.html?id=${encodeURIComponent(p.id)}#suppliers`; back.setAttribute('aria-label', `Back to ${up ? up.name : p.name}`); }
+    const back = document.querySelector('.eco-crumbs-back'); if (back) { back.href = up ? supHref(up.id) : `${PAGE}?id=${encodeURIComponent(p.id)}#suppliers`; back.setAttribute('aria-label', `Back to ${up ? up.name : p.name}`); }
     const fact = (t, v, sm) => `<div><dt>${t}</dt><dd>${v}${sm ? `<small>${sm}</small>` : ''}</dd></div>`;
     const nW = M.workers.filter((w) => w.sup === s.name).length;
     head.classList.add('pjh');
     head.innerHTML = `<span class="eyebrow">Supplier on ${esc(p.name)}</span>
-      <div class="pjh-id"><h1 class="co-name">${esc(nb(s.name))}</h1><p class="co-subtle">${esc(s.work)} &middot; <a class="co-link" href="suppliers.html?id=${encodeURIComponent(s.id)}">See everything they share with you</a></p></div>
+      <div class="pjh-id"><h1 class="co-name">${esc(nb(s.name))}</h1><p class="co-subtle">${esc(s.work)}${RO ? '' : ' &middot; '}<a class="co-link" href="suppliers.html?id=${encodeURIComponent(s.id)}">See everything they share with you</a></p></div>
       <dl class="pjh-facts">
         ${fact('Status', badge(s.st), esc(s.why))}
         ${fact('On site', esc(s.entry || '—'), `to ${esc(s.exit || '—')}`)}
@@ -1297,8 +1324,8 @@ table[data-tq-for] th.c .cd-sort { justify-content: center; }
     const chain = []; for (let x = sup; x && chain.length < 6;) { if (chain.includes(x)) break; chain.unshift(x); x = x.by ? M.sups.find((y) => y.name === x.by) : null; }
     document.title = `${w.name} · ${p.name} · C-MORE`;
     const SEP = '<span aria-hidden="true">/</span>';
-    const trail = document.getElementById('pjp-crumb'); if (trail && trail.parentElement) trail.parentElement.innerHTML = `<a href="my-company.html?filled">My company</a>${SEP}<a href="projects.html">Projects</a>${SEP}<a href="project.html?id=${encodeURIComponent(p.id)}#workers">${esc(p.name)}</a>${chain.map((x) => `${SEP}<a href="${supHref(x.id)}">${esc(nb(x.name))}</a>`).join('')}${SEP}<span aria-current="page">${esc(w.name)}</span>`;
-    const back = document.querySelector('.eco-crumbs-back'); if (back) { back.href = sup ? supHref(sup.id) : `project.html?id=${encodeURIComponent(p.id)}#workers`; back.setAttribute('aria-label', `Back to ${sup ? sup.name : p.name}`); }
+    const trail = document.getElementById('pjp-crumb'); if (trail && trail.parentElement) trail.parentElement.innerHTML = `${CRUMB0}${SEP}<a href="${PAGE}?id=${encodeURIComponent(p.id)}#workers">${esc(p.name)}</a>${chain.map((x) => `${SEP}<a href="${supHref(x.id)}">${esc(nb(x.name))}</a>`).join('')}${SEP}<span aria-current="page">${esc(w.name)}</span>`;
+    const back = document.querySelector('.eco-crumbs-back'); if (back) { back.href = sup ? supHref(sup.id) : `${PAGE}?id=${encodeURIComponent(p.id)}#workers`; back.setAttribute('aria-label', `Back to ${sup ? sup.name : p.name}`); }
     const docs = (w.docs || []).slice().sort((a, b) => DOC_RANK[b.status] - DOC_RANK[a.status]);
     PJD['wk-docs'] = docs.map((d) => drawerDoc(d, sup, w));
     const nOk = docs.filter((d) => !DOC_RANK[d.status]).length;
@@ -1575,7 +1602,7 @@ table[data-tq-for] th.c .cd-sort { justify-content: center; }
       if (keys.length && !got.some(([, f]) => f.view || f.dl || f.cite)) { const h = dw.querySelector('[data-shr-can-hint]'); h.textContent = 'Nothing is turned on in any step. Turn on at least one, or nothing is shared but the project.'; h.classList.add('is-err'); return; }
       const names = shrEco().filter((c) => shrPicked.has(c.id)).map((c) => nb(c.name)), mails = shrMails.filter((m) => EMAIL_RE.test(m));
       const supsOn = new Set(got.filter(([k, f]) => k.startsWith('sup:') && (f.view || f.dl || f.cite)).map(([k]) => k.split(':')[1])).size;
-      if (mails.length) { try { const all = JSON.parse(localStorage.getItem(SHR_KEY) || '{}') || {}; all[p.id] = { view: got.some(([, f]) => f.view), dl: got.some(([, f]) => f.dl), cite: got.some(([, f]) => f.cite), files: Object.fromEntries(got.map(([k, f]) => [k, `${+!!f.view}${+!!f.dl}${+!!f.cite}`])), sups: shrSupList().map((x) => ({ id: x.id, name: x.name, sub: x.sub, cats: x.cats.filter((c) => { const f = shrOf(`sup:${x.id}:${c.k}`); return c.docs.length && (f.view || f.dl || f.cite); }).map((c) => ({ k: c.k, l: c.l, docs: c.docs })) })).filter((x) => x.cats.length), to: mails, on: fmt(new Date()) }; localStorage.setItem(SHR_KEY, JSON.stringify(all)); } catch (err) {} }
+      if (mails.length) { try { const all = JSON.parse(localStorage.getItem(SHR_KEY) || '{}') || {}; all[p.id] = { view: got.some(([, f]) => f.view), dl: got.some(([, f]) => f.dl), cite: got.some(([, f]) => f.cite), files: Object.fromEntries(got.map(([k, f]) => [k, `${+!!f.view}${+!!f.dl}${+!!f.cite}`])), team: team ? JSON.parse(JSON.stringify(team)) : null, to: mails, on: fmt(new Date()) }; localStorage.setItem(SHR_KEY, JSON.stringify(all)); localStorage.setItem('cm-share-last', p.id); } catch (err) {} }
       close();
       const who = [names.length && (names.length === 1 ? names[0] : pl(names.length, 'company', 'companies')), mails.length && (mails.length === 1 ? mails[0] : pl(mails.length, 'email'))].filter(Boolean).join(' and ');
       toast(`${p.name} is shared with ${who}${supsOn ? `, with ${pl(supsOn, 'of your suppliers', 'of your suppliers').replace(/^1 of your suppliers$/, 'one of your suppliers')}` : ''}.${names.length ? ` ${names.length === 1 ? `${names[0]} sees it in its Projects.` : `The ${names.length} companies see it in their Projects.`}` : ''}${mails.length ? ` ${mails.length === 1 ? `${mails[0]} gets` : `The ${mails.length} addresses each get`} an email with a link to it.` : ''}`);
@@ -1593,12 +1620,12 @@ table[data-tq-for] th.c .cd-sort { justify-content: center; }
   const openTeamItem = (T, k, at) => {
     const x = team[T.key][k]; if (!x || !window.CMDocDrawer) return;
     const n = plain(nameOf(T.kind, x.i)[0]), file = Object.fromEntries(docsOf(T.kind, x.i).map((d) => [d.code, d]));
-    const codes = reqOf(T.area, true).length ? reqOf(T.area, true) : Object.keys(file);
+    const codes = RO ? Object.keys(file) : reqOf(T.area, true).length ? reqOf(T.area, true) : Object.keys(file);
     if (!codes.length) { toast(`${nb(p.client)} asks nothing of each ${T.one} on this project.`); return; }
     const cl = nb(p.client);
     const list = codes.map((c) => {
       const d = file[c], status = d ? DM_ST(d.status) : 'missing';
-      return { name: plain(d ? d.name : docName(c)), code: c, own: true, status, tag: `<span class="co-badge ${DOC_ST[status][1]}">${DOC_ST[status][0]}</span>`, valid: d && d.exp && d.exp !== '—' ? plain(d.exp) : '',
+      return { _k: `${T.kind}:${x.i}:${c}`, name: plain(d ? d.name : docName(c)), code: c, own: true, status, tag: `<span class="co-badge ${DOC_ST[status][1]}">${DOC_ST[status][0]}</span>`, valid: d && d.exp && d.exp !== '—' ? plain(d.exp) : '',
         note: d ? '' : 'It isn’t in Documents yet. What you allow under Sharing applies as soon as you upload it there.', holder: { name: n, id: `me:${T.id}:${x.i}` }, bar: `Your ${T.one}, on ${p.name}`,
         factsTitle: 'On this project', facts: [['Project', esc(p.name)], ['Client', esc(cl)], ['On site', `${esc(x.entry || p.start || '—')} to ${esc(x.exit || p.deadline || '—')}${x.off ? ' (off site)' : ''}`]],
         link: { href: `company-details.html?${OPEN_IN[T.area]}=${x.i}`, text: 'Open it in Documents' },
@@ -1789,7 +1816,8 @@ table[data-tq-for] th.c .cd-sort { justify-content: center; }
   // the supplier who brought one in, a link to their page on this project
   const byLink = (name) => { const x = M && M.sups.find((y) => y.name === name); return x ? `<a class="co-link" href="${supHref(x.id)}">${esc(nb(name))}</a>` : esc(nb(name)); };
   // a supplier's row: its page on this project
-  const supHref = (sid) => `project.html?id=${encodeURIComponent(p.id)}&sup=${encodeURIComponent(sid)}`;
+  const CRUMB0 = RO ? 'Shared with you' : '<a href="my-company.html?filled">My company</a><span aria-hidden="true">/</span><a href="projects.html">Projects</a>';
+  const supHref = (sid) => `${PAGE}?id=${encodeURIComponent(p.id)}&sup=${encodeURIComponent(sid)}`;
   // ---- wiring ----
   // ALMA's drop on a client's project: your documents for it, in her drawer
   body.addEventListener('dragover', (e) => { const d = e.target.closest('#pjs-drop'); if (!d) return; e.preventDefault(); d.classList.add('is-over'); });
@@ -1905,10 +1933,54 @@ table[data-tq-for] th.c .cd-sort { justify-content: center; }
   addEventListener('hashchange', () => { if (!curWk && tabFromHash() !== tab) go(tabFromHash()); });
 
   // a client's project you've just joined: ALMA walks you through your part of it (js/project-join.js)
-  if (!own) window.CMProjectPage = { id: p.id, name: p.name, client: nb(p.client), alma: ALMA_FIG, toast,
+  if (!own && !RO) window.CMProjectPage = { id: p.id, name: p.name, client: nb(p.client), alma: ALMA_FIG, toast,
     add: (what) => { consentWas = {}; supWas = {}; guideSkip = what !== 'suppliers'; openPick(what); }, count: (k) => (team[k] || []).length,
     docs: () => !!(supUp() && supMine().length), toDocs: () => { go('company'); scrollTo({ top: 0, behavior: 'smooth' }); } };
+  // ---- the link's page: read-only. Nothing that changes the project shows or answers; a document opens with
+  // what was allowed for it (its file, a copy to download, what ALMA read) and nothing to manage ----
+  if (RO) {
+    const LOCK = '[data-pj-edit], [data-pj-share], [data-pj-ppl], [data-hold], [data-add], [data-rm], [data-inv-resend], [data-itoff], [data-share], [data-pj-tpl], [data-tab="required"], .pjo-drop, #pjs-drop, #pjo-drop';
+    document.documentElement.classList.add('pj-ro');
+    if (!supId && wkId == null) { const bk = document.querySelector('.eco-crumbs-back'); if (bk) bk.style.display = 'none'; }
+    const ro = document.createElement('style');
+    ro.textContent = `html.pj-ro :is(${LOCK}), html.pj-ro .pjh-role, html.pj-ro #pjp-head a[href^="suppliers.html"], html.pj-ro #pjp-head a[href^="company-details.html"] { display: none !important; }`;
+    document.head.appendChild(ro);
+    document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest(LOCK)) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+    const lockIn = () => body.querySelectorAll('select[data-work], input[data-detail]').forEach((x) => { x.disabled = true; });
+    new MutationObserver(lockIn).observe(body, { childList: true, subtree: true });
+    // a copy to download: one page saying what the document is (the demo's documents have no files)
+    const pdf = (d) => {
+      const tx = (t) => String(t).replace(/[‐-―−]/g, '-').replace(/[‘’]/g, "'").replace(/ /g, ' ').split('')
+        .map((c) => { const n = c.charCodeAt(0); return n === 40 || n === 41 || n === 92 ? '\\' + c : n >= 32 && n < 127 ? c : n < 256 ? '\\' + n.toString(8).padStart(3, '0') : '?'; }).join('');
+      const L = [[18, d.name], [11, d.code], [11, `For: ${(d.holder && d.holder.name) || ME}`], [11, `Valid until: ${d.valid || 'No expiry'}`], [11, `Project: ${p.name} (${p.id})`], [9, `Shared by ${ME} on C-MORE. C-MORE prototype: a stand-in for the file on record.`]];
+      let y = 780; const txt = L.map(([sz, t], k) => { y -= k ? (sz > 11 ? 30 : 22) : 0; return `BT /F1 ${sz} Tf 56 ${y} Td (${tx(t)}) Tj ET`; }).join('\n');
+      const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>',
+        `<< /Length ${txt.length} >>\nstream\n${txt}\nendstream`, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'];
+      let out = '%PDF-1.4\n'; const at = objs.map((o, k) => { const n = out.length; out += `${k + 1} 0 obj\n${o}\nendobj\n`; return n; });
+      const xref = out.length; out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${at.map((n) => String(n).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+      const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([out], { type: 'application/pdf' })), download: `${String(d.name).replace(/[^A-Za-z0-9]+/g, '-')}.pdf` });
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    };
+    const theirs = (t) => String(t || '').replace(/^Your /, `${ME}’s `);
+    const DD = window.CMDocDrawer;
+    if (DD) {
+      const open0 = DD.open;
+      DD.open = (list, i, o) => open0(list.map((d) => { const c = d._k ? shCan(d._k) : { view: true, dl: false, cite: false };
+        return Object.assign({}, d, { sharing: null, link: null, note: '', noFile: !c.view, noRead: !c.cite, read: c.cite ? d.read : null, download: c.dl ? () => pdf(d) : null, bar: theirs(d.bar) }); }), i,
+      o && o.all ? Object.assign({}, o, { all: Object.assign({}, o.all, { drop: null, bar: theirs(o.all.bar) }) }) : o);
+    }
+  }
   if (own) { M = ownerModel(); applyReq(); supCss(); }
+  // the link's page, your own project: the suppliers shared, each with the categories shared; of yours,
+  // the ones with a file shared (their documents already only those)
+  if (RO && own) {
+    if (team) roTeam();
+    M_INVS = [];
+    const idOf = Object.fromEntries(M.sups.map((x) => [x.name, x.id])), CAT_OF = { company: 'company', project: 'company', workers: 'workers', equipment: 'equipment', materials: 'materials' };
+    ['workers', 'equipment', 'materials'].forEach((k) => { M[k] = M[k].filter((x) => (x.own ? (x.docs || []).length : shOn(`sup:${idOf[x.sup]}:${k}`))); });
+    M.sups = M.sups.filter((x) => shSup(x.id));
+    M.sups.forEach((x) => { x.docs = (x.docs || []).filter((d) => shOn(`sup:${x.id}:${CAT_OF[d.area] || 'company'}`)); });
+  }
   // one of your suppliers on it: their page on this project
   const curSup = own && supId ? M.sups.find((x) => x.id === supId) : null;
   if (curSup) { paintSupplier(curSup); return; }

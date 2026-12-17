@@ -1153,9 +1153,18 @@ html[data-sn="rail"] .sn-lock svg { width: 0.75rem; height: 0.75rem; }
 
 <main class="page">
 <div id="settings">
-  <section class="eco-head set-head"><div class="co-wrap"><div class="eco-head-t pjh" id="shl-head"></div></div></section>
-  <!-- a supplier's valid documents on one project, shared by a link: filled by js/shared.js -->
-  <div class="co-wrap" style="padding-bottom:4rem"><div id="shl-body"></div></div>
+
+  <section class="eco-head set-head"><div class="co-wrap">
+    <nav class="eco-crumbs" aria-label="Breadcrumb">
+      <a class="eco-crumbs-back" href="shared.html" aria-label="Back to the project"><svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M12.79 5.23a.75.75 0 0 1 0 1.06L9.08 10l3.71 3.71a.75.75 0 1 1-1.06 1.06l-4.24-4.24a.75.75 0 0 1 0-1.06l4.24-4.24a.75.75 0 0 1 1.06 0Z" clip-rule="evenodd"/></svg></a>
+      <span class="eco-crumbs-trail">Shared with you<span aria-hidden="true">/</span><span aria-current="page" id="pjp-crumb">Project</span></span>
+    </nav>
+    <div class="eco-head-t" id="pjp-head"></div>
+  </div></section>
+
+  <!-- a project shared by a link: the project page (js/project.js), read-only, with only what was shared -->
+  <div class="co-wrap" style="padding-bottom:4rem"><div id="pjp-body"></div></div>
+
 </div>
 </main>
 
@@ -1180,8 +1189,12 @@ html[data-sn="rail"] .sn-lock svg { width: 0.75rem; height: 0.75rem; }
 <script src="js/company-docs.js"></script>
 <script src="js/doc-model.js"></script>
 <script src="js/record-vals.js"></script>
+<script src="js/doc-matrix.js"></script>
+<script src="js/doc-sort.js"></script>
+<script src="js/suppliers.js"></script>
 <script src="js/project-req.js"></script>
 <script src="js/projects.js"></script>
+<script src="js/project.js"></script>
 <script src="js/shared.js"></script>
 <script src="js/table-pager.js"></script>
 </body>

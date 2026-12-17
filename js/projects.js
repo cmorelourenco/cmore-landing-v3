@@ -50,8 +50,10 @@
   // whose projects these are: Miguel's demo company; not Beatriz, not a company added in this session
   const ss = (k) => { try { return sessionStorage.getItem(k); } catch (e) { return null; } };
   const persona = () => document.documentElement.dataset.persona === 'beatriz' ? 'beatriz' : 'miguel';
-  // VexCivil (register.html; shared.html): no account, a link from CCER to its documents on one client's project
-  const GUEST = document.documentElement.dataset.persona === 'guest', GUEST_ID = 'CF-2026-027', GUEST_BY = 'CCER Construções';
+  // VexCivil (register.html; shared.html): no account, a link from CCER to the project it shared last by email
+  // (Share project keeps it: localStorage cm-share-last); before any, the client's project CCER works on
+  const GUEST = document.documentElement.dataset.persona === 'guest', GUEST_BY = 'CCER Construções';
+  const GUEST_ID = (() => { try { return localStorage.getItem('cm-share-last') || 'CF-2026-027'; } catch (e) { return 'CF-2026-027'; } })();
   const hasProjects = () => {
     if (persona() === 'beatriz' || ['beatriz', 'walmart', 'ajlee', 'guest'].includes(document.documentElement.dataset.persona)) return false; // (nor the hidden test users, nor the supplier user)
     let org = 'home', email = '';
@@ -80,7 +82,8 @@
   // the people on a new project, each with a role (an earlier one kept just its project manager, or its owner)
   // the people on a project you own: who has each role (new-project.html's step 1). The demo's own
   // projects: you or Helena running it, Helena or you on site, and Nuno for health and safety (Team's crew)
-  const meName = () => { try { return (JSON.parse(ss('cm-person') || 'null') || {}).name || 'You'; } catch (e) { return 'You'; } };
+  // (VexCivil sees CCER's people: Miguel, not itself)
+  const meName = () => { if (GUEST) return 'Miguel Ferreira'; try { return (JSON.parse(ss('cm-person') || 'null') || {}).name || 'You'; } catch (e) { return 'You'; } };
   const peopleOf = (p) => {
     if (p.people) return p.people;
     if (p.pm || p.owner) return [{ role: 'Project manager', name: (p.pm && p.pm.name) || p.pm || p.owner || '', invited: !!(p.pm && p.pm.invited) }];
@@ -118,7 +121,7 @@
   const E0 = edits(), ed = (p) => Object.assign({}, p, E0[p.id] || {});
   const all = added().map(ed).map((p) => Object.assign({}, p, { h: hash(p.id), own: 'owner', isNew: true, docs: { asked: 0, ok: 0, look: 0, miss: 0 }, ongoing: !p.deadline, region: where(p), role: 'Owner',
     suppliers: (p.sups || []).length, workers: 0, text: fold([p.id, p.name, p.client, ...peopleOf(p).map((x) => x.name), p.city, p.district, p.country].concat((p.sups || []).map((x) => x.name)).join(' ')) }))
-    .concat((hasProjects() ? PROJECTS : []).filter((p) => !p.invite || (invite()[p.id] || {}).st === 'accepted').map(ed).map((p) => {
+    .concat((hasProjects() ? PROJECTS : GUEST ? PROJECTS.filter((p) => p.id === GUEST_ID) : []).filter((p) => !p.invite || (invite()[p.id] || {}).st === 'accepted').map(ed).map((p) => {
     const h = hash(p.id), miss = p.miss, look = p.all ? 0 : (h % 3 === 0 ? 1 : 0) + (miss && h % 2 ? 1 : 0);
     const asked = p.all ? (window.CMProjectReq ? window.CMProjectReq.reqOf(p).length : p.asked) : 9 + (h % 9);
     const docs = { asked, ok: asked - miss - look, look, miss };
@@ -128,10 +131,8 @@
       forClient: FOR[p.id] || p.client, isNotified: NOTIFIED.includes(p.id), ...(mine ? { suppliers: mine.subs.length, workers: mine.workers.length } : {}),
       text: fold([p.id, p.name, p.client, p.sector, p.city, p.district].join(' ')) });
   }));
-  // VexCivil's (shared.html, by a link, no account): the client's project CCER works on, as CCER has
-  // it (its team, its documents), shared by CCER; its name and dates as CCER keeps them
-  if (GUEST) PROJECTS.filter((p) => p.id === GUEST_ID).map(ed).forEach((p) => all.push(Object.assign({}, p, { h: hash(p.id), own: 'supplier', by: GUEST_BY, forClient: FOR[p.id] || p.client,
-    docs: { asked: 0, ok: 0, look: 0, miss: 0 }, ongoing: !p.deadline, region: `${p.city}, ${p.district}`, role: 'Supplier', shared: true, text: fold([p.id, p.name, p.client].join(' ')) })));
+  // VexCivil's (shared.html, by a link, no account): the project as CCER has it, marked as shared with it
+  if (GUEST) all.forEach((p) => Object.assign(p, { by: GUEST_BY, shared: true }));
   // what needs doing, for the drawer: the missing and expired ones, then those expiring before the work ends
   const itemsOf = (p) => {
     const out = [], end = p.ongoing ? NaN : Date.parse(p.deadline);
