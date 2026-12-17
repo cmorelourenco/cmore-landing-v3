@@ -706,13 +706,16 @@ html[data-theme="dark"] .pjh-role.is-supplier { background: #2e6e68; color: #ebf
   const kCard = ([k, l, label0, none]) => {
     const [label, ico, one] = KIND[k], t = tally(l), n = t.miss + t.soon;
     const chip = (cls, m, w) => (m ? `<span class="co-k-chip ${cls}"><b>${m}</b> ${w}</span>` : '');
-    const chips = chip('co-k-exp', t.miss, 'need attention') + chip('co-k-miss', t.soon, 'expiring soon') + chip('co-k-ok', t.ok, 'in order');
+    const chips = chip('co-k-exp', t.miss, RO ? 'missing or expired' : 'need attention') + chip('co-k-miss', t.soon, 'expiring soon') + chip('co-k-ok', t.ok, 'in order');
     const d = !l.length ? none : `${pl(l.length, one)} on the project.`;
+    // the link page: no "needs your attention" (it's CCER's to act on): how many are shared, and how they stand
+    if (RO) return `<button type="button" class="co-k" data-tab="${k}" role="listitem"><span class="co-k-h">${SVG(ico)}<span>${label0 || label}</span></span>
+      <span class="co-k-big"><span class="co-k-n">${l.length}</span><span class="co-k-nl">shared with you</span></span>${chips ? `<span class="co-k-chips">${chips}</span>` : ''}</button>`;
     return `<button type="button" class="co-k${n ? '' : ' is-zero'}" data-tab="${k}" role="listitem"><span class="co-k-h">${SVG(ico)}<span>${label0 || label}</span></span>
       <span class="co-k-big"><span class="co-k-n">${n}</span><span class="co-k-nl">${n === 1 ? 'needs' : 'need'} your attention</span></span>
       <span class="co-k-d">${d}</span>${chips ? `<span class="co-k-chips">${chips}</span>` : ''}</button>`;
   };
-  const kBand = (need) => `<div class="pjo-band"><span class="eyebrow">On this project</span>
+  const kBand = (need) => RO ? '' : `<div class="pjo-band"><span class="eyebrow">On this project</span>
       <h2 class="co-h-xl" style="font-weight:300">${need ? `${pl(need, 'thing')}<br><span style="font-weight:600">${need === 1 ? 'needs' : 'need'} your attention.</span>` : `Nothing<br><span style="font-weight:600">needs your attention.</span>`}</h2></div>`;
 
   // ---- your project's panels ----
@@ -726,11 +729,11 @@ html[data-theme="dark"] .pjh-role.is-supplier { background: #2e6e68; color: #ebf
       const stat = (cls, n, label) => `<div class="pjd-stat${cls}"><b>${n}</b><span>${label}</span></div>`;
       return `${kBand(need)}
         <div class="pjo-kpis" role="list">${parts.map(kCard).join('')}</div>
-        <section class="pjo-sec"><div class="co-sub-head co-sub-head-top"><h3 class="eyebrow">Needs attention</h3></div>
+        ${RO ? '' /* the link page: what's holding it up could point at what wasn't shared */ : `<section class="pjo-sec"><div class="co-sub-head co-sub-head-top"><h3 class="eyebrow">Needs attention</h3></div>
           <div class="co-sec-head co-sec-head-stack"><h2 class="co-h-l">What&rsquo;s holding the project up</h2><p class="co-muted">${issues.length ? `${pl(issues.length, 'supplier, worker, machine or material', 'suppliers, workers, machines and materials')} not in order yet, the most urgent first.` : 'Every supplier, worker, machine and material on this project is in order.'}</p></div>
           ${issues.length ? `${qTools('ov-issues', 'Search by name or supplier')}<div class="co-card co-tbl-card"><table class="co-tbl pjp-tbl" data-paged="pjo-attention" data-tq-for="ov-issues"><thead><tr><th style="width:30%">Name</th><th style="width:14%">Type</th><th style="width:22%">Supplier</th><th style="width:34%">Status</th></tr></thead><tbody>
             ${issues.map((i) => `<tr class="is-link" tabindex="0" role="link" ${i.k === 'suppliers' ? `data-sup-id="${esc(i.id)}" aria-label="Open ${esc(i.name)}"` : (() => { const k = M[i.k].findIndex((x) => x.name === i.name && x.sup === i.sup); return k >= 0 && (M[i.k][k].docs || []).length ? `data-pjit="${i.k}:${k}" aria-label="Open ${esc(i.name)}&rsquo;s documents"` : `data-open-tab="${i.k}" data-open-sup="${esc(i.sup)}" aria-label="${esc(i.name)}: see it in ${KIND[i.k][0]}"`; })()}><td><span class="n">${esc(nb(i.name))}</span><span class="d">${esc(sub(i) || '')}</span></td><td>${KIND[i.k][3]}</td><td><span class="n">${esc(nb(i.k === 'suppliers' ? (i.by || 'You') : i.sup))}</span>${i.k === 'suppliers' ? `<span class="d">${i.by ? 'Brought them in' : 'Your supplier'}</span>` : ''}</td><td>${badge(i.st, i.why)}</td></tr>`).join('')}
-          </tbody></table></div>` : ''}</section>
+          </tbody></table></div>` : ''}</section>`}
         ${projMatrix(M.sups.slice().sort(byWorst))}`;
     },
     // ALMA right under the tabs (she files what is dropped on her against its row below); your own company's
