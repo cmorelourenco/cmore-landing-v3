@@ -50,10 +50,13 @@
   // whose projects these are: Miguel's demo company; not Beatriz, not a company added in this session
   const ss = (k) => { try { return sessionStorage.getItem(k); } catch (e) { return null; } };
   const persona = () => document.documentElement.dataset.persona === 'beatriz' ? 'beatriz' : 'miguel';
-  // VexCivil (register.html; shared.html): no account, a link from CCER to the project it shared last by email
-  // (Share project keeps it: localStorage cm-share-last); before any, the client's project CCER works on
+  // VexCivil (register.html; shared.html): no account, links from CCER to its projects. São João Hospital is
+  // shared from the start (the demo's share, js/project.js); every project CCER shares by email adds to them
+  // (localStorage cm-share-link), the latest first (cm-share-last)
   const GUEST = document.documentElement.dataset.persona === 'guest', GUEST_BY = 'CCER Construções';
-  const GUEST_ID = (() => { try { return localStorage.getItem('cm-share-last') || 'CF-2026-027'; } catch (e) { return 'CF-2026-027'; } })();
+  const GUEST_IDS = (() => { let l = [], last = ''; try { l = Object.keys(JSON.parse(localStorage.getItem('cm-share-link') || '{}') || {}); last = localStorage.getItem('cm-share-last') || ''; } catch (e) {}
+    return [...new Set([last, ...l.reverse(), 'FC-2026-031'].filter(Boolean))]; })();
+  const GUEST_ID = GUEST_IDS[0];
   const hasProjects = () => {
     if (persona() === 'beatriz' || ['beatriz', 'walmart', 'ajlee', 'guest'].includes(document.documentElement.dataset.persona)) return false; // (nor the hidden test users, nor the supplier user)
     let org = 'home', email = '';
@@ -121,7 +124,7 @@
   const E0 = edits(), ed = (p) => Object.assign({}, p, E0[p.id] || {});
   const all = added().map(ed).map((p) => Object.assign({}, p, { h: hash(p.id), own: 'owner', isNew: true, docs: { asked: 0, ok: 0, look: 0, miss: 0 }, ongoing: !p.deadline, region: where(p), role: 'Owner',
     suppliers: (p.sups || []).length, workers: 0, text: fold([p.id, p.name, p.client, ...peopleOf(p).map((x) => x.name), p.city, p.district, p.country].concat((p.sups || []).map((x) => x.name)).join(' ')) }))
-    .concat((hasProjects() ? PROJECTS : GUEST ? PROJECTS.filter((p) => p.id === GUEST_ID) : []).filter((p) => !p.invite || (invite()[p.id] || {}).st === 'accepted').map(ed).map((p) => {
+    .concat((hasProjects() ? PROJECTS : GUEST ? PROJECTS.filter((p) => GUEST_IDS.includes(p.id)) : []).filter((p) => !p.invite || (invite()[p.id] || {}).st === 'accepted').map(ed).map((p) => {
     const h = hash(p.id), miss = p.miss, look = p.all ? 0 : (h % 3 === 0 ? 1 : 0) + (miss && h % 2 ? 1 : 0);
     const asked = p.all ? (window.CMProjectReq ? window.CMProjectReq.reqOf(p).length : p.asked) : 9 + (h % 9);
     const docs = { asked, ok: asked - miss - look, look, miss };
@@ -535,5 +538,5 @@ html[data-theme="dark"] .pj-tbl .pj-role.is-supplier { background: #2e6e68; colo
     'Electrical installations', 'Plumbing and drainage', 'HVAC', 'Fire protection', 'Lifts and escalators', 'Telecoms and security systems',
     'Scaffolding', 'Crane and lifting services', 'Landscaping', 'Site cleaning', 'Site security', 'Waste management', 'Transport and logistics', 'Other'];
   const workText = (x) => { const t = (x && x.work) || '', d = ((x && x.detail) || '').trim(); return t === 'Other' ? d || 'Other' : [t, d].filter(Boolean).join(' · '); };
-  window.CMProjects = { GUEST_ID, GUEST_BY, saveEdit, statusOf, statusHtml, setHold, STATUS, WORK_TYPES, workText, all: () => all.slice(), open: (id) => { const p = all.find((x) => x.id === id); if (p) open(p); }, teamOf, saveTeam, NOTIFIED, INVITE_IDS, invite, where, peopleOf, itemsOf, hasProjects, pl };
+  window.CMProjects = { GUEST_ID, GUEST_IDS, GUEST_BY, saveEdit, statusOf, statusHtml, setHold, STATUS, WORK_TYPES, workText, all: () => all.slice(), open: (id) => { const p = all.find((x) => x.id === id); if (p) open(p); }, teamOf, saveTeam, NOTIFIED, INVITE_IDS, invite, where, peopleOf, itemsOf, hasProjects, pl };
 })();
