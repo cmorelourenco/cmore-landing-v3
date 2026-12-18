@@ -38,7 +38,7 @@
   const sinvKey = () => 'cm-pj-sinv-' + new URLSearchParams(location.search).get('id');
   const sinv = () => { try { return JSON.parse(sessionStorage.getItem(sinvKey()) || '{}') || {}; } catch (e) { return {}; } };
   const sinvSet = (id, st) => { const a = sinv(); a[id] = { st, on: fmt(new Date()) }; try { sessionStorage.setItem(sinvKey(), JSON.stringify(a)); } catch (e) {} };
-  const ME = 'CCER Construções';
+  const ME0 = 'CCER Construções'; let ME = ME0; // (on the link's page: the company that shared the project)
 
   // ---- links by email, per address (localStorage cm-share-link[<project>].rcp: [{ email, sent (ms), files,
   // revoked }]): each works for 30 days from when it's sent (or sent again). The link's page (VexCivil, standing
@@ -47,8 +47,17 @@
   // before CCER shares anything: São João Hospital, sent to VexCivil 8 days ago, with a few of CCER's company
   // documents, one worker's, Andaimes Gaia's workers and Betões do Douro's company documents
   const DEMO_LINK = { 'FC-2026-031': { rcp: [{ email: 'link@vexcivil.test', sent: (() => { const d = new Date(); d.setDate(d.getDate() - 8); d.setHours(10, 0, 0, 0); return +d; })(), files: { 'company:CO-01': '110', 'company:CO-02': '100', 'company:CO-05': '100', 'workers:0:WK-11': '100', 'workers:0:WK-14': '100', 'sup:andaimes-gaia:workers': '110', 'sup:betoes-do-douro:company': '100' } }] } };
+  // and on the link's page only, two projects other companies shared with VexCivil, the clients of two projects
+  // CCER supplies: each opens as their own project, with every supplier's company documents and some of their teams
+  const ago = (n) => { const d = new Date(); d.setDate(d.getDate() - n); d.setHours(10, 0, 0, 0); return +d; };
+  const DEMO_OTHER = {
+    'ME-2026-112': { by: 'Mota‑Engil', rcp: [{ email: 'link@vexcivil.test', sent: ago(3), files: { 'sup:*:company': '100', 'sup:*:workers': '110' } }] },
+    'CS-2026-008': { by: 'Casais', rcp: [{ email: 'link@vexcivil.test', sent: ago(15), files: { 'sup:*:company': '100', 'sup:*:workers': '100', 'sup:*:equipment': '110' } }] },
+  };
   const shAll = () => { try { return JSON.parse(localStorage.getItem('cm-share-link') || '{}') || {}; } catch (e) { return {}; } };
-  const shOf = (pid) => shAll()[pid] || DEMO_LINK[pid] || null;
+  const shOf = (pid) => shAll()[pid] || DEMO_LINK[pid] || (RO && DEMO_OTHER[pid]) || null;
+  // who shared it: CCER, unless it's one of the other companies' (and CCER hasn't shared it itself)
+  const shBy = (pid) => (!shAll()[pid] && !DEMO_LINK[pid] && DEMO_OTHER[pid] ? DEMO_OTHER[pid].by : ME0);
   // (a link saved before it was per address: one row per address, with the link's files)
   const shRcps = (pid) => { const x = shOf(pid); if (!x) return []; if (x.rcp) return x.rcp; const t = Date.parse(x.on) || Date.now(); return (x.to || []).map((m) => ({ email: m, sent: t, files: x.files || {} })); };
   const shUntil = (r) => r.sent + SH_DAYS * DAY;
@@ -59,11 +68,16 @@
   // the link's page: every project shared with them; with more than one and none asked for, the list of them
   const RO_IDS = RO ? PJ.GUEST_IDS.filter((x) => PJ.all().some((y) => y.id === x) && shLatest(x)).sort((a, b) => shLatest(b).sent - shLatest(a).sent) : [];
   const id = new URLSearchParams(location.search).get('id') || (RO && RO_IDS.length === 1 ? RO_IDS[0] : null);
-  const p = (!RO || RO_IDS.includes(id)) && PJ.all().find((x) => x.id === id) || null;
+  const p0 = (!RO || RO_IDS.includes(id)) && PJ.all().find((x) => x.id === id) || null;
+  // another company's project: theirs to run (the owner's page, read-only), its client the end client, and all
+  // of its suppliers and workers (not only CCER's part of it)
+  const OTHER = !!(RO && p0 && shBy(p0.id) !== ME0);
+  const p = OTHER ? Object.assign({}, p0, p0.whole, { own: 'owner', client: p0.forClient || p0.client, sector: '' }) : p0;
+  if (OTHER) ME = shBy(p0.id);
   // what the link shares: each of CCER's files (key: "101", View/Download/ALMA), each supplier's categories
   // (sup:<id>:<cat>), as the latest address that can open it was given; with CCER's line-up when it was shared
   const LINK = RO && p ? (() => { const l = shLatest(p.id); return l ? { files: l.files, team: (shOf(p.id) || {}).team } : null; })() : null;
-  const shCan = (key) => { if (!LINK || !LINK.files) return key.startsWith('sup:') ? { view: false, dl: false, cite: false } : { view: true, dl: true, cite: false }; const v = LINK.files[key] || ''; return { view: v[0] === '1', dl: v[1] === '1', cite: v[2] === '1' }; };
+  const shCan = (key) => { if (!LINK || !LINK.files) return key.startsWith('sup:') ? { view: false, dl: false, cite: false } : { view: true, dl: true, cite: false }; const v = LINK.files[key] || (key.startsWith('sup:') && LINK.files[`sup:*:${key.split(':')[2]}`]) || ''; return { view: v[0] === '1', dl: v[1] === '1', cite: v[2] === '1' }; };
   const shOn = (key) => { const c = shCan(key); return c.view || c.dl || c.cite; };
   const SH_CATS = ['company', 'workers', 'equipment', 'materials'];
   const shSup = (sid) => SH_CATS.some((c) => shOn(`sup:${sid}:${c}`));
@@ -424,9 +438,13 @@ html[data-theme="dark"] .pjh-role.is-supplier { background: #2e6e68; color: #ebf
     const crumb = document.getElementById('pjp-crumb'); if (crumb) crumb.parentElement.textContent = 'Shared with you';
     const bk = document.querySelector('.eco-crumbs-back'); if (bk) bk.style.display = 'none';
     document.title = 'Shared with you · C-MORE';
-    head.innerHTML = `<span class="eyebrow">Shared with you by ${esc(ME)}</span><h1 class="co-h-xl" style="font-weight:300">Projects shared with you</h1><p class="co-muted eco-lead">${pl(RO_IDS.length, 'project')}. Open one to see what ${esc(ME)} shares on it.</p>`;
-    body.innerHTML = `<div class="co-card co-tbl-card"><table class="co-tbl pjp-tbl"><thead><tr><th style="width:36%">Project</th><th style="width:20%">Client</th><th style="width:16%">Region</th><th style="width:14%">Dates</th><th style="width:14%">Shared on</th></tr></thead><tbody>
-      ${RO_IDS.map((k) => PJ.all().find((y) => y.id === k)).map((x) => `<tr class="is-link" tabindex="0" role="link" data-ro-open="${esc(x.id)}" aria-label="Open ${esc(x.name)}"><td><span class="n">${esc(x.name)}</span><span class="d">${esc(x.id)}</span></td><td>${esc(nb(x.own === 'owner' ? x.client : x.forClient || x.client))}</td><td>${esc(x.region)}</td><td>${esc(x.start || '—')}<span class="d">${x.deadline ? `to ${esc(x.deadline)}` : 'No end date set'}</span></td><td>${esc(fmt(new Date(shLatest(x.id).sent)))}</td></tr>`).join('')}</tbody></table></div>`;
+    const L = RO_IDS.map((k) => PJ.all().find((y) => y.id === k)), BY = [...new Set(L.map((x) => shBy(x.id)))];
+    head.innerHTML = `<span class="eyebrow">Shared with you</span><h1 class="co-h-xl" style="font-weight:300">Projects shared with you</h1><p class="co-muted eco-lead">${pl(L.length, 'project')}, from ${BY.length === 1 ? esc(BY[0]) : pl(BY.length, 'company', 'companies')}. Open one to see what was shared on it.</p>`;
+    body.innerHTML = `${qTools('ro-list', 'Search by project, company or client')}<div class="co-card co-tbl-card"><table class="co-tbl pjp-tbl" data-paged="ro-list" data-tq-for="ro-list"><thead><tr><th style="width:22%">Project</th><th style="width:14%">Shared by</th><th style="width:17%">Client</th><th style="width:13%">Region</th><th style="width:11%">Dates</th><th style="width:11%">Shared on</th><th style="width:12%">Available until</th></tr></thead><tbody>
+      ${L.map((x) => { const l = shLatest(x.id), by = shBy(x.id); return `<tr class="is-link" tabindex="0" role="link" data-ro-open="${esc(x.id)}" aria-label="Open ${esc(x.name)}"><td><span class="n">${esc(x.name)}</span><span class="d">${esc(x.id)}</span></td><td>${esc(nb(by))}</td><td>${esc(nb(by === ME0 && x.own === 'owner' ? x.client : x.forClient || x.client))}</td><td>${esc(x.region)}</td><td>${esc(x.start || '—')}<span class="d">${x.deadline ? `to ${esc(x.deadline)}` : 'No end date set'}</span></td><td style="white-space:nowrap">${esc(fmt(new Date(l.sent)))}</td><td style="white-space:nowrap">${esc(fmt(new Date(shUntil(l))))}</td></tr>`; }).join('')}</tbody></table></div>`;
+    // (the search's own styles come with the project's tabs, below: here as well)
+    document.head.appendChild(Object.assign(document.createElement('style'), { textContent: '.pjs-tools { display: flex; margin: 0 0 0.875rem; } .pjs-q { flex: 0 1 20rem; }' }));
+    applyTQ(body); applySort(body);
     const go1 = (r) => { location.href = `shared.html?id=${encodeURIComponent(r.dataset.roOpen)}`; };
     body.addEventListener('click', (e) => { const r = e.target.closest('[data-ro-open]'); if (r) go1(r); });
     body.addEventListener('keydown', (e) => { const r = e.target.closest('[data-ro-open]'); if (r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); go1(r); } });
@@ -591,7 +609,7 @@ html[data-theme="dark"] .pjh-role.is-supplier { background: #2e6e68; color: #ebf
     const stNote = () => { const st = PJ.statusOf(p); return st === 'finalized' ? 'Its end date has passed' : `<button type="button" class="link-btn pjh-hold" data-hold="${st === 'hold' ? 'off' : 'on'}">${st === 'hold' ? 'Resume the project' : 'Put on hold'}</button>`; };
     head.classList.add('pjh');
     if (own) {
-      const people = PJ.peopleOf(p).filter((y) => y.name);
+      const people = OTHER ? [] : PJ.peopleOf(p).filter((y) => y.name); // (another company's people aren't CCER's to show)
       head.innerHTML = `<span class="eyebrow">${RO ? `Shared with you by ${esc(ME)}` : 'Your project'}</span>
         <div class="pjh-id pjh-id-ed"><span class="pjh-name"><h1 class="co-name">${esc(p.name)}</h1><span class="co-badge pjh-role is-owner">Owner</span></span><span class="pjh-acts"><button type="button" class="btn co-btn-light btn-sm wk-edit-b" data-pj-edit><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m13.5 3.5 3 3L7 16H4v-3l9.5-9.5Z"/></svg>Edit project</button><button type="button" class="pj-share" data-pj-share><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 12.5V3m0 0L6.5 6.5M10 3l3.5 3.5M4 11v4.5A1.5 1.5 0 0 0 5.5 17h9a1.5 1.5 0 0 0 1.5-1.5V11"/></svg>Share project</button></span></div>
         <dl class="pjh-facts">
@@ -1020,7 +1038,7 @@ html[data-theme="dark"] .pjh-role.is-supplier { background: #2e6e68; color: #ebf
     };
     const rows = l.map((x) => `<tr class="is-link" tabindex="0" role="link" data-sup-id="${esc(x.id)}" aria-label="Open ${esc(x.name)}"><td><span class="n">${esc(nb(x.name))}</span><span class="d">${x.by ? `Brought in by ${esc(nb(x.by))}` : esc(x.work)}</span></td>${codes.map((c) => cell(x, c)).join('')}</tr>`).join('');
     const legend = [['ok', 'Valid'], ['pend', 'Expiring'], ['bad', 'Missing or expired']].map(([c, t]) => `<span><span class="cd-dot is-${c}"></span>${t}</span>`).join('');
-    return `<section class="pjo-sec pjs-pj"><div class="co-sub-head co-sub-head-top"><h3 class="eyebrow">Your suppliers</h3></div><div class="co-sec-head co-sec-head-stack"><h2 class="co-h-l">Project documents</h2><p class="co-muted">What each supplier has given for ${esc(p.name)} itself: ${pl(codes.length, 'document')} asked for in <button type="button" class="link-btn" data-tab="required">Documents required</button>.</p></div>
+    return `<section class="pjo-sec pjs-pj"><div class="co-sub-head co-sub-head-top"><h3 class="eyebrow">${RO ? 'Suppliers' : 'Your suppliers'}</h3></div><div class="co-sec-head co-sec-head-stack"><h2 class="co-h-l">Project documents</h2><p class="co-muted">What each supplier has given for ${esc(p.name)} itself: ${pl(codes.length, 'document')} asked for${RO ? '' : ' in <button type="button" class="link-btn" data-tab="required">Documents required</button>'}.</p></div>
       ${qTools('ov-pj', 'Search by supplier')}<div class="co-card co-tbl-card pjs-mx-wrap"><table class="co-tbl pjs-mx" data-tq-for="ov-pj"><thead><tr><th>Supplier</th>${codes.map((c) => `<th class="c" title="${esc(docName(c))}">${PJ_SHORT[c] || esc(docName(c))}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>
       <p class="cd-legend">${legend}</p></section>`;
   };

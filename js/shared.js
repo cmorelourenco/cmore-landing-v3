@@ -64,6 +64,7 @@
   sn.querySelectorAll('.sn-item').forEach((a) => a.addEventListener('click', (e) => {
     e.preventDefault();
     const key = a.dataset.sn;
+    if (key === 'here' && /[?&]id=/.test(location.search)) { location.href = 'shared.html'; return; } // a project: back to them all
     if (key === 'here') { drawer(false); scrollTo({ top: 0, behavior: 'smooth' }); return; }
     if (key === 'leave') { leave('index.html'); return; }
     if (key === 'locked') { drawer(false); ask(a.title); }

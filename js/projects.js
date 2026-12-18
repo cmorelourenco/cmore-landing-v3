@@ -55,7 +55,7 @@
   // (localStorage cm-share-link), the latest first (cm-share-last)
   const GUEST = document.documentElement.dataset.persona === 'guest', GUEST_BY = 'CCER Construções';
   const GUEST_IDS = (() => { let l = [], last = ''; try { l = Object.keys(JSON.parse(localStorage.getItem('cm-share-link') || '{}') || {}); last = localStorage.getItem('cm-share-last') || ''; } catch (e) {}
-    return [...new Set([last, ...l.reverse(), 'FC-2026-031'].filter(Boolean))]; })();
+    return [...new Set([last, ...l.reverse(), 'FC-2026-031', 'ME-2026-112', 'CS-2026-008'].filter(Boolean))]; })(); // (the last two: shared by Mota‑Engil and Casais, js/project.js)
   const GUEST_ID = GUEST_IDS[0];
   const hasProjects = () => {
     if (persona() === 'beatriz' || ['beatriz', 'walmart', 'ajlee', 'guest'].includes(document.documentElement.dataset.persona)) return false; // (nor the hidden test users, nor the supplier user)
@@ -131,7 +131,7 @@
     // a client's project: the Team column counts what you put on it (you don't see the rest of the team)
     const mine = p.own === 'supplier' ? teamOf(p) : null;
     return Object.assign({}, p, { h, docs, ongoing: !p.deadline, region: `${p.city}, ${p.district}`, role: p.own === 'owner' ? 'Owner' : 'Supplier',
-      forClient: FOR[p.id] || p.client, isNotified: NOTIFIED.includes(p.id), ...(mine ? { suppliers: mine.subs.length, workers: mine.workers.length } : {}),
+      forClient: FOR[p.id] || p.client, isNotified: NOTIFIED.includes(p.id), whole: { suppliers: p.suppliers, workers: p.workers }, ...(mine ? { suppliers: mine.subs.length, workers: mine.workers.length } : {}),
       text: fold([p.id, p.name, p.client, p.sector, p.city, p.district].join(' ')) });
   }));
   // VexCivil's (shared.html, by a link, no account): the project as CCER has it, marked as shared with it
