@@ -134,6 +134,15 @@
       forClient: FOR[p.id] || p.client, isNotified: NOTIFIED.includes(p.id), whole: { suppliers: p.suppliers, workers: p.workers }, ...(mine ? { suppliers: mine.subs.length, workers: mine.workers.length } : {}),
       text: fold([p.id, p.name, p.client, p.sector, p.city, p.district].join(' ')) });
   }));
+  // shared with Miguel by email by other companies (two in the demo): not his projects, so not in his Projects; on
+  // My company, "Shared projects", each opening read-only (project.html, as the link's page shows a project)
+  const SHARED_IN = hasProjects() ? [
+    { id: 'TD-2026-058', name: 'Leixões cruise terminal, car park', client: 'APDL, Port of Leixões', sector: 'Ports', city: 'Matosinhos', district: 'Porto', suppliers: 8, workers: 14, start: '6 Apr 2026', deadline: '18 Jun 2027', miss: 1, by: 'Teixeira Duarte', ago: 4, files: { 'sup:*:company': '100', 'sup:*:workers': '110' } },
+    { id: 'DS-2026-021', name: 'Braga logistics park, warehouse 2', client: 'Bracara Logística, S.A.', sector: 'Logistics', city: 'Braga', district: 'Braga', suppliers: 6, workers: 10, start: '12 Jan 2026', deadline: '30 Sep 2027', miss: 0, by: 'DST', ago: 11, files: { 'sup:*:company': '100', 'sup:*:equipment': '110' } },
+  ].map((p) => {
+    const h = hash(p.id), look = h % 3 === 0 ? 1 : 0, asked = 9 + (h % 9), d = new Date(); d.setDate(d.getDate() - p.ago); d.setHours(10, 0, 0, 0);
+    return Object.assign({}, p, { h, own: 'owner', docs: { asked, ok: asked - p.miss - look, look, miss: p.miss }, ongoing: !p.deadline, region: `${p.city}, ${p.district}`, role: 'Shared', forClient: p.client, sent: +d, text: fold([p.id, p.name, p.by, p.client, p.city, p.district].join(' ')) });
+  }) : [];
   // VexCivil's (shared.html, by a link, no account): the project as CCER has it, marked as shared with it
   if (GUEST) all.forEach((p) => Object.assign(p, { by: GUEST_BY, shared: true }));
   // what needs doing, for the drawer: the missing and expired ones, then those expiring before the work ends
@@ -532,11 +541,29 @@ html[data-theme="dark"] .pj-tbl .pj-role.is-supplier { background: #2e6e68; colo
     if (one && mine.includes(one)) { location.replace(`project.html?id=${encodeURIComponent(one.id)}`); return; }
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+  // ---- My company: Shared projects, after Projects needing attention: the projects other companies shared with you
+  // by email (not yours, so not under My projects); a row opens it, read-only ----
+  const sharedIn = () => {
+    const after = document.querySelector('[data-pj-mode="attention"]'), at = after && after.closest('section');
+    if (!at || !SHARED_IN.length || document.getElementById('pj-shared')) return;
+    const fmt = (ms) => { const d = new Date(ms); return `${d.getDate()} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()]} ${d.getFullYear()}`; };
+    const sec = document.createElement('section'); sec.className = 'co-sec co-proj-sec'; sec.id = 'pj-shared'; sec.dataset.only = 'miguel';
+    sec.innerHTML = `<div class="co-wrap"><div class="co-sub-head co-sub-head-top"><h3 class="eyebrow">Shared projects</h3></div>
+      <div class="co-sec-head co-sec-head-stack"><h2 class="co-h-l">Projects shared with you</h2><p class="co-muted">Other companies&rsquo; projects, shared with you by email: only what they chose to share, read-only. Each link is open for 30 days.</p></div>
+      <div class="co-card co-tbl-card"><table class="co-tbl pj-tbl" data-paged="pj-shared"><thead><tr><th style="width:24%">Project</th><th style="width:14%">Shared by</th><th style="width:17%">Client</th><th style="width:13%">Region</th><th style="width:11%">Dates</th><th style="width:10%">Shared on</th><th style="width:11%">Available until</th></tr></thead><tbody>
+      ${SHARED_IN.slice().sort((a, b) => b.sent - a.sent).map((p) => `<tr class="is-link" tabindex="0" role="link" data-pj-sh="${esc(p.id)}" aria-label="Open ${esc(p.name)}, shared by ${esc(p.by)}"><td><span class="n">${esc(p.name)}</span><span class="d">${esc(p.id)}</span></td><td>${esc(p.by)}</td><td>${esc(p.client)}</td><td>${esc(p.region)}</td><td>${esc(p.start)}<span class="d">${p.deadline ? `to ${esc(p.deadline)}` : 'No end date set'}</span></td><td style="white-space:nowrap">${fmt(p.sent)}</td><td style="white-space:nowrap">${fmt(p.sent + 30 * 864e5)}</td></tr>`).join('')}</tbody></table></div></div>`;
+    at.after(sec);
+    const go1 = (r) => { location.href = `project.html?id=${encodeURIComponent(r.dataset.pjSh)}`; };
+    sec.addEventListener('click', (e) => { const r = e.target.closest('[data-pj-sh]'); if (r) go1(r); });
+    sec.addEventListener('keydown', (e) => { const r = e.target.closest('[data-pj-sh]'); if (r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); go1(r); } });
+    if (location.hash === '#pj-shared') sec.scrollIntoView();
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', sharedIn); else sharedIn();
   // the kinds of work a supplier does on a project: what's picked from the list, with a line of detail if you want one
   const WORK_TYPES = ['Civil works', 'Demolition', 'Earthworks and excavation', 'Foundations', 'Concrete and formwork', 'Structural steel', 'Masonry',
     'Carpentry and joinery', 'Roofing', 'Waterproofing and insulation', 'Façades and glazing', 'Drywall and ceilings', 'Flooring and tiling', 'Painting and finishes',
     'Electrical installations', 'Plumbing and drainage', 'HVAC', 'Fire protection', 'Lifts and escalators', 'Telecoms and security systems',
     'Scaffolding', 'Crane and lifting services', 'Landscaping', 'Site cleaning', 'Site security', 'Waste management', 'Transport and logistics', 'Other'];
   const workText = (x) => { const t = (x && x.work) || '', d = ((x && x.detail) || '').trim(); return t === 'Other' ? d || 'Other' : [t, d].filter(Boolean).join(' · '); };
-  window.CMProjects = { GUEST_ID, GUEST_IDS, GUEST_BY, saveEdit, statusOf, statusHtml, setHold, STATUS, WORK_TYPES, workText, all: () => all.slice(), open: (id) => { const p = all.find((x) => x.id === id); if (p) open(p); }, teamOf, saveTeam, NOTIFIED, INVITE_IDS, invite, where, peopleOf, itemsOf, hasProjects, pl };
+  window.CMProjects = { GUEST_ID, GUEST_IDS, GUEST_BY, SHARED_IN, saveEdit, statusOf, statusHtml, setHold, STATUS, WORK_TYPES, workText, all: () => all.slice(), open: (id) => { const p = all.find((x) => x.id === id); if (p) open(p); }, teamOf, saveTeam, NOTIFIED, INVITE_IDS, invite, where, peopleOf, itemsOf, hasProjects, pl };
 })();

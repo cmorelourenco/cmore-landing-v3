@@ -19,7 +19,11 @@
   if (['walmart', 'ajlee'].includes(document.documentElement.dataset.persona)) { location.replace('my-company.html?filled'); return; }
   // a project shared by a link (shared.html; VexCivil, no account): this same page, read-only, with only
   // what CCER shared on it (localStorage cm-share-link). VexCivil anywhere else is sent there
-  const RO = /shared\.html$/.test(location.pathname), PAGE = RO ? 'shared.html' : 'project.html';
+  // (and a project another company shared with you by email, opened from My company's Shared projects: read-only too,
+  // on this page, in your own account's frame)
+  const SHIN = (window.CMProjects && window.CMProjects.SHARED_IN) || [], LINKPG = /shared\.html$/.test(location.pathname);
+  const INBOX = !LINKPG && SHIN.some((x) => x.id === new URLSearchParams(location.search).get('id'));
+  const RO = LINKPG || INBOX, PAGE = LINKPG ? 'shared.html' : 'project.html';
   if (document.documentElement.dataset.persona === 'guest' && !RO) { location.replace('shared.html' + location.search + location.hash); return; }
 
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -54,6 +58,7 @@
     'ME-2026-112': { by: 'Mota‑Engil', rcp: [{ email: 'link@vexcivil.test', sent: ago(3), files: { 'sup:*:company': '100', 'sup:*:workers': '110' } }] },
     'CS-2026-008': { by: 'Casais', rcp: [{ email: 'link@vexcivil.test', sent: ago(15), files: { 'sup:*:company': '100', 'sup:*:workers': '100', 'sup:*:equipment': '110' } }] },
   };
+  SHIN.forEach((x) => { DEMO_OTHER[x.id] = { by: x.by, rcp: [{ email: 'miguel@ccerconstrucoes.pt', sent: x.sent, files: x.files }] }; });
   const shAll = () => { try { return JSON.parse(localStorage.getItem('cm-share-link') || '{}') || {}; } catch (e) { return {}; } };
   const shOf = (pid) => shAll()[pid] || DEMO_LINK[pid] || (RO && DEMO_OTHER[pid]) || null;
   // who shared it: CCER, unless it's one of the other companies' (and CCER hasn't shared it itself)
@@ -66,9 +71,9 @@
   const shPut = (pid, rcp, more) => { const all = shAll(), x = Object.assign(all[pid] || JSON.parse(JSON.stringify(DEMO_LINK[pid] || {})), more || {}, { rcp }); delete x.files; delete x.to; all[pid] = x; try { localStorage.setItem('cm-share-link', JSON.stringify(all)); } catch (e) {} };
 
   // the link's page: every project shared with them; with more than one and none asked for, the list of them
-  const RO_IDS = RO ? PJ.GUEST_IDS.filter((x) => PJ.all().some((y) => y.id === x) && shLatest(x)).sort((a, b) => shLatest(b).sent - shLatest(a).sent) : [];
+  const RO_IDS = INBOX ? SHIN.map((x) => x.id) : RO ? PJ.GUEST_IDS.filter((x) => PJ.all().some((y) => y.id === x) && shLatest(x)).sort((a, b) => shLatest(b).sent - shLatest(a).sent) : [];
   const id = new URLSearchParams(location.search).get('id') || (RO && RO_IDS.length === 1 ? RO_IDS[0] : null);
-  const p0 = (!RO || RO_IDS.includes(id)) && PJ.all().find((x) => x.id === id) || null;
+  const p0 = (!RO || RO_IDS.includes(id)) && (INBOX ? SHIN : PJ.all()).find((x) => x.id === id) || null;
   // another company's project: theirs to run (the owner's page, read-only), its client the end client, and all
   // of its suppliers and workers (not only CCER's part of it)
   const OTHER = !!(RO && p0 && shBy(p0.id) !== ME0);
@@ -81,7 +86,7 @@
   const shOn = (key) => { const c = shCan(key); return c.view || c.dl || c.cite; };
   const SH_CATS = ['company', 'workers', 'equipment', 'materials'];
   const shSup = (sid) => SH_CATS.some((c) => shOn(`sup:${sid}:${c}`));
-  const sees = !p || !(window.CMAccess && window.CMAccess.sees) || window.CMAccess.sees('projects', p.id);
+  const sees = !p || INBOX || !(window.CMAccess && window.CMAccess.sees) || window.CMAccess.sees('projects', p.id);
 
   // ---- styles: the tabs as the ecosystem's switch, the cards as on Projects, the tables as everywhere ----
   const css = document.createElement('style');
@@ -805,7 +810,7 @@ html[data-theme="dark"] .pjh-role.is-supplier { background: #2e6e68; color: #ebf
         <td class="c">${s.inv === 'declined' ? `<span class="pjs-inv-st"><span class="co-badge b-over" title="Declined on ${esc(s.on)}">Declined</span><button type="button" class="link-btn" data-inv-resend="${esc(s.id)}" aria-label="Resend the invite to ${esc(s.name)}">Resend invite</button></span>` : `<span class="co-badge b-neu" title="Invited on ${esc(s.on)}. They&rsquo;re on the project once they accept.">Awaiting reply</span>`}</td></tr>`;
       return `<div class="pjp-tools"><div class="pjp-tools-l">${qBox('tab-sups', 'Search by name or work')}${filterOf(M.sups.concat(M_INVS), 'Suppliers by status')}</div><button type="button" class="pj-add" data-add="suppliers">${PLUS}Add suppliers</button></div>
         <div class="co-card co-tbl-card pjs-mx-wrap"><table class="co-tbl pjp-tbl pjs-sups" data-tq-for="tab-sups"><thead><tr><th style="width:30%">Supplier</th><th style="width:22%">Brought in by</th><th class="c" style="width:12%">Workers</th><th class="c" style="width:14%">On site</th><th class="c" style="width:22%">Status</th></tr></thead><tbody>
-        ${l.length ? l.map((s) => `<tr class="is-link" tabindex="0" role="link" data-sup-id="${esc(s.id)}" aria-label="Open ${esc(s.name)}"><td><span class="n">${esc(nb(s.name))}</span><span class="d">${esc(s.work)}</span></td><td>${s.by ? `<span class="n">${byLink(s.by)}</span><span class="d">Their supplier</span>` : '<span class="n">You</span><span class="d">Your supplier</span>'}</td><td class="c">${M.workers.filter((w) => w.sup === s.name).length}</td><td class="c">${siteDotOf(s)}</td><td class="c">${badge(s.st, s.why)}</td></tr>`).join('')
+        ${l.length ? l.map((s) => `<tr class="is-link" tabindex="0" role="link" data-sup-id="${esc(s.id)}" aria-label="Open ${esc(s.name)}"><td><span class="n">${esc(nb(s.name))}</span><span class="d">${esc(s.work)}</span></td><td>${s.by ? `<span class="n">${byLink(s.by)}</span><span class="d">Their supplier</span>` : (RO ? `<span class="n">${esc(nb(ME))}</span><span class="d">Direct supplier</span>` : '<span class="n">You</span><span class="d">Your supplier</span>')}</td><td class="c">${M.workers.filter((w) => w.sup === s.name).length}</td><td class="c">${siteDotOf(s)}</td><td class="c">${badge(s.st, s.why)}</td></tr>`).join('')
           : (f.st === 'all' && M_INVS.length ? '' : `<tr><td colspan="5" class="pjp-none co-tbl-empty">${M.sups.length ? 'No supplier with that status.' : '<b>No suppliers on this project yet.</b>'}</td></tr>`)}${f.st === 'all' ? M_INVS.map(invRow).join('') : ''}</tbody></table></div>
         ${SITE_LEGEND}`;
     },
@@ -1299,7 +1304,7 @@ table[data-tq-for] th.c .cd-sort { justify-content: center; }
       <dl class="pjh-facts">
         ${fact('Status', badge(s.st), esc(s.why))}
         ${fact('On site', esc(s.entry || '—'), `to ${esc(s.exit || '—')}`)}
-        ${fact('Brought in by', up ? `<a class="co-link" href="${supHref(up.id)}">${esc(nb(up.name))}</a>` : s.by ? esc(nb(s.by)) : 'You', s.by ? 'Their supplier' : 'Your supplier')}
+        ${fact('Brought in by', up ? `<a class="co-link" href="${supHref(up.id)}">${esc(nb(up.name))}</a>` : s.by ? esc(nb(s.by)) : RO ? esc(nb(ME)) : 'You', s.by ? 'Their supplier' : RO ? 'Direct supplier' : 'Your supplier')}
         ${fact('Workers', String(nW), nW ? 'On this project' : 'None on it yet')}
       </dl>`;
 
@@ -1413,7 +1418,7 @@ table[data-tq-for] th.c .cd-sort { justify-content: center; }
       <div class="pjh-id"><h1 class="co-name">${esc(w.name)}</h1><p class="co-subtle">${esc(w.role)}${w.own ? ` &middot; <a class="co-link" href="company-details.html?area=workers&amp;worker=${w.i}">See their full profile</a>` : ''}</p></div>
       <dl class="pjh-facts">
         ${fact('Status', badge(w.st), esc(w.why))}
-        ${fact('Works for', sup ? `<a class="co-link" href="${supHref(sup.id)}">${esc(nb(sup.name))}</a>` : 'You', sup ? (sup.by ? `Brought in by ${esc(nb(sup.by))}` : 'Your supplier') : esc(ME))}
+        ${fact('Works for', sup ? `<a class="co-link" href="${supHref(sup.id)}">${esc(nb(sup.name))}</a>` : RO ? esc(nb(ME)) : 'You', sup ? (sup.by ? `Brought in by ${esc(nb(sup.by))}` : RO ? 'Direct supplier' : 'Your supplier') : RO ? '' : esc(ME))}
         ${(() => { const d = wkSite(w); return sup ? fact('On site', esc(d.entry || '—'), `to ${esc(d.exit || '—')}`) : fact('On site', p.deadline ? `Until ${esc(p.deadline)}` : '—', 'The whole project'); })()}
         ${fact('Documents', docs.length ? `${nOk} of ${docs.length}` : '—', docs.length ? 'Valid' : 'None asked for')}
       </dl>`;
@@ -1980,7 +1985,7 @@ table[data-tq-for] th.c .cd-sort { justify-content: center; }
   // the supplier who brought one in, a link to their page on this project
   const byLink = (name) => { const x = M && M.sups.find((y) => y.name === name); return x ? `<a class="co-link" href="${supHref(x.id)}">${esc(nb(name))}</a>` : esc(nb(name)); };
   // a supplier's row: its page on this project
-  const CRUMB0 = RO ? (RO_IDS.length > 1 ? '<a href="shared.html">Shared with you</a>' : 'Shared with you') : '<a href="my-company.html?filled">My company</a><span aria-hidden="true">/</span><a href="projects.html">Projects</a>';
+  const CRUMB0 = INBOX ? '<a href="my-company.html?filled">My company</a><span aria-hidden="true">/</span><a href="my-company.html?filled#pj-shared">Shared projects</a>' : RO ? (RO_IDS.length > 1 ? '<a href="shared.html">Shared with you</a>' : 'Shared with you') : '<a href="my-company.html?filled">My company</a><span aria-hidden="true">/</span><a href="projects.html">Projects</a>';
   const supHref = (sid) => `${PAGE}?id=${encodeURIComponent(p.id)}&sup=${encodeURIComponent(sid)}`;
   // ---- wiring ----
   // ALMA's drop on a client's project: your documents for it, in her drawer
@@ -2106,7 +2111,9 @@ table[data-tq-for] th.c .cd-sort { justify-content: center; }
     const LOCK = '[data-pj-edit], [data-pj-share], [data-pj-ppl], [data-hold], [data-add], [data-rm], [data-inv-resend], [data-itoff], [data-share], [data-pj-tpl], [data-tab="required"], .pjo-drop, #pjs-drop, #pjo-drop';
     document.documentElement.classList.add('pj-ro');
     // the project itself: back to the list of shared projects, when there's more than one
-    if (!supId && wkId == null) { const bk = document.querySelector('.eco-crumbs-back'); if (bk) { if (RO_IDS.length > 1) { bk.href = 'shared.html'; bk.setAttribute('aria-label', 'Back to Projects shared with you'); } else bk.style.display = 'none'; }
+    if (INBOX && !supId && wkId == null) { const bk = document.querySelector('.eco-crumbs-back'); if (bk) { bk.href = 'my-company.html?filled#pj-shared'; bk.setAttribute('aria-label', 'Back to Shared projects'); }
+      const tr = document.getElementById('pjp-crumb'); if (tr && tr.parentElement) tr.parentElement.innerHTML = `${CRUMB0}<span aria-hidden="true">/</span><span aria-current="page" id="pjp-crumb">${esc(p.name)}</span>`; }
+    else if (!supId && wkId == null) { const bk = document.querySelector('.eco-crumbs-back'); if (bk) { if (RO_IDS.length > 1) { bk.href = 'shared.html'; bk.setAttribute('aria-label', 'Back to Projects shared with you'); } else bk.style.display = 'none'; }
       const tr = document.getElementById('pjp-crumb'); if (RO_IDS.length > 1 && tr && tr.parentElement && tr.parentElement.firstChild.nodeType === 3) tr.parentElement.firstChild.replaceWith(Object.assign(document.createElement('a'), { href: 'shared.html', textContent: 'Shared with you' })); }
     const ro = document.createElement('style');
     ro.textContent = `html.pj-ro :is(${LOCK}), html.pj-ro .pjh-role, html.pj-ro #pjp-head a[href^="suppliers.html"], html.pj-ro #pjp-head a[href^="company-details.html"] { display: none !important; }`;
