@@ -24,9 +24,8 @@
     sub: 'Your compliance assistant',
     close: 'Close ALMA',
     reset: 'Start over',
-    expand: 'Expand ALMA',
-    shrink: 'Make ALMA smaller',
-    hi: (n) => `Hi ${n}, how can I help you?`,
+    hi: (n) => `Hi ${n},`,
+    ask2: 'how can I help you?',
     chips: ['What’s missing in my documents?', 'Who is waiting for my consent?', 'Which suppliers are behind?'],
     chipsLabel: 'Suggested questions',
     placeholder: 'Ask ALMA anything…',
@@ -104,53 +103,49 @@ html[data-theme="dark"] #alm-root { --alm-pearl: var(--color-surface-sunken, #1c
 @keyframes alm-squash { 0%,100% { transform: scale(1, 1) rotate(0deg); } 22% { transform: scale(1.045, .962) rotate(-1.1deg); }
   45% { transform: scale(.968, 1.048) rotate(.7deg); } 68% { transform: scale(1.032, .978) rotate(1.3deg); } 86% { transform: scale(.982, 1.022) rotate(-.5deg); } }
 
-/* ---- the panel ---- */
-/* A fixed height rather than one that follows the content, so expanding can glide between two sizes.
-   Anchored bottom-right, it grows up and to the left into a tall drawer beside the launcher. */
-#alm-panel { position: fixed; right: 22px; bottom: 94px; z-index: 94; width: 360px; max-width: calc(100vw - 44px); height: min(560px, calc(100vh - 116px));
-  background: var(--color-surface, #fff); border: 1px solid var(--color-line, #e0ded7); border-radius: 24px; overflow: hidden;
-  box-shadow: 0 18px 40px -18px rgba(4,22,44,.3), 0 1px 2px rgba(16,27,52,.05);
+/* ---- the panel: a drawer like the app's others (css/esg.css .docd-panel) ----
+   Full height, flush to the right edge, 40rem wide, sliding in over a scrim that closes it.
+   The launcher steps aside while it's open. */
+#alm-scrim { position: fixed; inset: 0; z-index: 109; background: rgba(52,52,52,.45); backdrop-filter: blur(2px);
+  opacity: 0; visibility: hidden; transition: opacity .3s ease, visibility 0s linear .3s; }
+#alm-scrim.open { opacity: 1; visibility: visible; transition: opacity .3s ease; }
+#alm-panel { position: fixed; top: 0; right: 0; bottom: 0; z-index: 110; width: min(40rem, 100vw);
+  background: radial-gradient(120% 60% at 100% 0%, var(--alm-pearl) 0%, transparent 60%), var(--color-surface, #fff); border-left: 1px solid var(--color-line, #e0ded7); outline: none;
+  box-shadow: -24px 0 64px -24px rgba(52,52,52,.45);
   display: flex; flex-direction: column; color: var(--color-ink, #343434);
-  opacity: 0; visibility: hidden; transform: translateY(14px) scale(.96); pointer-events: none; transform-origin: bottom right;
-  transition: opacity .2s ease, transform .2s ease, width .34s cubic-bezier(.2,.8,.2,1), height .34s cubic-bezier(.2,.8,.2,1), right .34s cubic-bezier(.2,.8,.2,1), bottom .34s cubic-bezier(.2,.8,.2,1), border-radius .34s cubic-bezier(.2,.8,.2,1), box-shadow .34s cubic-bezier(.2,.8,.2,1), visibility 0s linear .2s; }
-#alm-panel.open { opacity: 1; visibility: visible; transform: none; pointer-events: auto;
-  transition: opacity .2s ease, transform .2s ease, width .34s cubic-bezier(.2,.8,.2,1), height .34s cubic-bezier(.2,.8,.2,1), right .34s cubic-bezier(.2,.8,.2,1), bottom .34s cubic-bezier(.2,.8,.2,1), border-radius .34s cubic-bezier(.2,.8,.2,1), box-shadow .34s cubic-bezier(.2,.8,.2,1); }
-/* expanded: a drawer like the app's others (css/esg.css .docd-panel): full height, flush to the
-   right edge, 40rem wide, a soft shadow on its left. The launcher steps aside while it's open. */
-#alm-panel.is-wide { right: 0; bottom: 0; width: min(40rem, 100vw); max-width: 100vw; height: 100vh; height: 100dvh; border-radius: 0; border-width: 0 0 0 1px;
-  box-shadow: -24px 0 64px -24px rgba(52,52,52,.45); }
-#alm-panel.is-wide .alm-head { padding: 20px 14px 18px 24px; border-bottom: 1px solid var(--color-line, #e0ded7); }
-#alm-panel.is-wide .alm-input { padding: 16px 16px 20px 24px; }
-#alm-root:has(#alm-panel.is-wide.open) .alm-launcher { opacity: 0; transform: scale(.85); pointer-events: none; visibility: hidden;
+  transform: translateX(100%); visibility: hidden;
+  transition: transform .32s var(--ease-brand, cubic-bezier(.2,.8,.2,1)), visibility 0s linear .32s; }
+#alm-panel.open { transform: none; visibility: visible; transition: transform .32s var(--ease-brand, cubic-bezier(.2,.8,.2,1)); }
+#alm-root:has(#alm-panel.open) .alm-launcher { opacity: 0; transform: scale(.85); pointer-events: none; visibility: hidden;
   transition: opacity .2s ease, transform .2s ease, visibility 0s linear .2s; }
-#alm-panel.is-wide .alm-msgs { padding: 20px 24px 24px; gap: 14px; }
-#alm-panel.is-wide .alm-msg { max-width: 78%; font-size: 16px; }
-#alm-panel.is-wide .alm-msg:has(.alm-links) { max-width: 92%; }
-#alm-panel .alm-head { display: flex; align-items: center; gap: 12px; padding: 14px 12px 14px 16px; flex-shrink: 0; }
+#alm-panel .alm-head { display: flex; align-items: center; gap: 12px; padding: 18px 16px 14px 24px; flex-shrink: 0; position: relative; }
 #alm-panel .alm-who { min-width: 0; flex: 1 1 auto; display: flex; flex-direction: column; gap: 2px; }
-#alm-panel .alm-who h4 { margin: 0; font-size: 16px; line-height: 1.25; font-weight: 600; color: var(--color-ink, #343434); }
+#alm-panel .alm-who h4 { margin: 0; font-size: 17px; line-height: 1.3; font-weight: 600; color: var(--color-ink, #343434); }
 #alm-panel .alm-who span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; line-height: 1.3; color: var(--color-ink-subtle, #6e6e6a); }
-#alm-panel .alm-wide { margin-left: auto; }
-#alm-panel .alm-head { gap: 10px; padding: 14px 6px 14px 14px; }
-#alm-panel :is(.alm-wide, .alm-reset) { margin-right: -16px; }
-#alm-panel :is(.alm-close, .alm-reset, .alm-wide) { width: 44px; height: 44px; flex: none; display: grid; place-items: center; padding: 0;
+#alm-panel .alm-reset { margin-right: -8px; }
+#alm-panel :is(.alm-close, .alm-reset) { width: 44px; height: 44px; flex: none; display: grid; place-items: center; padding: 0;
   border: 0; border-radius: 50%; background: transparent; color: var(--color-ink, #343434); cursor: pointer; }
-#alm-panel :is(.alm-close, .alm-reset, .alm-wide):hover { background: var(--color-light-beige, #f2f1ed); }
-#alm-panel :is(.alm-close, .alm-reset, .alm-wide):focus-visible { outline: 2px solid var(--color-ink, #343434); outline-offset: -2px; }
+#alm-panel :is(.alm-close, .alm-reset):hover { background: var(--color-light-beige, #f2f1ed); }
+#alm-panel :is(.alm-close, .alm-reset):focus-visible { outline: 2px solid var(--color-ink, #343434); outline-offset: -2px; }
 
-#alm-panel .alm-msgs { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 4px 16px 16px; min-height: 120px; }
-#alm-panel .alm-msg { max-width: 85%; align-self: flex-start; padding: 12px 16px; background: var(--color-ground, #f2f1ed); color: var(--color-ink, #343434);
-  border-radius: 18px 18px 18px 6px; font-size: 15px; line-height: 1.45; }
+#alm-panel .alm-msgs { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding: 12px 24px 28px;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 16px); mask-image: linear-gradient(to bottom, transparent 0, #000 16px); }
+#alm-panel .alm-msgs > * { animation: alm-in .32s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes alm-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+#alm-panel .alm-msg { max-width: 78%; align-self: flex-start; padding: 12px 16px; background: var(--alm-pearl); box-shadow: inset 0 0 0 1px var(--alm-edge); color: var(--color-ink, #343434);
+  border-radius: 18px 18px 18px 6px; font-size: 16px; line-height: 1.45; }
 #alm-panel .alm-msg.me { align-self: flex-end; background: var(--color-ink, #343434); color: var(--color-surface, #fff); border-radius: 18px 18px 6px 18px; }
 #alm-panel .alm-msg p { margin: 0; }
 #alm-panel .alm-msg p + p { margin-top: 6px; }
 /* an answer with links sits on the panel itself, not in a grey bubble: the link cards are the content */
-#alm-panel .alm-msg:has(.alm-links) { max-width: 100%; width: 100%; box-sizing: border-box; background: none; padding: 2px 0 0; border-radius: 0; }
+#alm-panel .alm-msg:has(.alm-links) { max-width: 100%; width: 100%; box-sizing: border-box; background: none; box-shadow: none; padding: 2px 0 0; border-radius: 0; }
 #alm-panel .alm-links { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 #alm-panel .alm-link { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 12px; box-sizing: border-box;
   background: var(--color-surface, #fff); border: 1px solid var(--alm-edge); border-radius: 12px; color: var(--color-ink, #343434); text-decoration: none;
   transition: border-color .15s ease, background-color .15s ease; }
-#alm-panel .alm-link:hover { border-color: var(--color-line-strong, #909db6); }
+#alm-panel .alm-link { transition: border-color .15s ease, box-shadow .2s ease, transform .2s ease; }
+#alm-panel .alm-link:hover { border-color: var(--color-line-strong, #909db6); box-shadow: 0 8px 20px -12px rgba(4,22,44,.3); transform: translateY(-1px); }
+#alm-panel .alm-link:hover svg { color: var(--color-ink, #343434); }
 #alm-panel .alm-link:focus-visible { outline: 2px solid var(--color-ink, #343434); outline-offset: 2px; }
 #alm-panel .alm-link-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 #alm-panel .alm-link b { font-size: 14px; font-weight: 600; line-height: 1.3; }
@@ -158,34 +153,47 @@ html[data-theme="dark"] #alm-root { --alm-pearl: var(--color-surface-sunken, #1c
 #alm-panel .alm-link svg { flex: none; color: var(--color-ink-subtle, #6e6e6a); }
 #alm-panel .alm-link.is-more { min-height: 36px; background: transparent; border-style: dashed; }
 #alm-panel .alm-link.is-more b { font-size: 13px; font-weight: 500; }
-#alm-panel .alm-typing { align-self: flex-start; display: flex; gap: 4px; padding: 14px 16px; background: var(--color-ground, #f2f1ed); border-radius: 18px 18px 18px 6px; }
+#alm-panel .alm-typing { align-self: flex-start; display: flex; gap: 4px; padding: 14px 16px; background: var(--alm-pearl); box-shadow: inset 0 0 0 1px var(--alm-edge); border-radius: 18px 18px 18px 6px; }
 #alm-panel .alm-typing span { width: 6px; height: 6px; border-radius: 50%; background: var(--color-ink-subtle, #6e6e6a); animation: alm-dot 1.2s infinite ease-in-out; }
 #alm-panel .alm-typing span:nth-child(2) { animation-delay: .15s; }
 #alm-panel .alm-typing span:nth-child(3) { animation-delay: .3s; }
 @keyframes alm-dot { 0%,60%,100% { transform: translateY(0); opacity: .5; } 30% { transform: translateY(-4px); opacity: 1; } }
-#alm-panel .alm-chips { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
-#alm-panel .alm-chip { min-height: 44px; padding: 0 16px; background: var(--color-surface, #fff); border: 1px solid var(--alm-edge); border-radius: 999px;
-  font: inherit; font-size: 14px; font-weight: 500; color: var(--color-ink, #343434); text-align: left; cursor: pointer;
-  transition: background-color .15s ease, border-color .15s ease; }
-#alm-panel .alm-chip:hover { background: var(--color-light-beige, #f2f1ed); border-color: var(--color-line-strong, #909db6); }
+#alm-panel .alm-hi { display: flex; flex-direction: column; align-items: flex-start; gap: 18px; padding: 28px 0 6px; }
+#alm-panel .alm-hi .alm-orb { width: 84px; height: 84px; box-shadow: inset 0 0 0 1px var(--alm-edge), 0 14px 30px -16px rgba(4,22,44,.35); }
+#alm-panel .alm-hi .alm-comp { width: 66px; height: 68px; }
+#alm-panel .alm-hi h3 { margin: 0; font-size: 30px; line-height: 1.15; font-weight: 400; letter-spacing: -.01em; color: var(--color-ink, #343434); }
+#alm-panel .alm-hi h3 b { display: block; font-weight: 600; }
+#alm-panel .alm-chips { display: flex; flex-direction: column; align-items: stretch; gap: 8px; align-self: stretch; }
+#alm-panel .alm-chip { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 16px; background: var(--color-surface, #fff); border: 1px solid var(--alm-edge); border-radius: 14px;
+  font: inherit; font-size: 15px; font-weight: 500; color: var(--color-ink, #343434); text-align: left; cursor: pointer;
+  transition: border-color .15s ease, box-shadow .2s ease, transform .2s ease; }
+#alm-panel .alm-chip span { flex: 1; }
+#alm-panel .alm-chip svg { flex: none; color: var(--color-ink-subtle, #6e6e6a); transition: transform .2s ease, color .15s ease; }
+#alm-panel .alm-chip:hover { border-color: var(--color-line-strong, #909db6); box-shadow: 0 8px 20px -12px rgba(4,22,44,.3); transform: translateY(-1px); }
+#alm-panel .alm-chip:hover svg { color: var(--color-ink, #343434); transform: translateX(2px); }
 #alm-panel .alm-chip:focus-visible { outline: 2px solid var(--color-ink, #343434); outline-offset: 2px; }
 
-#alm-panel .alm-input { display: flex; align-items: center; gap: 8px; padding: 12px 12px 12px 16px; border-top: 1px solid var(--color-line, #e0ded7); flex-shrink: 0; }
-#alm-panel .alm-input input { flex: 1; min-width: 0; height: 44px; padding: 0 16px; border: 1px solid var(--alm-edge); border-radius: 999px;
-  background: var(--color-surface, #fff); color: var(--color-ink, #343434); font: inherit; font-size: 15px; }
+#alm-panel .alm-input { display: flex; align-items: center; gap: 8px; margin: 4px 24px 24px; padding: 6px 6px 6px 4px; flex-shrink: 0;
+  background: var(--color-surface, #fff); border: 1px solid var(--alm-edge); border-radius: 999px;
+  box-shadow: 0 12px 28px -18px rgba(4,22,44,.35); transition: border-color .15s ease, box-shadow .15s ease; }
+#alm-panel .alm-input:focus-within { border-color: var(--color-ink, #343434); box-shadow: 0 12px 28px -18px rgba(4,22,44,.35), 0 0 0 3px rgba(52,52,52,.08); }
+#alm-panel .alm-input input { flex: 1; min-width: 0; height: 44px; padding: 0 16px; border: 0; border-radius: 999px; outline: none;
+  background: transparent; color: var(--color-ink, #343434); font: inherit; font-size: 15px; }
 #alm-panel .alm-input input::placeholder { color: var(--color-ink-subtle, #6e6e6a); }
 #alm-panel .alm-input input:disabled { cursor: default; }
 #alm-panel .alm-send { width: 44px; height: 44px; flex: none; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%;
   background: var(--color-ink, #343434); color: var(--color-surface, #fff); cursor: pointer; }
+#alm-panel .alm-send { transition: opacity .15s ease, transform .15s ease; }
+#alm-panel .alm-send:hover { transform: scale(1.05); }
 #alm-panel .alm-send:disabled { opacity: .35; cursor: default; }
 #alm-panel .alm-send:focus-visible { outline: 2px solid var(--color-ink, #343434); outline-offset: 2px; }
 
 /* the ESG toast sits in the same corner: keep it above the launcher */
 .alma-toast { bottom: calc(22px + 60px + 14px) !important; }
 @media (prefers-reduced-motion: reduce) {
-  .alm-launcher, .alm-launcher *, #alm-panel, #alm-panel * { transition: none !important; animation: none !important; }
+  .alm-launcher, .alm-launcher *, #alm-panel, #alm-panel *, #alm-scrim { transition: none !important; animation: none !important; }
   .alm-sphere .b { opacity: 0; } }
-@media print { .alm-launcher, #alm-panel { display: none !important; } }`;
+@media print { .alm-launcher, #alm-panel, #alm-scrim { display: none !important; } }`;
   document.head.appendChild(style);
 
   const svg = (d, size) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
@@ -195,10 +203,10 @@ html[data-theme="dark"] #alm-root { --alm-pearl: var(--color-surface-sunken, #1c
       <span class="alm-orb"><span class="alm-comp" aria-hidden="true">${comp}</span></span>
       <span class="alm-label" aria-hidden="true">${T.ask}</span>
       <span class="alm-chev">${svg('M6 9l6 6 6-6', 26).replace('stroke-width="2"', 'stroke-width="2.25"')}</span></button>
-    <div id="alm-panel" role="dialog" aria-label="${T.dialog}">
+    <div id="alm-scrim" aria-hidden="true"></div>
+    <div id="alm-panel" role="dialog" aria-modal="true" aria-label="${T.dialog}" tabindex="-1">
       <div class="alm-head"><span class="alm-orb"><span class="alm-comp mini" aria-hidden="true">${comp}</span></span>
         <div class="alm-who"><h4>${T.title}</h4><span>${T.sub}</span></div>
-        <button type="button" class="alm-wide" aria-pressed="false"></button>
         <button type="button" class="alm-reset" aria-label="${T.reset}" title="${T.reset}">${svg('M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5', 18)}</button>
         <button type="button" class="alm-close" aria-label="${T.close}">${svg('M6 6l12 12M18 6L6 18', 18)}</button></div>
       <div class="alm-msgs" aria-live="polite"></div>
@@ -493,15 +501,18 @@ html[data-theme="dark"] #alm-root { --alm-pearl: var(--color-surface-sunken, #1c
   };
   // the greeting, and under it the suggestions (only the latest set is ever shown)
   const hello = () => {
-    say(T.hi(first));
+    const hi = document.createElement('div'); hi.className = 'alm-hi';
+    hi.innerHTML = `<span class="alm-orb"><span class="alm-comp" aria-hidden="true">${comp}</span></span><h3><span></span><b></b></h3>`;
+    hi.querySelector('h3 span').textContent = T.hi(first); hi.querySelector('h3 b').textContent = T.ask2;
+    msgs.appendChild(hi); scroll();
     // (not for a guest on a shared link: they have no documents, consents or suppliers here)
     if (GUEST) return;
     const row = document.createElement('div');
     row.className = 'alm-chips'; row.setAttribute('role', 'group'); row.setAttribute('aria-label', T.chipsLabel);
     T.chips.forEach((q) => {
       const c = document.createElement('button');
-      c.type = 'button'; c.className = 'alm-chip'; c.textContent = q;
-      c.addEventListener('click', () => { ask(q); input.focus(); });
+      c.type = 'button'; c.className = 'alm-chip'; c.innerHTML = `<span></span>${ARROW}`; c.firstChild.textContent = q;
+      c.addEventListener('click', (e) => { ask(q); if (!e.detail) input.focus(); });
       row.appendChild(c);
     });
     msgs.appendChild(row); scroll();
@@ -531,35 +542,34 @@ html[data-theme="dark"] #alm-root { --alm-pearl: var(--color-surface-sunken, #1c
   // Start over, always there: the greeting and the suggestions again, under the conversation so far
   // (scroll up to see it). If they're already the last thing shown, it just takes you to them.
   const reset = root.querySelector('.alm-reset');
-  reset.addEventListener('click', () => {
+  reset.addEventListener('click', (e) => {
     if (busy) return;
     const last = msgs.lastElementChild;
     if (!(last && last.classList.contains('alm-chips'))) greet();
     input.value = '';
-    const c = msgs.querySelector('.alm-chips .alm-chip'); if (c) c.focus(); else input.focus();
+    // moving focus is for keyboard users only: a mouse click leaves nothing outlined
+    if (!e.detail) { const c = msgs.querySelector('.alm-chips .alm-chip'); if (c) c.focus(); else input.focus(); }
   });
 
-  // Expand: from the corner panel to a tall drawer on the right, and back; remembered for the tab
-  const wide = root.querySelector('.alm-wide');
-  const WKEY = 'cm-alma-wide';
-  const setWide = (on) => {
-    panel.classList.toggle('is-wide', on);
-    wide.setAttribute('aria-label', on ? T.shrink : T.expand); wide.title = on ? T.shrink : T.expand;
-    wide.setAttribute('aria-pressed', on ? 'true' : 'false');
-    wide.innerHTML = svg(on ? 'M4 14h6v6M10 14l-7 7M20 10h-6V4M14 10l7-7' : 'M15 3h6v6M21 3l-7 7M9 21H3v-6M3 21l7-7', 18);
-    try { if (on) sessionStorage.setItem(WKEY, '1'); else sessionStorage.removeItem(WKEY); } catch (e) {}
-  };
-  setWide(sessionStorage.getItem(WKEY) === '1');
-  wide.addEventListener('click', () => { setWide(!panel.classList.contains('is-wide')); setTimeout(scroll, 340); });
+  // the expand toggle is gone: ALMA always opens as a drawer; clear what it used to remember
+  try { sessionStorage.removeItem('cm-alma-wide'); } catch (e) {}
+  const scrim = root.querySelector('#alm-scrim');
 
   let drawn = false;
-  const open = () => {
-    panel.classList.add('open'); btn.setAttribute('aria-expanded', 'true'); btn.setAttribute('aria-label', T.closeLauncher);
+  const open = (byKey) => {
+    panel.classList.add('open'); scrim.classList.add('open');
+    btn.setAttribute('aria-expanded', 'true'); btn.setAttribute('aria-label', T.closeLauncher);
     if (!drawn) { drawn = true; if (log.length) log.forEach(draw); else greet(); }
     scroll();
+    // opened from the keyboard: straight into the message field; by mouse, focus goes to the drawer itself (no outline)
+    setTimeout(() => { if (byKey && !input.disabled) input.focus({ preventScroll: true }); else panel.focus({ preventScroll: true }); }, 60);
   };
-  const close = () => { panel.classList.remove('open'); btn.setAttribute('aria-expanded', 'false'); btn.setAttribute('aria-label', T.open); };
-  btn.addEventListener('click', () => (panel.classList.contains('open') ? close() : open()));
+  const close = () => {
+    panel.classList.remove('open'); scrim.classList.remove('open');
+    btn.setAttribute('aria-expanded', 'false'); btn.setAttribute('aria-label', T.open);
+  };
+  scrim.addEventListener('click', () => { close(); btn.focus(); });
+  btn.addEventListener('click', (e) => (panel.classList.contains('open') ? close() : open(!e.detail)));
   root.querySelector('.alm-close').addEventListener('click', () => { close(); btn.focus(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && panel.classList.contains('open')) { close(); btn.focus(); } });
 })();
