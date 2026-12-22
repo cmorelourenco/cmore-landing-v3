@@ -116,8 +116,8 @@ html[data-theme="dark"] #alm-root { --alm-pearl: var(--color-surface-sunken, #1c
   transform: translateX(100%); visibility: hidden;
   transition: transform .32s var(--ease-brand, cubic-bezier(.2,.8,.2,1)), visibility 0s linear .32s; }
 #alm-panel.open { transform: none; visibility: visible; transition: transform .32s var(--ease-brand, cubic-bezier(.2,.8,.2,1)); }
-#alm-root:has(#alm-panel.open) .alm-launcher { opacity: 0; transform: scale(.85); pointer-events: none; visibility: hidden;
-  transition: opacity .2s ease, transform .2s ease, visibility 0s linear .2s; }
+/* open, the launcher stays where it was clicked, as a round chevron over the drawer's bottom-right corner that closes it */
+.alm-launcher[aria-expanded="true"] { z-index: 111; }
 #alm-panel .alm-head { display: flex; align-items: center; gap: 12px; padding: 18px 16px 14px 24px; flex-shrink: 0; position: relative; }
 #alm-panel .alm-who { min-width: 0; flex: 1 1 auto; display: flex; flex-direction: column; gap: 2px; }
 #alm-panel .alm-who h4 { margin: 0; font-size: 17px; line-height: 1.3; font-weight: 600; color: var(--color-ink, #343434); }
@@ -173,7 +173,7 @@ html[data-theme="dark"] #alm-root { --alm-pearl: var(--color-surface-sunken, #1c
 #alm-panel .alm-chip:hover svg { color: var(--color-ink, #343434); transform: translateX(2px); }
 #alm-panel .alm-chip:focus-visible { outline: 2px solid var(--color-ink, #343434); outline-offset: 2px; }
 
-#alm-panel .alm-input { display: flex; align-items: center; gap: 8px; margin: 4px 24px 24px; padding: 6px 6px 6px 4px; flex-shrink: 0;
+#alm-panel .alm-input { display: flex; align-items: center; gap: 8px; margin: 4px 94px 22px 24px; padding: 7px 7px 7px 4px; flex-shrink: 0;
   background: var(--color-surface, #fff); border: 1px solid var(--alm-edge); border-radius: 999px;
   box-shadow: 0 12px 28px -18px rgba(4,22,44,.35); transition: border-color .15s ease, box-shadow .15s ease; }
 #alm-panel .alm-input:focus-within { border-color: var(--color-ink, #343434); box-shadow: 0 12px 28px -18px rgba(4,22,44,.35), 0 0 0 3px rgba(52,52,52,.08); }
