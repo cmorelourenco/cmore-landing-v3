@@ -29,6 +29,7 @@
     chips: ['What’s missing in my documents?', 'Who is waiting for my consent?', 'Which suppliers are behind?'],
     chipsOZ: 'How does Walmart rate my risk?',
     chipsAC: 'What are my actions?',
+    chipsTPL: 'I don’t have a document. Can you give me a template?',
     chipsLabel: 'Suggested questions',
     placeholder: 'Ask ALMA anything…',
     message: 'Message ALMA',
@@ -326,7 +327,7 @@ html[data-theme="dark"] #alm-root { --alm-pearl: var(--color-surface-sunken, #1c
   // walk through uploading for them: which action, what each document must have, what's still missing
   const ACTIONS = () => {
     const A = window.CM_ACTIONS;
-    if (!A) return ans(['Your actions are what Walmart asked you to do, each with its due date: the documents its corrective action plan asks for' + (persona === 'ozark' ? ', and what would lower your supplier risk.' : '.'), 'Open My actions, then open an action: I’ll walk you through what to upload.'], [L('My actions', 'actions.html')]);
+    if (!A) return ans(['Your actions are what Walmart asked you to do, each with its due date: the documents its corrective action plan asks for.', 'Open My actions, then open an action: I’ll walk you through what to upload.'], [L('My actions', 'actions.html')]);
     const all = A.list(), open = all.filter((a) => a.status !== 'pending' && a.status !== 'na'), wait = all.filter((a) => a.status === 'pending');
     if (!open.length) return ans(wait.length ? `Nothing left to do: ${count(wait.length, 'action is', 'actions are')} pending Walmart’s approval.` : 'You have no actions right now. When a client asks you for something, it lands in My actions.', [L('My actions', 'actions.html')]);
     const late = open.filter((a) => a.due < new Date(new Date().toDateString())).length;
@@ -337,8 +338,25 @@ html[data-theme="dark"] #alm-root { --alm-pearl: var(--color-surface-sunken, #1c
       '2. Drop the files on me at the top of the drawer, as many as you like. One file can answer more than one action.',
       '3. I read each one: which document it is, whose name is on it, who issued it and until when. If something’s missing on it (a section Walmart asks for, a signature, a date), I say so before anything is filed.',
       '4. Check what I found and save. Each action I settled moves to Pending approval, and Walmart takes it from there.',
+      'Don’t have one of them yet? Ask me for a template: I draft the documents you write yourself, made out to your company.',
     ], open.slice(0, 4).map((a) => L(a.title, `actions.html?open=${encodeURIComponent(a.id)}`, a.how === 'share' ? 'Accept Walmart’s request to share them' : [miss(a).join(', '), a.sections.length ? `must include ${a.sections.join(', ')}` : '', A.dueText(a)].filter(Boolean).join(' · '))),
       open.length > 4 ? L('See them all', 'actions.html') : null);
+  };
+  // a document Walmart asks for that they don't have: ALMA's template for the ones they write themselves
+  // (js/doc-templates.js, loaded on My actions), and who to ask for the ones someone else issues
+  const TEMPLATES = () => {
+    const A = window.CM_ACTIONS, T = window.CM_TEMPLATES;
+    if (!A || !T) return ans(['For a document you write yourself, like a code of conduct or a human rights statement, I can give you a template made out to your company. Fill it in, sign it and drop it back on me.', 'Open My actions, then the action: the template is right there, next to where you drop the file.'], [L('My actions', 'actions.html')]);
+    const NEED = ['missing', 'notuploaded', 'expired', 'rejected', 'expiring'], seen = {}, links = [], ask = [];
+    const who = (x) => { x = String(x || '').replace(/\s*\(.*?\)/g, ''); return !x ? 'whoever issued it' : /^[A-Z][a-z]/.test(x) ? 'your ' + x[0].toLowerCase() + x.slice(1) : 'the ' + x; };
+    A.list().filter((a) => a.how === 'upload' && a.status !== 'pending' && a.status !== 'na').forEach((a) => a.docs.forEach((d) => {
+      if (!NEED.includes(d.status) || seen[d.code]) return; seen[d.code] = 1;
+      if (T.has(d.code)) links.push(L(`Template: ${d.name}`, `#tpl:${d.code}:${a.id}`, `For “${a.title}” · a Word document, made out to your company`));
+      else if (T.canAsk && T.canAsk(d.code)) { ask.push(`Your ${A.lower ? A.lower(d.name) : d.name} comes from ${T.who(d.code)}, so there’s no template, but I’ve drafted the request to send them.`); links.push(L(`Request: ${d.name}`, `#req:${d.code}:${a.id}`, `For “${a.title}” · a Word document to send ${T.who(d.code)}`)); }
+    }));
+    if (!links.length && !ask.length) return ans('Every document your actions ask for is already on file: nothing to draft.', [L('My actions', 'actions.html')]);
+    const nt = links.filter((l) => /^#tpl:/.test(l.href)).length;
+    return ans([nt ? `Here ${nt === 1 ? 'is a template' : `are ${nt} templates`} for what you write yourself. Fill ${nt === 1 ? 'it' : 'each'} in, delete the grey notes, sign it and drop it back on me.` : 'None of what’s left is something you write yourself, so I have no template for it.'].concat(ask), links.length ? links : [L('My actions', 'actions.html')]);
   };
   const answerSuppliers = () => {
     if (persona === 'ozark') return NO_SUPS();
@@ -449,7 +467,8 @@ html[data-theme="dark"] #alm-root { --alm-pearl: var(--color-surface-sunken, #1c
     if (/\b(how many|number of|count|total)\b/.test(n)) { const c = answerCount(n); if (c) return c; }
 
     // Walmart's suppliers: their actions, and help uploading for them
-    if ((persona === 'ajlee' || persona === 'ozark') && (/\b(my )?actions?\b|step by step|guide me|walk me|what do i (need to )?upload|help me upload/.test(n) || (/\bupload/.test(n) && /actions\.html$/.test(location.pathname)))) return ACTIONS();
+    if ((persona === 'ajlee' || persona === 'ozark') && /\btemplates?\b|\b(sample|example|model)\b|don.?t have|do not have|haven.?t got/.test(n)) return TEMPLATES();
+    if ((persona === 'ajlee' || persona === 'ozark') && (/\b(my )?actions?\b|corrective|step by step|guide me|walk me|what do i (need to )?upload|help me upload/.test(n) || (/\bupload/.test(n) && /actions\.html$/.test(location.pathname)))) return ACTIONS();
 
     // the three questions everyone asks first
     if (/\b(consent|asked (to see|for)|waiting for (me|my)|access request|request(s|ed)? to see)/.test(n) && !/\b(permission|role)/.test(n)) return answerConsents();
@@ -492,7 +511,7 @@ html[data-theme="dark"] #alm-root { --alm-pearl: var(--color-surface-sunken, #1c
     }
 
     // how-to and where-is (Megan's company only supplies: no suppliers to add, no projects to start)
-    if (persona === 'ozark' && /\brisk|\brat(e|ed|ing)\b|action plan|corrective/.test(n)) return RISK_OZ();
+    if (persona === 'ozark' && /\brisk|\brat(e|ed|ing)\b/.test(n)) return RISK_OZ();
     if (persona === 'ozark' && /\bsupplier|subcontract|vendor/.test(n)) return NO_SUPS();
     if (persona === 'ozark' && /\bprojects?\b/.test(n)) return ans('Ozark Valley Dairy has no projects here: Walmart sees your documents through the consents you gave it.', [L('My clients', 'clients.html')]);
     let best = null, bestScore = 0;
@@ -529,6 +548,13 @@ html[data-theme="dark"] #alm-root { --alm-pearl: var(--color-surface-sunken, #1c
         el.addEventListener('click', (e) => {
           // Help & feedback is a drawer on this page: open it from the side menu's own entry
           if (l.href === '#help') { e.preventDefault(); close(); const h = document.querySelector('.sn-item[href="#help"]'); if (h) h.click(); else location.hash = 'help'; return; }
+          // ALMA's template for a document (js/doc-templates.js): downloads it, made out to the company
+          if (/^#(tpl|req):/.test(l.href)) {
+            e.preventDefault();
+            const [kind, code, id] = l.href.split(':'), A = window.CM_ACTIONS, act = A && id ? A.byId(id) : null, T = window.CM_TEMPLATES, o = { sections: act ? act.sections : [], client: 'Walmart Inc.' };
+            if (T) { if (kind === '#tpl') T.download(code, o); else T.request(code, o); }
+            return;
+          }
           // a section of the page you're already on: close so it can be seen
           const u = new URL(l.href, location.href);
           if (u.pathname === location.pathname && u.search === location.search) close();
@@ -549,7 +575,10 @@ html[data-theme="dark"] #alm-root { --alm-pearl: var(--color-surface-sunken, #1c
     if (GUEST) return;
     const row = document.createElement('div');
     row.className = 'alm-chips'; row.setAttribute('role', 'group'); row.setAttribute('aria-label', T.chipsLabel);
-    (persona === 'ozark' ? [T.chipsAC, T.chips[1], T.chipsOZ] : persona === 'ajlee' ? [T.chipsAC, T.chips[0], T.chips[1]] : T.chips).forEach((q) => {
+    // Walmart's suppliers: their actions first. Risk is only brought up unasked on My actions, next to ALMA's templates
+    const onAC = /actions\.html$/.test(location.pathname);
+    (persona === 'ozark' ? (onAC ? [T.chipsAC, T.chipsTPL, T.chipsOZ] : [T.chipsAC, T.chips[0], T.chips[1]])
+      : persona === 'ajlee' ? (onAC ? [T.chipsAC, T.chipsTPL, T.chips[0]] : [T.chipsAC, T.chips[0], T.chips[1]]) : T.chips).forEach((q) => {
       const c = document.createElement('button');
       c.type = 'button'; c.className = 'alm-chip'; c.innerHTML = `<span></span>${ARROW}`; c.firstChild.textContent = q;
       c.addEventListener('click', (e) => { ask(q); if (!e.detail) input.focus(); });

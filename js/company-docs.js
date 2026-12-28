@@ -35,10 +35,25 @@ window.CM_COMPANY_DOCS = (() => {
     description: { en: 'The company’s own code of ethics and conduct, approved by its management, setting the principles and rules of behaviour for its employees and business partners.', pt: '' },
     expiryRule: 'Printed on the document (next review date)', titles: 'Código de Conduta; Código de Ética', usuallyIssuedBy: 'Company',
   });
+  // Prototype: Walmart asks its suppliers (AJ Lee, Megan Collins) to show their whistleblowing channel
+  // (My actions, js/actions.js). Not in the catalog yet, and only for them. Remove once Product adds them.
+  const WB_ON = /^(ajlee|ozark)$/.test(document.documentElement.dataset.persona || '');
+  const wb = (code, en, description, fields, expiryRule) => Object.assign({}, CAT.docs.find((d) => d.code === 'UN-18') || {}, {
+    code, name: { en, pt: '' }, description: { en: description, pt: '' }, expiryRule, titles: en, usuallyIssuedBy: 'Company',
+    fields: fields.map((n) => ({ name: n })),
+  });
+  const WB = {
+    'CO-WBP': wb('CO-WBP', 'Whistleblowing Policy', 'How anyone can report a concern about the company, anonymously if they wish, who handles it, and the promise of no retaliation. Approved by management.',
+      ['Company', 'Signatory', 'Channels to report', 'Anonymous reporting (Y/N)', 'No retaliation (Y/N)', 'Issue date (approval date)'], 'Printed on the document (next review date)'),
+    'CO-WBC': wb('CO-WBC', 'Whistleblowing Channel Evidence', 'Proof the channel is in place and known: where it is published, how to reach it (phone, web, email), who receives the reports, and that workers and suppliers were told about it.',
+      ['Company', 'Channel address or number', 'Who receives reports', 'Open to suppliers’ workers (Y/N)', 'Issue date'], 'Issue date + 1 year'),
+    'CO-WBR': wb('CO-WBR', 'Whistleblowing Annual Report', 'The year’s reports through the channel: how many, of what kind, how long they took, and what was done. No names.',
+      ['Company', 'Reporting year', 'Reports received', 'Reports closed', 'Average days to close', 'Issue date'], 'Issue date + 1 year'),
+  };
   const optional = (country) => {
     const where = country === 'US' ? 'US' : 'EU';
-    return COMPANY.filter(([, w]) => w === '*' || w === where).map(([code, , section, name]) => {
-      const d = code === 'CO-COC' ? COC : CAT.docs.find((x) => x.code === code);
+    return COMPANY.concat(WB_ON ? Object.keys(WB).map((c) => [c, '*', 'Whistleblowing channel']) : []).filter(([, w]) => w === '*' || w === where).map(([code, , section, name]) => {
+      const d = code === 'CO-COC' ? COC : WB[code] || CAT.docs.find((x) => x.code === code);
       return d && Object.assign({}, d, { requirement: 'optional', section: { en: section }, name: name ? { en: name, pt: d.name.pt } : d.name });
     }).filter(Boolean);
   };

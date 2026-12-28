@@ -33,6 +33,7 @@ window.CM_ACTIONS = (() => {
   // a document's name in a sentence: lower case, its acronyms kept (COI)
   const lower = (t) => t.split(' ').map((w) => (/^\(?[A-Z0-9]{2,}\)?$/.test(w) ? w : w.toLowerCase())).join(' ');
   const shared = () => { if (!P) return false; const c = (P.load().consents || []).find((x) => x.id === 'walmart-hs'); return !!c && c.state === 'accepted'; };
+  const WB_ON = '2 Dec 2026';
   const addDays = (s, n) => { const d = C.parse(s) || new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n); };
 
   // what Walmart asks: its plan, and (Megan's) what lowers its risk
@@ -44,11 +45,14 @@ window.CM_ACTIONS = (() => {
       out.push({ id: 'risk-coc', from: 'risk', how: 'upload', codes: ['CO-COC'], due, sections: [], title: 'Send Walmart your code of conduct' });
       out.push({ id: 'risk-hs', from: 'risk', how: 'share', codes: ['UN-12', 'UN-11', 'UN-13'], due, sections: [], title: 'Share your health and safety statistics with Walmart' });
     }
+    // and its whistleblowing channel: the documents that show one is in place (js/company-docs.js), asked on 2 Dec 2026
+    [['CO-WBP', 14], ['CO-WBC', 30], ['CO-WBR', 60]].forEach(([code, days]) => out.push({ id: `wb-${code}`, from: 'channel', how: 'upload', codes: [code], due: addDays(WB_ON, days), sections: [] }));
     return out;
   };
   const needs = (d) => (d.how === 'share' ? !shared() : d.codes.some((c) => NEED.includes(statusOf(c))));
   const titleOf = (d, first) => {
     if (d.title) return d.title;
+    if (d.from === 'channel') return nameOf(d.codes[0]);
     const n = lower(nameOf(d.codes[0]));
     return ['expired', 'rejected'].includes(first) ? `Renew your ${n}` : first === 'expiring' ? `Renew your ${n} before it runs out` : `Send your ${n}`;
   };
@@ -63,7 +67,7 @@ window.CM_ACTIONS = (() => {
       if (need && s.done[d.id]) { delete s.done[d.id]; dirty = true; }
       const status = need ? s.st[d.id] || 'not' : 'pending';
       return Object.assign({}, d, { title: titleOf(d, s.seen[d.id]), client: CLIENT, clientId: CLIENT_ID, status, doneOn: s.done[d.id] || '',
-        source: d.from === 'plan' ? 'Corrective action plan' : 'Supplier risk', docs: d.codes.map((c) => ({ code: c, name: nameOf(c), status: statusOf(c) })) });
+        source: d.from === 'plan' ? 'Corrective action plan' : d.from === 'channel' ? 'Whistleblowing channel' : 'Supplier risk', docs: d.codes.map((c) => ({ code: c, name: nameOf(c), status: statusOf(c) })) });
     }).filter(Boolean);
     if (dirty) keep(s);
     // by due date, the done ones last
@@ -104,6 +108,7 @@ window.CM_ACTIONS = (() => {
   const TAG = { valid: ['Valid', 'b-ok'], na: ['Not applicable', 'b-neu'], expiring: ['Expiring', 'b-pend'], processing: ['Being read', 'b-pend'], attention: ['Needs a look', 'b-pend'],
     missing: ['Missing', 'b-over'], notuploaded: ['Missing', 'b-over'], expired: ['Expired', 'b-over'], rejected: ['Rejected', 'b-over'] };
   const FIG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16.5V9.75m0 0 3 3m-3-3-3 3M6.75 19.5a4.5 4.5 0 0 1-1.41-8.775 5.25 5.25 0 0 1 10.233-2.33 3 3 0 0 1 3.758 3.848A3.752 3.752 0 0 1 18 19.5H6.75Z"/></svg>';
+  const DOC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m.75 12 3 3m0 0 3-3m-3 3v-6m-1.5-9H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z"/></svg>';
   const ALMA = () => { const t = document.getElementById('ac-alma'); return t ? t.innerHTML : FIG; };
   const dueText = (a) => { const late = a.status !== 'pending' && a.due < new Date(new Date().toDateString()); return late ? 'Overdue' : `Due by ${C.fmt(a.due)}`; };
   const open = (id) => {
@@ -124,13 +129,31 @@ window.CM_ACTIONS = (() => {
       aria: 'Share these papers with Walmart',
       html: `<span class="alma-media" aria-hidden="true">${ALMA()}</span><span class="co-drop-w"><span class="eyebrow">ALMA</span><span class="co-drop-t">They&rsquo;re all on file. Walmart just can&rsquo;t see them yet.</span><span class="co-muted co-drop-s">Walmart asked to see your health and safety papers for Distribution Center #7036. Share them and this action is done: it lowers your supplier risk too.</span><span class="co-drop-acts"><span class="btn btn-primary btn-sm">Share them with Walmart</span></span></span>`,
       go: () => { window.CMDocDrawer.close(); share(); } } : null;
+    // a document the company writes itself, and may not have: ALMA's template (js/doc-templates.js)
+    const T = window.CM_TEMPLATES, tpls = done || a.how !== 'upload' || !T ? [] : a.codes.filter((c) => { const d = docOf(c); return NEED.includes(d ? d.status : 'missing') && (T.has(c) || T.canAsk(c)); });
     const drop = done || a.how !== 'upload' ? ask : {
       aria: 'Drop the documents for this action on ALMA, or press to browse',
       html: `<span class="alma-media" aria-hidden="true">${ALMA()}</span><span class="co-drop-w"><span class="eyebrow">ALMA</span><span class="co-drop-t">Drop ${a.codes.length === 1 ? `your ${esc(lower(nameOf(a.codes[0])))}` : 'the documents'} on me.</span><span class="co-muted co-drop-s">I read each file, check it&rsquo;s the one Walmart asks for and what it still misses, and file it. If it settles another of your actions too, I&rsquo;ll say so.</span></span>`,
       go: (files) => { window.CMDocDrawer.close(); upload([a.id], files); } };
+    // ALMA's template, in a box of its own under the drop zone (the drop zone only takes files)
+    const co = (() => { try { const p = P && P.load(); return (p && (p.trading || p.name)) || 'your company'; } catch (e) { return 'your company'; } })();
+    const help = tpls.map((c) => {
+      const d = docOf(c), st = d ? d.status : 'missing', n = esc(lower(nameOf(c))), renew = ['expired', 'expiring', 'rejected'].includes(st);
+      // the company writes it: a template. Someone else issues it: the request to send them
+      if (T.has(c)) return `<div class="ac-help"><span class="ac-help-ic" aria-hidden="true">${DOC}</span><span class="ac-help-w"><b>${renew ? `Need a new ${n}?` : `No ${n} yet?`}</b><span>Start from ALMA&rsquo;s template, made out to ${esc(co)}. Fill it in, sign it, then drop it in the box above.</span></span><button type="button" class="btn btn-quiet btn-sm" data-ac-tpl="${esc(c)}" data-ac-id="${esc(a.id)}">Download template</button></div>`;
+      return `<div class="ac-help"><span class="ac-help-ic" aria-hidden="true">${DOC}</span><span class="ac-help-w"><b>${renew ? `Need a new ${n}?` : `No ${n} yet?`}</b><span>It comes from ${esc(T.who(c))}. ALMA has drafted the request for you, with what Walmart needs on it. Send it, then drop what they send back in the box above.</span></span><button type="button" class="btn btn-quiet btn-sm" data-ac-req="${esc(c)}" data-ac-id="${esc(a.id)}">Download request</button></div>`;
+    }).join('');
     const sub = [esc(`Asked by ${CLIENT}`), esc(dueText(a)), esc(STATUS[a.status][0])].join(' &middot; ');
-    window.CMDocDrawer.open(docs, -1, { nav: (i, n) => `${esc(a.title)} · ${i + 1} of ${n}`, all: { title: esc(a.title), name: esc(a.title), sub, bar: done ? `Done on ${esc(a.doneOn)}. ${esc(CLIENT)} has it to approve.` : `${esc(a.source)}, from ${esc(CLIENT)}`, drop } });
+    window.CMDocDrawer.open(docs, -1, { nav: (i, n) => `${esc(a.title)} · ${i + 1} of ${n}`, all: { title: esc(a.title), name: esc(a.title), sub, bar: done ? `Done on ${esc(a.doneOn)}. ${esc(CLIENT)} has it to approve.` : `${esc(a.source)}, from ${esc(CLIENT)}`, drop, help } });
   };
+
+  // ALMA's template button, under the drop zone in an action's drawer
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('[data-ac-tpl],[data-ac-req]'); if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    const a = byId(b.dataset.acId), T = window.CM_TEMPLATES, o = { sections: a ? a.sections : [], client: CLIENT };
+    if (T) { if (b.dataset.acTpl) T.download(b.dataset.acTpl, o); else T.request(b.dataset.acReq, o); }
+  }, true);
 
   return { list, byId, setState, open, upload, share, STATUS, dueText, lower, nameOf };
 })();
@@ -162,27 +185,34 @@ window.CM_ACTIONS = (() => {
 .co-badge.b-info { background: var(--tag-blue-bg); color: var(--tag-blue-fg); }
 .ac-sum { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0 0 1rem; }
 .ac-none { padding: 2.5rem 0.75rem; text-align: center; color: var(--color-ink-subtle); }
+.ac-wb-h { margin: 3rem 0 1rem; }
 .cd-kmenu .cd-km-i .ac-tick { margin-left: auto; color: var(--color-ink); }
 .cd-kmenu .cd-km-i:not(.is-on) .ac-tick { visibility: hidden; }`;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
-  const draw = () => {
-    const L = A.list(), n = (s) => L.filter((a) => a.status === s).length;
-    box.innerHTML = `
-      <div class="ac-sum">${n('not') ? `<span class="co-badge b-over">${n('not')} not started</span>` : ''}${n('ongoing') ? `<span class="co-badge b-info">${n('ongoing')} ongoing</span>` : ''}${n('pending') ? `<span class="co-badge b-pend">${n('pending')} pending approval</span>` : ''}${n('na') ? `<span class="co-badge b-neu">${n('na')} not applicable</span>` : ''}</div>
+  // two tables: what Walmart asked (its plan, its supplier risk), and its whistleblowing channel's documents
+  const sum = (L) => { const n = (s) => L.filter((a) => a.status === s).length;
+    return `<div class="ac-sum">${n('not') ? `<span class="co-badge b-over">${n('not')} not started</span>` : ''}${n('ongoing') ? `<span class="co-badge b-info">${n('ongoing')} ongoing</span>` : ''}${n('pending') ? `<span class="co-badge b-pend">${n('pending')} pending approval</span>` : ''}${n('na') ? `<span class="co-badge b-neu">${n('na')} not applicable</span>` : ''}</div>`; };
+  const table = (L, key, first, none, wb) => `
       <div class="co-card co-tbl-card">
-        <table class="co-tbl ac-tbl" data-paged="actions">
-          <thead><tr><th>Action</th><th>Client</th><th>Due date</th><th>Status</th></tr></thead>
+        <table class="co-tbl ac-tbl" data-paged="${key}">
+          <thead><tr><th>${first}</th><th>Client</th><th>Due date</th><th>Status</th></tr></thead>
           <tbody>${L.length ? L.map((a) => {
             const late = a.status !== 'pending' && a.due < new Date(new Date().toDateString()), s = A.STATUS[a.status], lock = a.status === 'pending';
-            return `<tr class="ac-row" data-ac="${esc(a.id)}" tabindex="0" role="button" aria-label="${esc(a.title)}: open its documents">
-              <td><span class="ac-t">${esc(a.title)}</span><span class="ac-s">${esc(a.source)}${a.docs.length > 1 ? ` &middot; ${a.docs.length} documents` : ''}${a.sections.length ? ` &middot; With ${esc(a.sections.join(', '))}` : ''}</span></td>
+            const sub = wb ? '' : `${esc(a.source)}${a.docs.length > 1 ? ` &middot; ${a.docs.length} documents` : ''}${a.sections.length ? ` &middot; With ${esc(a.sections.join(', '))}` : ''}`;
+            return `<tr class="ac-row" data-ac="${esc(a.id)}" tabindex="0" role="button" aria-label="${esc(a.title)}: open ${wb ? 'it' : 'its documents'}">
+              <td><span class="ac-t">${esc(a.title)}</span>${sub ? `<span class="ac-s">${sub}</span>` : ''}</td>
               <td><a class="ac-cl" href="clients.html?id=${esc(a.clientId)}">${esc(a.client)}</a></td>
               <td>${late ? '<span class="ac-late">Overdue</span>' : esc(window.CM_CAP.fmt(a.due))}${lock && a.doneOn ? `<span class="ac-s">Done ${esc(a.doneOn)}</span>` : ''}</td>
               <td><div class="ac-st"><span class="co-badge ${s[1]}">${s[0]}</span><button type="button" class="cd-up cd-kebab" data-kmenu="${esc(a.id)}" aria-haspopup="menu" aria-expanded="false" ${lock ? 'disabled title="Waiting on Walmart&rsquo;s approval"' : 'title="Change status"'} aria-label="Change the status of ${esc(a.title)}">${DOTS}</button></div></td></tr>`;
-          }).join('') : '<tr><td class="ac-none" colspan="4">Nothing to do. When a client asks you for something, it lands here.</td></tr>'}</tbody>
+          }).join('') : `<tr><td class="ac-none" colspan="4">${none}</td></tr>`}</tbody>
         </table>
       </div>`;
+  const draw = () => {
+    const all = A.list(), L = all.filter((a) => a.from !== 'channel'), W = all.filter((a) => a.from === 'channel');
+    box.innerHTML = sum(L) + table(L, 'actions', 'Action', 'Nothing to do. When a client asks you for something, it lands here.')
+      + `<div class="co-sec-head co-sec-head-stack ac-wb-h"><h2 class="co-h-l">Whistleblowing channel</h2><p class="co-muted">What Walmart asks to see of your whistleblowing channel: how anyone can report a concern safely, and what you do with the reports.</p></div>`
+      + sum(W) + table(W, 'whistleblowing', 'Document name', 'Nothing to send. Walmart has everything it asked for on your whistleblowing channel.', true);
     if (window.CMTablePager && window.CMTablePager.refresh) window.CMTablePager.refresh();
   };
 

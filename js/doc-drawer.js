@@ -21,6 +21,7 @@
        alone, with its sharing; "All documents" goes back.
        opts.all.drop: { html, go(files) } (an ALMA drop zone above them: html is the .co-drop's inner
        markup; a drop, a click or Enter/Space calls go with the files dropped, or none to browse).
+       opts.all.help: html (optional): a block of its own under the drop zone, not part of it.
    window.CMDocDrawer.side({ title, sub, bar, body, foot, wire(aside) }): the panel beside; sideClose(); redraw(). */
 window.CMDocDrawer = (() => {
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -180,7 +181,8 @@ html[data-theme="dark"] .docd.is-all .cdd-card{box-shadow:0 1px 2px rgba(0,0,0,.
     if (window.CMFiles) window.CMFiles.closePeek(dw);
     at.pvs = [];
     const drop = o.drop ? `<div class="co-drop co-drop-h cdd-drop" data-cmdd-drop role="button" tabindex="0" aria-label="${esc(o.drop.aria || 'Drop documents on ALMA, or press to browse')}">${o.drop.html}</div>` : '';
-    dq('body').innerHTML = drop + at.list.map((d0, j) => {
+    const help = o.help ? `<div class="cdd-help">${o.help}</div>` : '';
+    dq('body').innerHTML = drop + help + at.list.map((d0, j) => {
       const r = readOf(d0); at.pvs[j] = r.pv;
       const open = at.open.has(j), CHEV = '<svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.17l3.71-3.94a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06Z" clip-rule="evenodd"/></svg>';
       const head = `<div class="cdd-all-h"><button type="button" class="cdd-all-n" data-cmdd-tog="${j}" aria-expanded="${open}" aria-controls="cmdd-all-${j}">${CHEV}<span>${esc(r.d.name)}</span></button><span class="cdd-all-b"><span class="cdd-all-bb">${r.d.tag || ''}${r.has ? confB(r.cn) : ''}</span>${r.pv ? `<button type="button" class="cdd-all-pv" data-cmdd-pv="${j}" aria-pressed="false"><span>Preview</span></button>` : '<span class="cdd-all-pv is-none" aria-hidden="true"><span>Preview</span></span>'}</span></div>`;
