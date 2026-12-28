@@ -19,6 +19,8 @@ window.CM_SUPPLIERS = (() => {
   const WALMART = document.documentElement.dataset.persona === 'walmart';
   // AJ Lee's company (Carolina Knits, a supplier of Walmart's) has a few suppliers of its own
   const AJ = document.documentElement.dataset.persona === 'ajlee';
+  // Ozark Valley Dairy (Megan Collins, another of Walmart's suppliers) is a supplier only: no suppliers of its own
+  const OZ = document.documentElement.dataset.persona === 'ozark';
   const PROJECTS = AJ ? {} : WALMART ? { s1023: 'Supercenter #1023, Rogers', nm5341: 'Neighborhood Market #5341, Bentonville', dc6094: 'Distribution Center #6094, Bentonville', dc7036: 'Distribution Center #7036, Searcy' } : BEATRIZ ? { rc: 'Roasted coffee beans', cb: 'Cocoa butter', dc: 'Dark chocolate couverture, 70%', cpo: 'Crude palm oil', soy: 'Refined soybean oil', rub: 'Natural rubber sheets (RSS3)' } : { sj: 'São João Hospital, east wing', en13: 'EN13 resurfacing, Vila do Conde', go: 'Garcia de Orta school renovation', qb: 'Quinta da Boavista apartments' };
 
   // what a consent can cover, and the documents that come with it
@@ -50,7 +52,7 @@ window.CM_SUPPLIERS = (() => {
   //   consents: [set, project (or null for all projects), granted, state, removed]  — state: given | pending | removed
   //     (removed: they stopped sharing it, on that date; you no longer see its documents)
   //   problems: { code: [status, expiry, note] } — anything not valid
-  const RAW = AJ ? [
+  const RAW = OZ ? [] : AJ ? [
     ['Piedmont Cotton Mills', 'Gastonia, North Carolina', ['Cotton yarn'], 180, '2023', '56-1730482', 'sales@piedmontcottonmills.com',
       [['legal', null, '8 May 2023', 'given'], ['esg', null, '8 May 2023', 'given']], { 'UN-22': ['missing', '', 'No human rights statement shared yet.'] }],
     ['Blue Dye Works', 'Burlington, North Carolina', ['Dyeing', 'Finishing'], 95, '2024', '56-2981145', 'office@bluedyeworks.com',
@@ -203,10 +205,10 @@ window.CM_SUPPLIERS = (() => {
   // always had; a company added in this session (or the test user's own) starts with none, and
   // keeps its own
   const get = (st, k) => { try { return JSON.parse(st.getItem(k) || 'null'); } catch (e) { return null; } };
-  const ORG = get(sessionStorage, 'cm-org') || get(localStorage, 'cm-last-org-' + (AJ ? 'ajlee' : WALMART ? 'walmart' : BEATRIZ ? 'beatriz' : 'miguel')) || 'home';
+  const ORG = get(sessionStorage, 'cm-org') || get(localStorage, 'cm-last-org-' + (OZ ? 'ozark' : AJ ? 'ajlee' : WALMART ? 'walmart' : BEATRIZ ? 'beatriz' : 'miguel')) || 'home';
   const TEST = /^test@c-more\.test$/i.test((get(sessionStorage, 'cm-person') || {}).email || '');
   const DEMO = ORG === 'home' && !TEST;
-  const ADD_KEY = 'cm-sup-added' + (AJ ? '-ajlee' : WALMART ? '-walmart' : BEATRIZ ? '-beatriz' : '') + (DEMO ? '' : `-${TEST ? 'test-' : ''}${ORG}`);
+  const ADD_KEY = 'cm-sup-added' + (OZ ? '-ozark' : AJ ? '-ajlee' : WALMART ? '-walmart' : BEATRIZ ? '-beatriz' : '') + (DEMO ? '' : `-${TEST ? 'test-' : ''}${ORG}`);
   const added = () => { try { return JSON.parse(sessionStorage.getItem(ADD_KEY) || '[]') || []; } catch (e) { return []; } };
   const fromInvite = (a) => ({
     id: a.id, name: a.name, city: a.city || a.countryName, services: a.services || [], workers: null, since: a.invited.split(' ').pop(), nipc: a.code, email: a.email,

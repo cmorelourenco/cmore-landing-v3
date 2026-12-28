@@ -58,7 +58,7 @@
     return [...new Set([last, ...l.reverse(), 'FC-2026-031', 'ME-2026-112', 'CS-2026-008'].filter(Boolean))]; })(); // (the last two: shared by Mota‑Engil and Casais, js/project.js)
   const GUEST_ID = GUEST_IDS[0];
   const hasProjects = () => {
-    if (persona() === 'beatriz' || ['beatriz', 'walmart', 'ajlee', 'guest'].includes(document.documentElement.dataset.persona)) return false; // (nor the hidden test users, nor the supplier user)
+    if (persona() === 'beatriz' || ['beatriz', 'walmart', 'ajlee', 'ozark', 'guest'].includes(document.documentElement.dataset.persona)) return false; // (nor the hidden test users, nor the supplier user)
     let org = 'home', email = '';
     try { org = JSON.parse(ss('cm-org') || '"home"') || 'home'; } catch (e) {}
     try { email = (JSON.parse(ss('cm-person') || 'null') || {}).email || ''; } catch (e) {}
@@ -73,7 +73,7 @@
     const test = /^test@c-more\.test$/i.test(email);
     return 'cm-pj-added' + (org === 'home' && !test ? '' : `-${test ? 'test-' : ''}${org}`);
   })();
-  const added = () => { if (['beatriz', 'walmart', 'ajlee', 'guest'].includes(document.documentElement.dataset.persona)) return []; try { return JSON.parse(ss(ADD_KEY) || '[]') || []; } catch (e) { return []; } };
+  const added = () => { if (['beatriz', 'walmart', 'ajlee', 'ozark', 'guest'].includes(document.documentElement.dataset.persona)) return []; try { return JSON.parse(ss(ADD_KEY) || '[]') || []; } catch (e) { return []; } };
 
   // ---- each project's documents ----
   const DOCST = { ok: 'Valid', look: 'Needs a look', miss: 'Not compliant' };

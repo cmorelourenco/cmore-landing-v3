@@ -61,7 +61,7 @@
 
   // what a project asks for: changed from inside it, else what it was started with, else the law's
   const persona = document.documentElement.dataset.persona;
-  const KEY = 'cm-pj-req' + ({ beatriz: '-beatriz', walmart: '-walmart', ajlee: '-ajlee' }[persona] || '');
+  const KEY = 'cm-pj-req' + ({ beatriz: '-beatriz', walmart: '-walmart', ajlee: '-ajlee', ozark: '-ozark' }[persona] || '');
   const saved = () => { try { return JSON.parse(sessionStorage.getItem(KEY) || '{}') || {}; } catch (e) { return {}; } };
   // (all: the reference project, FC-2026-100, asks for every document there is)
   const everything = (country) => catalog(country).flatMap((a) => a.docs.map((d) => d.code));

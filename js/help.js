@@ -9,7 +9,7 @@
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const MAX = 3000, SHOTS = 5, MB = 10;
   const person = (() => { try { return JSON.parse(sessionStorage.getItem('cm-person')) || {}; } catch (e) { return {}; } })();
-  const mail = person.email || (beatriz ? 'beatriz@veridianharvest.com' : document.documentElement.dataset.persona === 'walmart' ? 'rian@walmart.com' : document.documentElement.dataset.persona === 'ajlee' ? 'aj.lee@carolinaknits.com' : 'miguel@ccerconstrucoes.pt');
+  const mail = person.email || (beatriz ? 'beatriz@veridianharvest.com' : document.documentElement.dataset.persona === 'walmart' ? 'rian@walmart.com' : document.documentElement.dataset.persona === 'ajlee' ? 'aj.lee@carolinaknits.com' : document.documentElement.dataset.persona === 'ozark' ? 'megan.collins@ozarkvalleydairy.com' : 'miguel@ccerconstrucoes.pt');
 
   // every area of the app, and its sections
   const AREAS = [

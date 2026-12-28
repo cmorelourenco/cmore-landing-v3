@@ -26,7 +26,7 @@ window.HOME_DOCS = (() => {
     return d.status === 'missing' ? (M.canNa(d) ? 'Not uploaded yet, or mark it not applicable.' : 'Not uploaded yet.') : '';
   };
   // (the two in the page are Miguel's suppliers': not the Walmart test user's)
-  const supplierRows = ['walmart', 'ajlee'].includes(document.documentElement.dataset.persona) ? '' : [...tbl.tBodies[0].rows].filter((r) => !r.dataset.code).map((r) => r.outerHTML).join('');
+  const supplierRows = ['walmart', 'ajlee', 'ozark'].includes(document.documentElement.dataset.persona) ? '' : [...tbl.tBodies[0].rows].filter((r) => !r.dataset.code).map((r) => r.outerHTML).join('');
   const go = (code) => { location.href = `company-details.html?open=${encodeURIComponent(code)}`; };
 
   // Profile completion is the setup's (js/guided-upload.js, for a new company). The demo company's
@@ -73,7 +73,9 @@ window.HOME_DOCS = (() => {
       const m = $('co-k-docs-miss'), x = $('co-k-docs-exp');
       if (m) { m.querySelector('b').textContent = miss; m.classList.toggle('is-zero', !miss); }
       if (x) { x.querySelector('b').textContent = exp; x.classList.toggle('is-zero', !exp); }
-      const others = [...document.querySelectorAll('#filled .co-k')].filter((k) => k !== card).reduce((n, k) => n + (+(k.querySelector('.co-k-n') || {}).textContent || 0), 0);
+      const others = [...document.querySelectorAll('#filled .co-k')].filter((k) => k !== card && getComputedStyle(k).display !== 'none')
+        // (the consents card counts what the profile holds: its number in the page is filled in after this runs)
+        .reduce((n, k) => n + (k.id === 'co-k-cons' && window.CO_PROFILE ? window.CO_PROFILE.load().consents.filter((c) => c.state === 'pending').length : +(k.querySelector('.co-k-n') || {}).textContent || 0), 0);
       const head = $('co-k-head-n'); if (head) head.textContent = `${need.length + others} things`;
     }
     // profile completion: the setup's, what it asks for and a subsector for each sector (js/guided-upload.js,

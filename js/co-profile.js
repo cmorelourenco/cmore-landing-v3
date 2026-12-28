@@ -92,6 +92,21 @@ window.CO_PROFILE = (() => {
         { name: 'Belgian Cocoa Works NV', state: 'accepted', what: 'Product overview, carbon footprint reports', when: 'Since 12 Aug 2026' },
       ],
     },
+    // Megan Collins's (megan.collins@ozarkvalleydairy.com): Ozark Valley Dairy, a Missouri dairy and one of
+    // Walmart's suppliers, a supplier only. Walmart sees what Rian's My suppliers shows of it (js/suppliers.js),
+    // and has asked to see its health and safety papers for DC #7036 (js/clients.js)
+    ozark: {
+      country: 'United States', tax: '43-1827730', name: 'Ozark Valley Dairy, LLC', trading: 'Ozark Valley Dairy', form: 'private', formOther: '',
+      hqElsewhere: '', hqCountry: '', street: '3150 E Kearney St', postcode: '65803', city: 'Springfield', region: 'MO',
+      sector: 'C', sectors2: '', subsectors: '10', cae: [], exports: 'no',
+      employees: '250-499', employeesYear: YEARS[1], revenue: '50-450', revenueYear: YEARS[1], currency: 'USD', structure: 'independent', parentOrg: '', parentCountry: '', parentVat: '',
+      email: 'compliance@ozarkvalleydairy.com', cc: '+1', phone: '(417) 555-0182', website: 'ozarkvalleydairy.com',
+      logo: 'images/ozark-valley-dairy-logo.svg',
+      consents: [
+        { name: 'Walmart Inc.', id: 'walmart-hs', state: 'pending', what: 'health and safety policy, accident statistics, OSHA 300A summary', when: 'Asked on 18 Nov 2026', ask: 'your health and safety papers for Distribution Center #7036', codes: ['UN-11', 'UN-12', 'UN-13'] },
+        { name: 'Walmart Inc.', id: 'walmart-2019', state: 'accepted', what: 'Company & legal, Insurance, Food safety', when: 'Since 14 Mar 2019' },
+      ],
+    },
     // AJ Lee's (the hidden supplier test user): Carolina Knits, one of Walmart's suppliers
     ajlee: {
       country: 'United States', tax: '56-2209471', name: 'Carolina Knits, Inc.', trading: 'Carolina Knits', form: 'private', formOther: '',
@@ -125,7 +140,7 @@ window.CO_PROFILE = (() => {
     sector: '', sectors2: '', cae: [], exports: '', employees: '', employeesYear: YEARS[1], revenue: '', revenueYear: YEARS[1], currency: 'EUR', structure: '', parentOrg: '', parentCountry: '', parentVat: '',
     email: '', cc: '+351', phone: '', website: '', logo: '', consents: [] };
   // which demo person is signed in (the page's head decides): Miguel's company, or Beatriz's
-  const persona = ({ beatriz: 'beatriz', walmart: 'walmart', ajlee: 'ajlee' }[document.documentElement.dataset.persona] || 'miguel');
+  const persona = ({ beatriz: 'beatriz', walmart: 'walmart', ajlee: 'ajlee', ozark: 'ozark' }[document.documentElement.dataset.persona] || 'miguel');
   const person = get(sessionStorage, 'cm-person', null) || {};
   // the test user (register.html): a new company, known only by its country and tax number so far
   const TEST = /^test@c-more\.test$/i.test(person.email || '');
@@ -178,7 +193,7 @@ window.CO_PROFILE = (() => {
   const load = () => {
     const d = JSON.parse(JSON.stringify(DEFAULTS[who()] || BLANK)), saved = all()[who()] || {};
     // what you answered is kept; a request that came after you last saved joins, in its place
-    const consents = saved.consents ? d.consents.map((c) => Object.assign({}, c, saved.consents.find((x) => x.name === c.name) || {}, { id: c.id, ask: c.ask, codes: c.codes }))
+    const consents = saved.consents ? d.consents.map((c) => Object.assign({}, c, saved.consents.find((x) => x.name === c.name && (x.id || '') === (c.id || '')) || {}, { id: c.id, ask: c.ask, codes: c.codes })) // (by its id too: a client can have a request and an accepted one)
       .concat(saved.consents.filter((x) => !d.consents.some((c) => c.name === x.name))) : d.consents;
     return derive(Object.assign(d, saved, { consents }));
   };
@@ -462,11 +477,12 @@ window.CO_PROFILE = (() => {
       box.querySelector('.co-logo').replaceWith(Object.assign(document.createElement('span'), { className: 'co-logo co-logo-ini', textContent: initials(p.trading || p.name) }));
     }
     }
-    // Miguel's rows are marked data-only, Beatriz's by class; a name as the page spells it (Mota‑Engil, with a non-breaking hyphen)
+    // Miguel's rows are marked data-only, Beatriz's by class; a name as the page spells it (Mota‑Engil, with a non-breaking hyphen),
+    // or, for a client with more than one row, the consent's id (data-cid)
     const rows = [...document.querySelectorAll(`#filled :is(.persona-${who()}-only, [data-only="${who()}"]) > .co-row`)];
     const nameOf = (row) => { const n = row.querySelector('.co-row-n'); return n ? n.firstChild.textContent.trim().replace(/\u2011/g, '-') : ''; };
     rows.forEach((row) => {
-      const name = nameOf(row), c = p.consents.find((x) => x.name === name); if (!c) return;
+      const name = nameOf(row), c = p.consents.find((x) => (row.dataset.cid ? x.id === row.dataset.cid : x.name === name)); if (!c) return;
       const badge = row.querySelector('.co-badge'); [badge.className, badge.textContent] = ['co-badge ' + BADGE[c.state][0], BADGE[c.state][1]];
       if (c.state !== 'pending') {
         // an answered request is managed in My clients, like the ones answered before
@@ -480,7 +496,7 @@ window.CO_PROFILE = (() => {
     });
     // answering on the company page is remembered here too
     rows.forEach((row) => row.querySelectorAll('[data-answer]').forEach((b) => b.addEventListener('click', () => {
-      const q = load(), c = q.consents.find((x) => x.name === nameOf(row)); if (!c) return;
+      const q = load(), c = q.consents.find((x) => (row.dataset.cid ? x.id === row.dataset.cid : x.name === nameOf(row))); if (!c) return;
       c.state = b.dataset.answer === 'Accepted' ? 'accepted' : 'declined'; if (c.state === 'accepted') c.when = today(); save(q);
     })));
   };

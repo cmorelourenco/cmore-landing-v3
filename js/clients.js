@@ -49,7 +49,16 @@ window.CM_CLIENTS = (() => {
     ['Blue Ridge Outfitters', 'Retail', 'Asheville', 'vendors@blueridgeoutfitters.com', '2025', [
       ['Insurance', null, ago(3), 'pending', ['UN-05'], null, 'Blue Ridge Outfitters']]],
   ];
-  const RAW = document.documentElement.dataset.persona === 'ajlee' ? RAW_AJ : document.documentElement.dataset.persona === 'walmart' ? RAW_WM : OPEN ? [
+  // Megan Collins's (Ozark Valley Dairy, a supplier of Walmart's only): Walmart, which sees what Rian's My
+  // suppliers shows of it (js/suppliers.js), and has asked for its health and safety papers for DC #7036
+  const RAW_OZ = [
+    ['Walmart Inc.', 'Retail', 'Bentonville', 'supplier.compliance@walmart.com', '2019', [
+      ['Company & legal', null, '14 Mar 2019', 'given', ['UN-01', 'UN-02', 'UN-03']],
+      ['Insurance', null, '14 Mar 2019', 'given', ['UN-05', 'UN-27']],
+      ['Food safety', 'Distribution Center #7036, Searcy', '2 Feb 2024', 'given', ['UN-44', 'PD-12']],
+      ['Health and safety', 'Distribution Center #7036, Searcy', '18 Nov 2026', 'pending', ['UN-11', 'UN-12', 'UN-13'], null, 'Walmart Inc.']]],
+  ];
+  const RAW = document.documentElement.dataset.persona === 'ozark' ? RAW_OZ : document.documentElement.dataset.persona === 'ajlee' ? RAW_AJ : document.documentElement.dataset.persona === 'walmart' ? RAW_WM : OPEN ? [
     ['CUF', 'Healthcare', 'Lisbon', 'fornecedores@cuf.pt', '2024', [
       ['Company & legal', 'Hospital CUF Porto, new wing', '4 Sep 2025', 'given', ['CO-01', 'CO-02', 'CO-03', 'CO-06', 'CO-07'], null, 'CUF'],
       ['Insurance', 'Hospital CUF Porto, new wing', '4 Sep 2025', 'given', ['CO-08', 'CO-10', 'CO-11'], null, 'CUF']]],
@@ -87,7 +96,7 @@ window.CM_CLIENTS = (() => {
   };
 
   // what you did here, kept for the tab: { consentId: { state, on } }
-  const KEY = 'cm-clients' + ({ beatriz: '-beatriz', walmart: '-walmart', ajlee: '-ajlee' }[document.documentElement.dataset.persona] || '');
+  const KEY = 'cm-clients' + ({ beatriz: '-beatriz', walmart: '-walmart', ajlee: '-ajlee', ozark: '-ozark' }[document.documentElement.dataset.persona] || '');
   const mine = () => { try { return JSON.parse(sessionStorage.getItem(KEY)) || {}; } catch (e) { return {}; } };
   const keep = (m) => { try { sessionStorage.setItem(KEY, JSON.stringify(m)); } catch (e) {} };
   // documents you switched off under a consent you keep: { consentId: { code: the day you did } }

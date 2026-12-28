@@ -307,18 +307,11 @@ a.sp-add[data-cap-add] { text-decoration: underline; text-decoration-color: var(
   // is made up the same each time (less so when its papers are behind). A supplier that shares
   // nothing yet isn't placed.
   const riskKey = () => { const g = (k) => { try { return JSON.parse(sessionStorage.getItem(k) || 'null'); } catch (e) { return null; } }; const p = g('cm-person') || {}, org = g('cm-org') || 'home', test = /^test@c-more\.test$/i.test(p.email || ''); return 'cm-risks' + (org === 'home' && !test ? '' : `-${test ? 'test-' : ''}${org}`) + ({ walmart: '-walmart', ajlee: '-ajlee' }[document.documentElement.dataset.persona] || ''); };
-  const risks = () => { try { return JSON.parse(sessionStorage.getItem(riskKey()) || '[]') || []; } catch (e) { return []; } };
-  const hsh = (t) => { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) / 4294967295; };
-  const rate = (s, r) => {
-    if (s.status === 'invited' || !s.consents.some((c) => c.state === 'given')) return null;
-    const k = S.stats(s), p = k.bad ? 0.55 : k.soon ? 0.75 : 0.94;
-    if (!r.levels.some((l) => (l.rules || []).length)) return null;
-    const shared = (id) => hsh(`${s.id}|${r.id}|${id}`) > (k.bad ? 0.3 : k.soon ? 0.12 : 0.03);
-    const ok = (id, n) => shared(id) && hsh(`${s.id}|${id}|${n}`) < p;
-    const fits = (c) => (c.is === 'missing' ? !shared(c.doc) : c.is === 'shared' ? shared(c.doc) : c.is === 'ok' ? ok(c.doc, c.field) : !ok(c.doc, c.field));
-    for (let i = r.levels.length - 1; i >= 0; i--) { const ru = (r.levels[i].rules || []).find((x) => x.length && x.every(fits)); if (ru) return { level: r.levels[i], why: ru }; }
-    return { level: r.levels[r.otherwise || 0] || r.levels[0], why: null };
-  };
+  // (Walmart's starts with a ready-made one, js/sup-risk.js, until Rian saves his own)
+  const risks = () => { let l = []; try { l = JSON.parse(sessionStorage.getItem(riskKey()) || '[]') || []; } catch (e) {}
+    return !l.length && window.CM_SUP_RISK && riskKey() === window.CM_SUP_RISK.KEY ? [window.CM_SUP_RISK.WALMART] : l; };
+  // where a supplier stands on it (js/sup-risk.js, so its supplier sees the same)
+  const rate = (s, r) => window.CM_SUP_RISK.rate(s, r, S.stats(s));
   // a case in words: "Compliance Declaration is missing and Code of Conduct: Audit and verification rights accepted is not OK"
   const caseText = (ru) => ru.map((c) => { const d = (window.CM_RISK_DOCS || []).find((x) => x.id === c.doc), dn = d ? d.name : c.doc, sh = window.CM_RISK_SHORT || ((x) => x);
     return c.field == null ? `${dn} is ${c.is === 'missing' ? 'missing' : 'shared'}` : `${dn}: ${sh(c.field)} is ${c.is === 'ok' ? 'OK' : 'not OK'}`; }).join(' and ');
@@ -337,7 +330,7 @@ a.sp-add[data-cap-add] { text-decoration: underline; text-decoration-color: var(
     const h1 = head.querySelector('h1'), row = document.createElement('div'); row.className = 'sp-head-row';
     h1.before(row); row.append(h1); head.style.maxWidth = 'none';
     // once there is one (js/cap.js), it opens it to be changed
-    const has = (() => { try { return !!JSON.parse(sessionStorage.getItem('cm-cap-walmart') || localStorage.getItem('cm-cap-walmart') || 'null'); } catch (e) { return false; } })();
+    const has = window.CM_CAP ? !!window.CM_CAP.load() : (() => { try { return !!JSON.parse(sessionStorage.getItem('cm-cap-walmart') || localStorage.getItem('cm-cap-walmart') || 'null'); } catch (e) { return false; } })(); // (Walmart has a ready-made one, js/cap.js)
     row.insertAdjacentHTML('beforeend', `<a class="sp-add sp-add-q" href="new-cap.html" data-cap-add>${has ? 'Edit your corrective action plan' : 'Add a corrective action plan'}</a>`);
   }
   const list = () => {
@@ -359,7 +352,7 @@ a.sp-add[data-cap-add] { text-decoration: underline; text-decoration-color: var(
 
   // ---- the company homepage: the same matrix, the ones to chase first, each row to its supplier --------
   // only the demo company has suppliers yet; a company added in this session has none to show
-  const orgOf = () => { try { const p = ({ beatriz: 'beatriz', walmart: 'walmart', ajlee: 'ajlee' }[document.documentElement.dataset.persona] || 'miguel'); return JSON.parse(sessionStorage.getItem('cm-org') || 'null') || JSON.parse(localStorage.getItem('cm-last-org-' + p) || 'null') || 'home'; } catch (e) { return 'home'; } };
+  const orgOf = () => { try { const p = ({ beatriz: 'beatriz', walmart: 'walmart', ajlee: 'ajlee', ozark: 'ozark' }[document.documentElement.dataset.persona] || 'miguel'); return JSON.parse(sessionStorage.getItem('cm-org') || 'null') || JSON.parse(localStorage.getItem('cm-last-org-' + p) || 'null') || 'home'; } catch (e) { return 'home'; } };
   let paintHome = null;
   if (home && orgOf() !== 'home') home.closest('section').hidden = true;
   else if (home) {

@@ -27,6 +27,8 @@
     hi: (n) => `Hi ${n},`,
     ask2: 'how can I help you?',
     chips: ['What’s missing in my documents?', 'Who is waiting for my consent?', 'Which suppliers are behind?'],
+    chipsOZ: 'How does Walmart rate my risk?',
+    chipsAC: 'What are my actions?',
     chipsLabel: 'Suggested questions',
     placeholder: 'Ask ALMA anything…',
     message: 'Message ALMA',
@@ -259,6 +261,7 @@ html[data-theme="dark"] #alm-root { --alm-pearl: var(--color-surface-sunken, #1c
       ['GHG Emissions Report', 'UN-19', 'attention', 'I couldn’t read your Scope 3 total.'], ['Powered Industrial Truck Operator Certification', 'UN-34', 'expired', 'Anthony Scott’s, Distribution Center #6094.']],
       sups: [['Ozark Valley Dairy', 'ozark-valley-dairy', 'certificate of insurance expired']] },
     ajlee: { docs: [['Human Rights and Forced Labour Statement', 'UN-22', 'expiring', 'It expires on 6 December. Walmart sees it.']], sups: [] },
+    ozark: { docs: [['Certificate of Insurance (COI)', 'UN-05', 'expired', 'It ran out on 31 October. Walmart sees it.'], ['FDA Food Facility Registration', 'UN-44', 'missing', 'It wasn’t renewed: Walmart sees it as missing on all 6 products.']], sups: [] },
   }[persona] || { docs: [], sups: [] };
   // Miguel's projects, for a question that names one
   const PROJECTS = persona === 'miguel' ? [['FC-2026-031', 'São João Hospital, east wing'], ['FC-2026-018', 'EN13 resurfacing, Vila do Conde'], ['FC-2025-047', 'Garcia de Orta secondary school renovation'],
@@ -308,7 +311,37 @@ html[data-theme="dark"] #alm-root { --alm-pearl: var(--color-surface-sunken, #1c
     return ans(`${count(c.length, 'company is', 'companies are')} waiting for your answer:`, c.slice(0, 4).map((x) => L(`${x.who}`, x.href, `${x.what} · ${x.when}`)),
       c.length > 4 ? L('See them all', 'my-company.html?filled#consents') : null);
   };
+  // Ozark Valley Dairy (Megan Collins) is a supplier only: no suppliers of its own, one client
+  const NO_SUPS = () => ans('Ozark Valley Dairy works as a supplier, so you have no suppliers of your own here. Your client is Walmart, which sees what you share with it.', [L('My clients', 'clients.html')]);
+  // and Walmart rates it: where it stands on Walmart's supplier risk (js/sup-risk-view.js, on its company
+  // page), and what Walmart's corrective action plan asks of it (js/cap.js)
+  const RISK_OZ = () => {
+    const V = window.CM_SUP_RISK_VIEW && window.CM_SUP_RISK_VIEW.read(), C = window.CM_CAP, due = C ? C.due() : [], out = [];
+    out.push(V ? `Walmart places Ozark Valley Dairy on ${V.level.label} in its ${V.risk.name.toLowerCase()} (${V.risk.levels.map((l) => l.label).join(', ')}).` : 'Walmart places Ozark Valley Dairy on its supplier risk from what it sees of you. Your company page shows where you stand, and why.');
+    if (V && V.why && V.why.some((c) => c.doc === 'R19') && !V.has.R19) out.push('It has neither your code of conduct nor your health and safety statistics. It asked to see your health and safety papers: accept, and that takes you off this level.');
+    if (due.length) { const late = C.parse(due[0].due) < new Date(new Date().toDateString()); out.push(`Its corrective action plan asks you for ${due.length === 1 ? 'a document' : `${due.length} documents`}; the first ${late ? `has been overdue since ${due[0].due}` : `is due by ${due[0].due}`}.`); }
+    return ans(out, [L('Where you stand', 'my-company.html?filled'), due.length && L('The documents Walmart asks for', 'actions.html'), L('What Walmart sees', 'clients.html?id=walmart-inc')].filter(Boolean));
+  };
+  // Walmart's suppliers (AJ Lee, Megan Collins): My actions (actions.html, js/actions.js), and a guided
+  // walk through uploading for them: which action, what each document must have, what's still missing
+  const ACTIONS = () => {
+    const A = window.CM_ACTIONS;
+    if (!A) return ans(['Your actions are what Walmart asked you to do, each with its due date: the documents its corrective action plan asks for' + (persona === 'ozark' ? ', and what would lower your supplier risk.' : '.'), 'Open My actions, then open an action: I’ll walk you through what to upload.'], [L('My actions', 'actions.html')]);
+    const all = A.list(), open = all.filter((a) => a.status !== 'pending' && a.status !== 'na'), wait = all.filter((a) => a.status === 'pending');
+    if (!open.length) return ans(wait.length ? `Nothing left to do: ${count(wait.length, 'action is', 'actions are')} pending Walmart’s approval.` : 'You have no actions right now. When a client asks you for something, it lands in My actions.', [L('My actions', 'actions.html')]);
+    const late = open.filter((a) => a.due < new Date(new Date().toDateString())).length;
+    const miss = (a) => a.docs.filter((d) => ['missing', 'notuploaded', 'expired', 'rejected', 'expiring'].includes(d.status)).map((d) => `${d.name} (${d.status === 'expiring' ? 'expiring' : d.status === 'expired' || d.status === 'rejected' ? d.status : 'not on file'})`);
+    return ans([
+      `You have ${count(open.length, 'action', 'actions')} to do${late ? ` (${late} overdue)` : ''}${wait.length ? `, and ${count(wait.length, 'is', 'are')} pending Walmart’s approval` : ''}. Step by step:`,
+      '1. Open an action below. Its documents are in the drawer, each with what’s on file now.',
+      '2. Drop the files on me at the top of the drawer, as many as you like. One file can answer more than one action.',
+      '3. I read each one: which document it is, whose name is on it, who issued it and until when. If something’s missing on it (a section Walmart asks for, a signature, a date), I say so before anything is filed.',
+      '4. Check what I found and save. Each action I settled moves to Pending approval, and Walmart takes it from there.',
+    ], open.slice(0, 4).map((a) => L(a.title, `actions.html?open=${encodeURIComponent(a.id)}`, a.how === 'share' ? 'Accept Walmart’s request to share them' : [miss(a).join(', '), a.sections.length ? `must include ${a.sections.join(', ')}` : '', A.dueText(a)].filter(Boolean).join(' · '))),
+      open.length > 4 ? L('See them all', 'actions.html') : null);
+  };
   const answerSuppliers = () => {
+    if (persona === 'ozark') return NO_SUPS();
     const s = suppliersBehind();
     if (!s.length) return ans('None of your suppliers is behind: every document they share with you is on file.', [L('Open My suppliers', 'suppliers.html')]);
     return ans(`${count(s.length, 'supplier is', 'suppliers are')} behind on their papers:`, s.slice(0, 4).map((x) => L(x.name, x.href, x.why)), L('Open My suppliers', 'suppliers.html'));
@@ -317,6 +350,7 @@ html[data-theme="dark"] #alm-root { --alm-pearl: var(--color-surface-sunken, #1c
     const num = (v, one, many, rest) => (typeof v === 'number' ? `You have ${count(v, one, many)}${rest || ''}.` : null);
     const S = window.CM_SUPPLIERS, PJ = window.CMProjects, A = window.CMAccess, CL = window.CM_CLIENTS;
     if (/\bsupplier|subcontract|vendor/.test(n)) {
+      if (persona === 'ozark') return NO_SUPS();
       const v = S ? S.list().length : null, b = suppliersBehind().length;
       return ans(num(v, 'supplier', 'suppliers', b ? `, and ${count(b, 'is', 'are')} behind on their papers` : '')
         || ['Every supplier you work with is in My suppliers.', b ? `${count(b, 'supplier is', 'suppliers are')} behind on their papers.` : ''].filter(Boolean),
@@ -414,6 +448,9 @@ html[data-theme="dark"] #alm-root { --alm-pearl: var(--color-surface-sunken, #1c
     // "how many …": counted from the page's live data where it has it, else pointed to the list
     if (/\b(how many|number of|count|total)\b/.test(n)) { const c = answerCount(n); if (c) return c; }
 
+    // Walmart's suppliers: their actions, and help uploading for them
+    if ((persona === 'ajlee' || persona === 'ozark') && (/\b(my )?actions?\b|step by step|guide me|walk me|what do i (need to )?upload|help me upload/.test(n) || (/\bupload/.test(n) && /actions\.html$/.test(location.pathname)))) return ACTIONS();
+
     // the three questions everyone asks first
     if (/\b(consent|asked (to see|for)|waiting for (me|my)|access request|request(s|ed)? to see)/.test(n) && !/\b(permission|role)/.test(n)) return answerConsents();
     if (/\bsupplier|subcontract|vendor/.test(n) && /\b(behind|late|missing|expired|attention|problem|issue|overdue|which|who)\b/.test(n) && !/\b(invite|add|import)\b/.test(n)) return answerSuppliers();
@@ -454,7 +491,10 @@ html[data-theme="dark"] #alm-root { --alm-pearl: var(--color-surface-sunken, #1c
       return links.length ? ans('Here’s what needs you:', links) : ans('Nothing needs you right now.', [L('My company', 'my-company.html?filled')]);
     }
 
-    // how-to and where-is
+    // how-to and where-is (Megan's company only supplies: no suppliers to add, no projects to start)
+    if (persona === 'ozark' && /\brisk|\brat(e|ed|ing)\b|action plan|corrective/.test(n)) return RISK_OZ();
+    if (persona === 'ozark' && /\bsupplier|subcontract|vendor/.test(n)) return NO_SUPS();
+    if (persona === 'ozark' && /\bprojects?\b/.test(n)) return ans('Ozark Valley Dairy has no projects here: Walmart sees your documents through the consents you gave it.', [L('My clients', 'clients.html')]);
     let best = null, bestScore = 0;
     HOW.forEach((h, i) => {
       if (!h.k.some((r) => r.test(n))) return;
@@ -509,7 +549,7 @@ html[data-theme="dark"] #alm-root { --alm-pearl: var(--color-surface-sunken, #1c
     if (GUEST) return;
     const row = document.createElement('div');
     row.className = 'alm-chips'; row.setAttribute('role', 'group'); row.setAttribute('aria-label', T.chipsLabel);
-    T.chips.forEach((q) => {
+    (persona === 'ozark' ? [T.chipsAC, T.chips[1], T.chipsOZ] : persona === 'ajlee' ? [T.chipsAC, T.chips[0], T.chips[1]] : T.chips).forEach((q) => {
       const c = document.createElement('button');
       c.type = 'button'; c.className = 'alm-chip'; c.innerHTML = `<span></span>${ARROW}`; c.firstChild.textContent = q;
       c.addEventListener('click', (e) => { ask(q); if (!e.detail) input.focus(); });

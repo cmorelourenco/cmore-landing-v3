@@ -774,7 +774,7 @@
   const logRows = (i, per, kind = 'workers') => {
     const eq = kind !== 'workers', p = recOf(kind)[i], now = Date.now(), own = logOf(kind)[i] || [], ev = [];
     const upped = new Set(own.filter((e) => e.ev === 'upload').map((e) => e.code));
-    const team = M.PERSONA === 'ajlee' ? ['AJ Lee', 'Morgan Ellis'] : M.PERSONA === 'walmart' ? ['Rian Walsh', 'Dana Whitfield'] : ['Miguel Ferreira', 'Helena Ferreira'];
+    const team = M.PERSONA === 'ajlee' ? ['AJ Lee', 'Morgan Ellis'] : M.PERSONA === 'ozark' ? ['Megan Collins', 'Tom Harlan'] : M.PERSONA === 'walmart' ? ['Rian Walsh', 'Dana Whitfield'] : ['Miguel Ferreira', 'Helena Ferreira'];
     const addedAt = Date.parse(p.addedOn || p.since) || (eq ? now - (420 + (hash(kind[0] + i) % 600)) * DAY : now - 30 * DAY), addE = own.find((e) => e.ev === 'added'), addT = addE ? addE.t : addedAt;
     // what was on file before this session
     if (!own.some((e) => e.ev === 'added')) ev.push({ t: addedAt, ev: 'added', how: p.manual ? 'By hand' : p.isNew ? (eq ? p.how || (kind === 'products' ? 'From the product list' : 'From the equipment register') : 'From their documents') : '', by: p.isNew ? M.me : team[0] });

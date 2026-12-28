@@ -5,7 +5,7 @@
    Prototype: companies you add live in this browser (localStorage), per demo person; the one
    you're in lives in this tab (sessionStorage), and the pages read cm-company as they already do. */
 (() => {
-  const persona = ({ beatriz: 'beatriz', walmart: 'walmart', ajlee: 'ajlee', guest: 'guest' }[document.documentElement.dataset.persona] || 'miguel'); // the two demo people (the page's head decides)
+  const persona = ({ beatriz: 'beatriz', walmart: 'walmart', ajlee: 'ajlee', ozark: 'ozark', guest: 'guest' }[document.documentElement.dataset.persona] || 'miguel'); // the two demo people (the page's head decides)
   const get = (store, k, d) => { try { const v = store.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
   const set = (store, k, v) => { try { store.setItem(k, JSON.stringify(v)); } catch (e) {} };
   const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -22,6 +22,8 @@
     // AJ Lee's (the hidden supplier test user): Carolina Knits, one of Walmart's suppliers
     // the supplier user's (a project shared with it by link): a company not on C-MORE (js/guest.js)
     guest: { id: 'home', name: 'Caixilharia Ribeiro, Lda.', logo: '', state: 'filled', country: 'PT', sector: 'Construction' },
+    // Megan Collins's (megan.collins@ozarkvalleydairy.com): Ozark Valley Dairy, another of Walmart's suppliers, and a supplier only
+    ozark: { id: 'home', name: 'Ozark Valley Dairy, LLC', logo: '<img src="images/ozark-valley-dairy-logo.svg" alt="">', state: 'filled', country: 'US', sector: 'Food and beverage' },
     ajlee: { id: 'home', name: 'Carolina Knits, Inc.', logo: '<img src="images/carolina-knits-logo.svg" alt="">', state: 'filled', country: 'US', sector: 'Other' },
     walmart: { id: 'home', name: 'Walmart Inc.', logo: '<span class="cs-mono cs-spark"><svg viewBox="0 0 48 48" aria-hidden="true"><g fill="#ffc220"><rect x="21.75" y="5" width="4.5" height="13" rx="2.25" transform="rotate(0 24 24)"/><rect x="21.75" y="5" width="4.5" height="13" rx="2.25" transform="rotate(60 24 24)"/><rect x="21.75" y="5" width="4.5" height="13" rx="2.25" transform="rotate(120 24 24)"/><rect x="21.75" y="5" width="4.5" height="13" rx="2.25" transform="rotate(180 24 24)"/><rect x="21.75" y="5" width="4.5" height="13" rx="2.25" transform="rotate(240 24 24)"/><rect x="21.75" y="5" width="4.5" height="13" rx="2.25" transform="rotate(300 24 24)"/></g></svg></span>', state: 'filled', country: 'US', sector: 'Other' },
   }[persona];
@@ -69,7 +71,7 @@
   const forget = () => {
     try {
       if (TEST) wipe();
-      ['miguel', 'beatriz', 'walmart', 'ajlee', 'guest'].forEach((p) => ['cm-orgs-', 'cm-org-links-', 'cm-last-org-', 'cm-cards-', 'cm-team-'].forEach((k) => localStorage.removeItem(k + p)));
+      ['miguel', 'beatriz', 'walmart', 'ajlee', 'ozark', 'guest'].forEach((p) => ['cm-orgs-', 'cm-org-links-', 'cm-last-org-', 'cm-cards-', 'cm-team-'].forEach((k) => localStorage.removeItem(k + p)));
       ['cm-org', 'cm-newco-paid', 'cm-newco-id', 'cm-na', 'cm-doc-updates', 'cm-view-as'].forEach((k) => sessionStorage.removeItem(k));
       // and what was filed for the companies added (their guided upload, marks and updates), and
       // the crew changes approved from a worker list (js/doc-upload.js)
@@ -243,7 +245,7 @@ html[data-sn="rail"] .cs-id, html[data-sn="rail"] .cs-chev { display: none; }
   if (window.DOC_MODEL && window.DOC_MODEL.AREAS) {
     areas = window.DOC_MODEL.AREAS.map((a) => [a.key, a.title]);
     try { sessionStorage.setItem(KEY, JSON.stringify(areas)); } catch (e) {}
-  } else areas = read() || (O.persona === 'beatriz' ? [['company', 'Company'], ['products', 'Products']] : [['company', 'Company'], ['workers', 'Workers'], ['equipment', 'Equipment'], ['products', O.persona === 'walmart' ? 'Products' : 'Products and materials']]).filter((a) => O.persona !== 'ajlee' || a[0] === 'company');
+  } else areas = read() || (['beatriz', 'ozark'].includes(O.persona) ? [['company', 'Company'], ['products', 'Products']] : [['company', 'Company'], ['workers', 'Workers'], ['equipment', 'Equipment'], ['products', O.persona === 'walmart' ? 'Products' : 'Products and materials']]).filter((a) => (O.persona !== 'ajlee' || a[0] === 'company'));
   if (!areas.length) return;
   const css = `
 .sn-sub { display: grid; gap: 1px; margin: 0.125rem 0 0.375rem; padding-left: 2.75rem; }

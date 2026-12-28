@@ -1,36 +1,39 @@
-/* Corrective action plans, for the hidden test users only: Rian at Walmart (rian@walmart.com) and AJ Lee
-   at Carolina Knits, one of Walmart's suppliers.
+/* Corrective action plans, for Walmart's test users only: Rian at Walmart (rian@walmart.com), and two of
+   its suppliers, AJ Lee at Carolina Knits and Megan Collins at Ozark Valley Dairy.
    - Walmart sets one plan for every supplier (new-cap.html, js/cap-new.js): the documents each supplier
      must have, and how many days it has to provide each. Kept for the tab, and in this browser so a new
-     tab sees it too ('cm-cap-walmart').
-   - AJ Lee's company is one of those suppliers: what the plan asks for that it hasn't got (missing,
+     tab sees it too ('cm-cap-walmart'). Until Rian sets his own, Walmart has a ready-made one (DEFAULT):
+     the certificate of insurance within 14 days, the human rights statement within 30.
+   - AJ Lee's and Megan Collins's companies are two of those suppliers: what the plan asks for that it hasn't got (missing,
      expired, about to expire) shows as an alert: on its company page, in a line (how many, the first
      due date) with Upload missing documents, which opens ALMA's upload here with just those; on
      Documents, each one, opening it; and in the bell, once, opening Documents.
-   - Rian's account menu switches to AJ Lee, and AJ's back to Rian.
-   - Logging out as either forgets both: the plan, and everything either did (uploads, answers, invites),
+   - Rian's account menu switches to AJ Lee or Megan Collins, and theirs back to Rian.
+   - Logging out as any of them forgets them all: the plan, and everything either did (uploads, answers, invites),
      so the next login starts the plan from the beginning.
-   window.CM_CAP: load(), save(plan), clear(), dueOf(item, plan), due() (AJ's, from js/doc-model.js). */
+   window.CM_CAP: load(), save(plan), clear(), dueOf(item, plan), due() (the supplier's, from js/doc-model.js). */
 window.CM_CAP = (() => {
   const persona = document.documentElement.dataset.persona;
+  const SUP = persona === 'ajlee' || persona === 'ozark'; // (Walmart's supplier test users)
   const KEY = 'cm-cap-walmart';
+  const DEFAULT = { on: '2 Dec 2026', docs: [{ code: 'UN-05', days: 14, sections: [] }, { code: 'UN-22', days: 30, sections: [] }] };
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const fmt = (d) => `${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}`;
   const parse = (s) => { const m = /^(\d{1,2}) (\w{3}) (\d{4})$/.exec(String(s || '')); return m ? new Date(+m[3], MON.indexOf(m[2]), +m[1]) : null; };
   const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  const load = () => { for (const st of [sessionStorage, localStorage]) { try { const v = JSON.parse(st.getItem(KEY) || 'null'); if (v && v.docs) return v; } catch (e) {} } return null; };
+  const load = () => { for (const st of [sessionStorage, localStorage]) { try { const v = JSON.parse(st.getItem(KEY) || 'null'); if (v && v.docs) return v; } catch (e) {} } return DEFAULT; };
   const save = (plan) => { const v = JSON.stringify(plan); try { sessionStorage.setItem(KEY, v); localStorage.setItem(KEY, v); } catch (e) {} };
   const clear = () => { try { sessionStorage.removeItem(KEY); localStorage.removeItem(KEY); } catch (e) {} };
   // the day a document is due: the plan's day, plus the days it gives for it
   const dueOf = (item, plan) => { const on = parse(plan.on) || new Date(); return new Date(on.getFullYear(), on.getMonth(), on.getDate() + (+item.days || 30)); };
   const today = () => { const t = new Date(); return new Date(t.getFullYear(), t.getMonth(), t.getDate()); };
 
-  // ---- AJ Lee: what Walmart's plan asks for that Carolina Knits hasn't got -------------------------
+  // ---- AJ Lee or Megan Collins: what Walmart's plan asks for that their company hasn't got -----------
   // from its documents (js/doc-model.js), where the page has them; elsewhere, what they were last time
-  const DUE_KEY = 'cm-cap-due-ajlee';
+  const DUE_KEY = 'cm-cap-due-' + persona;
   const NEED = { missing: 'Missing', notuploaded: 'Missing', expired: 'Expired', rejected: 'Rejected', expiring: 'Expiring' };
   const due = () => {
-    const plan = load(); if (!plan || persona !== 'ajlee') return [];
+    const plan = load(); if (!plan || !SUP) return [];
     const M = window.DOC_MODEL;
     if (!M || !M.DOCS) { try { return JSON.parse(sessionStorage.getItem(DUE_KEY) || '[]') || []; } catch (e) { return []; } }
     const out = plan.docs.map((it) => {
@@ -43,7 +46,8 @@ window.CM_CAP = (() => {
     return out;
   };
   const short = (n) => String(n).replace(/\s*\([^)]*\)/g, '').trim();
-  const href = (x) => `company-details.html?open=${encodeURIComponent(x.code)}`;
+  // each opens its action in My actions (actions.html), with its documents in the drawer
+  const href = (x) => `actions.html?open=cap-${encodeURIComponent(x.code)}`;
   const what = (x) => (x.status === 'expiring' ? `Expires ${esc(x.valid)}` : NEED[x.status]);
   const when = (x) => { const d = parse(x.due); return d < today() ? `<b class="cap-late">Overdue since ${esc(x.due)}</b>` : `Due by ${esc(x.due)}`; };
 
@@ -81,12 +85,12 @@ window.CM_CAP = (() => {
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
   const WARN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z"/></svg>';
   const card = (list, cls) => `<section class="cap-alert ${cls}" role="region" aria-label="Walmart&rsquo;s corrective action plan">
-      <div class="cap-alert-h">${WARN}<div><b><a class="cap-who" href="clients.html?id=walmart-inc">Walmart</a> needs ${list.length === 1 ? 'a document' : `${list.length} documents`} from you</b><span>Its corrective action plan asks every supplier for ${list.length === 1 ? 'it' : 'these'}. Upload ${list.length === 1 ? 'it' : 'each one'} by the date next to it, and Walmart sees ${list.length === 1 ? 'it' : 'them'} as soon as ALMA has filed ${list.length === 1 ? 'it' : 'them'}.</span></div></div>
+      <div class="cap-alert-h">${WARN}<div><b><a class="cap-who" href="clients.html?id=walmart-inc">Walmart</a> needs ${list.length === 1 ? 'a document' : `${list.length} documents`} from you</b><span>Its corrective action plan asks every supplier for ${list.length === 1 ? 'it' : 'these'}. They&rsquo;re in <a class="cap-who" href="actions.html">My actions</a>: upload ${list.length === 1 ? 'it' : 'each one'} by the date next to it, and Walmart sees ${list.length === 1 ? 'it' : 'them'} as soon as ALMA has filed ${list.length === 1 ? 'it' : 'them'}.</span></div></div>
       <ul class="cap-list">${list.map((x) => `<li><a href="${href(x)}"><span class="n">${esc(x.name)}${x.sections && x.sections.length ? `<small class="cap-secs-l">With ${esc(x.sections.join(', '))}</small>` : ''}</span><span class="w">${what(x)} &middot; ${when(x)}</span><span class="go">${x.status === 'expiring' || x.status === 'expired' ? 'Renew it' : 'Upload it'} &rarr;</span></a></li>`).join('')}</ul>
     </section>`;
 
   // the company page's: how many, and the first due, without naming them (there can be many); the
-  // button opens ALMA's upload here, with just those documents (js/doc-upload.js 'codes:')
+  // button opens My actions, where each is one action to upload for
   const counts = (list) => { const n = (k) => list.filter((x) => k.includes(x.status)).length, out = [];
     const miss = n(['missing', 'notuploaded']), exp = n(['expired', 'rejected']), soon = n(['expiring']);
     if (miss) out.push(`${miss} missing`); if (exp) out.push(`${exp} expired`); if (soon) out.push(`${soon} expiring`);
@@ -95,7 +99,7 @@ window.CM_CAP = (() => {
   const late = (list) => list.filter((x) => parse(x.due) < today()).length;
   const summary = (list) => `<section class="cap-alert cap-sum" role="region" aria-label="Walmart&rsquo;s corrective action plan">
       <div class="cap-alert-h">${WARN}<div><b><a class="cap-who" href="clients.html?id=walmart-inc">Walmart</a> needs ${list.length === 1 ? 'a document' : `${list.length} documents`} from you</b><span>${counts(list)}. ${late(list) ? `<b class="cap-late">${late(list)} overdue.</b> ` : ''}The first is due by ${esc(firstDue(list))}.</span></div>
-      <span class="cap-sum-r"><a class="link-btn" href="company-details.html">See them in Documents</a><button type="button" class="btn btn-primary btn-sm" data-cap-up>Upload missing documents</button></span></div>
+      <span class="cap-sum-r"><a class="btn btn-primary btn-sm" href="actions.html">Go to My actions</a></span></div>
     </section>`;
   const upload = () => {
     const list = due(); if (!list.length || !window.CMUpload) { location.href = 'company-details.html'; return; }
@@ -107,7 +111,7 @@ window.CM_CAP = (() => {
   document.addEventListener('click', (e) => { if (e.target.closest('[data-cap-up]')) { e.preventDefault(); upload(); } });
 
   const draw = () => {
-    if (persona !== 'ajlee') return;
+    if (!SUP) return;
     const list = due();
     // the company page: in Your compliance, under its title (above the Documents, Consents and suppliers cards)
     const kHead = document.getElementById('co-k-head'), filled = document.getElementById('filled');
@@ -123,24 +127,25 @@ window.CM_CAP = (() => {
       if (!w) { w = document.createElement('div'); w.id = 'cap-docs'; w.className = 'cap-docs'; sub.closest('.co-sec-head').after(w); }
       w.innerHTML = list.length ? card(list, '') : ''; w.hidden = !list.length;
     }
-    // the bell: one for the plan, first in line, opening Documents (where each is listed)
-    const nt = document.getElementById('nt'), box = nt && nt.querySelector('.nt-list.persona-ajlee-only');
+    // the bell: one for the plan, first in line, opening My actions (where each is listed)
+    const nt = document.getElementById('nt'), box = nt && nt.querySelector(`.nt-list.persona-${persona}-only`);
     if (box) {
       box.querySelectorAll('[data-cap-note]').forEach((li) => li.remove());
       if (list.length) { const li = document.createElement('li'); li.setAttribute('data-cap-note', '');
-        li.innerHTML = `<a href="company-details.html" class="nt-item is-unread"><span class="nt-mark nt-over" aria-hidden="true"></span><span class="nt-body"><b>Walmart needs ${list.length === 1 ? 'a document' : `${list.length} documents`} from you</b><span>${counts(list)}. The first is due by ${esc(firstDue(list))}.</span><small>Corrective action plan</small></span><span class="nt-dot" aria-label="Unread"></span></a>`;
-        li.firstElementChild.addEventListener('click', (e) => { e.preventDefault(); e.stopImmediatePropagation(); location.href = 'company-details.html'; });
+        li.innerHTML = `<a href="actions.html" class="nt-item is-unread"><span class="nt-mark nt-over" aria-hidden="true"></span><span class="nt-body"><b>Walmart needs ${list.length === 1 ? 'a document' : `${list.length} documents`} from you</b><span>${counts(list)}. The first is due by ${esc(firstDue(list))}.</span><small>Corrective action plan</small></span><span class="nt-dot" aria-label="Unread"></span></a>`;
+        li.firstElementChild.addEventListener('click', (e) => { e.preventDefault(); e.stopImmediatePropagation(); location.href = 'actions.html'; });
         box.prepend(li); }
-      const n = [...document.querySelectorAll('#nt .nt-item.is-unread')].filter((i) => !i.closest('.nt-list[class*="persona-"]:not(.persona-ajlee-only)')).length;
+      const n = [...document.querySelectorAll('#nt .nt-item.is-unread')].filter((i) => !i.closest(`.nt-list[class*="persona-"]:not(.persona-${persona}-only)`)).length;
       document.querySelectorAll('[data-sn-count]').forEach((c) => { c.textContent = n; c.hidden = !n; });
       const bell = document.getElementById('hdr-bell'); if (bell) bell.setAttribute('aria-label', n ? `Notifications, ${n} new` : 'Notifications');
     }
   };
 
-  // ---- the account menu: Rian to AJ Lee, and back -------------------------------------------------
-  const OTHER = { walmart: { name: 'AJ Lee', email: 'aj.lee@carolinaknits.com', sub: 'Carolina Knits &middot; supplier' }, ajlee: { name: 'Rian Walsh', email: 'rian@walmart.com', sub: 'Walmart' } }[persona];
+  // ---- the account menu: Rian to AJ Lee or Megan Collins, and back ---------------------------------
+  const RIAN = { name: 'Rian Walsh', email: 'rian@walmart.com', sub: 'Walmart' };
+  const OTHERS = { walmart: [{ name: 'AJ Lee', email: 'aj.lee@carolinaknits.com', sub: 'Carolina Knits &middot; supplier' }, { name: 'Megan Collins', email: 'megan.collins@ozarkvalleydairy.com', sub: 'Ozark Valley Dairy &middot; supplier' }], ajlee: [RIAN], ozark: [RIAN] }[persona];
   const menu = document.getElementById('who-menu'), sep = menu && menu.querySelector('.who-sep');
-  if (OTHER && sep && !menu.querySelector('.cap-sw')) {
+  if (OTHERS && sep && !menu.querySelector('.cap-sw')) OTHERS.forEach((OTHER) => {
     const a = document.createElement('a'); a.setAttribute('role', 'menuitem'); a.tabIndex = -1; a.href = 'my-company.html?filled'; a.className = 'cap-sw';
     a.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 21 3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5"/></svg><span>Switch to ${OTHER.name}<small>${OTHER.sub}</small></span>`;
     a.addEventListener('click', (e) => {
@@ -150,17 +155,17 @@ window.CM_CAP = (() => {
       location.href = 'my-company.html?filled';
     });
     sep.before(a);
-  }
+  });
 
-  // ---- log out: both test users start over ------------------------------------------------------
+  // ---- log out: Walmart's test users start over -------------------------------------------------
   // (the account menu's Log out; the side menu's clicks it too). Only theirs: Miguel's and Beatriz's stay
-  const MINE = /(^|-)(walmart|ajlee)(-|$)|^cm-cap-/;
+  const MINE = /(^|-)(walmart|ajlee|ozark)(-|$)|^cm-cap-/;
   const forgetBoth = () => {
     [sessionStorage, localStorage].forEach((st) => { try { Object.keys(st).filter((k) => /^cm-/.test(k) && MINE.test(k)).forEach((k) => st.removeItem(k)); } catch (e) {} });
     // their company profiles, kept with everyone's
-    try { const all = JSON.parse(sessionStorage.getItem('cm-co-profile-v2') || 'null'); if (all) { delete all.walmart; delete all.ajlee; sessionStorage.setItem('cm-co-profile-v2', JSON.stringify(all)); } } catch (e) {}
+    try { const all = JSON.parse(sessionStorage.getItem('cm-co-profile-v2') || 'null'); if (all) { delete all.walmart; delete all.ajlee; delete all.ozark; sessionStorage.setItem('cm-co-profile-v2', JSON.stringify(all)); } } catch (e) {}
   };
-  document.addEventListener('click', (e) => { if (OTHER && e.target.closest('#who-logout')) forgetBoth(); }, true);
+  document.addEventListener('click', (e) => { if (OTHERS && e.target.closest('#who-logout')) forgetBoth(); }, true);
 
   draw();
   // a document filed again (js/doc-upload.js) may settle one: draw again once the page has redrawn

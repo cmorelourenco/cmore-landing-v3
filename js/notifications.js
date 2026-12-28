@@ -41,6 +41,11 @@
       ['nt-info', 'Blue Ridge Outfitters found you on C&#8209;MORE', 'They may ask to see your documents. You choose what they see.', 'Consents', '18 Sep', 'my-company.html?filled#consents'],
       ['nt-info', 'Welcome to C&#8209;MORE', 'Walmart invited Carolina Knits. Drop your documents on ALMA to fill in your profile.', 'Account', '15 Sep', 'my-company.html?filled'],
     ],
+    ozark: [
+      ['nt-info', 'ALMA filed your cyber insurance', 'Valid until 1 April 2027.', 'Documents', '1 Apr', 'company-details.html?open=UN-27'],
+      ['nt-info', 'ALMA filed your OSHA 300A summary', 'Posted 1 February to 30 April. Walmart has asked to see it, with your other health and safety papers.', 'Documents', '28 Jan', 'company-details.html?open=UN-13'],
+      ['nt-info', 'Welcome to C&#8209;MORE', 'Walmart invited Ozark Valley Dairy. Drop your documents on ALMA to fill in your profile.', 'Account', '8 Jan', 'my-company.html?filled'],
+    ],
   };
   const TEST = (() => { try { return /^test@c-more\.test$/i.test((JSON.parse(sessionStorage.getItem('cm-person')) || {}).email || ''); } catch (e) { return false; } })();
   const st = N.st;

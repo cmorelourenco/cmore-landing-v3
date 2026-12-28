@@ -23,7 +23,7 @@ window.CMProjectNotes = (() => {
   }, true);
   const none = { markRead: () => {}, invites: [], inviteOf: () => null };
   // (Beatriz deals in products; the hidden test users, Walmart and AJ Lee, have no projects)
-  if (['beatriz', 'walmart', 'ajlee', 'guest'].includes(document.documentElement.dataset.persona)) return none; // (the supplier user's one note is in its page's bell)
+  if (['beatriz', 'walmart', 'ajlee', 'ozark', 'guest'].includes(document.documentElement.dataset.persona)) return none; // (the supplier user's one note is in its page's bell)
   const get = (k) => { try { return JSON.parse(sessionStorage.getItem(k) || 'null'); } catch (e) { return null; } };
   // the demo company's own projects: not the test user's, not a company added in this session
   if ((get('cm-org') || 'home') !== 'home' || /^test@c-more\.test$/i.test((get('cm-person') || {}).email || '')) return none;

@@ -372,7 +372,7 @@ a { color: var(--color-ink); text-decoration-color: var(--color-activation); tex
           <button type="button" class="btn btn-sso" data-login-sso="Microsoft"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#F25022" d="M1 1h10.5v10.5H1z"/><path fill="#7FBA00" d="M12.5 1H23v10.5H12.5z"/><path fill="#00A4EF" d="M1 12.5h10.5V23H1z"/><path fill="#FFB900" d="M12.5 12.5H23V23H12.5z"/></svg>Continue with Microsoft</button>
         </div>
         <div class="back-row" style="margin-top:1.5rem"><a class="link-btn" href="index.html" data-back>Back</a></div>
-        <p class="hint" style="margin-top:0.75rem;text-align:center;line-height:1.6">Prototype: any password works. Log in as<br><button type="button" class="link-btn" data-login-try="m">Miguel Ferreira</button><br><button type="button" class="link-btn" data-login-try="f">Beatriz Nogueira</button><br><button type="button" class="link-btn" data-login-try="t">Test user</button> <span style="white-space:nowrap">(starts empty)</span><br><button type="button" class="link-btn" data-login-try="i">Invited supplier</button> <span style="white-space:nowrap">(test, onboarding)</span><br><button type="button" class="link-btn" data-login-try="s">VexCivil</button> <span style="white-space:nowrap">(a shared link, no account)</span></p>
+        <p class="hint" style="margin-top:0.75rem;text-align:center;line-height:1.6">Prototype: any password works. Log in as<br><button type="button" class="link-btn" data-login-try="m">Miguel Ferreira</button><br><button type="button" class="link-btn" data-login-try="f">Beatriz Nogueira</button><br><button type="button" class="link-btn" data-login-try="g">Megan Collins</button> <span style="white-space:nowrap">(Ozark Valley Dairy, a Walmart supplier)</span><br><button type="button" class="link-btn" data-login-try="t">Test user</button> <span style="white-space:nowrap">(starts empty)</span><br><button type="button" class="link-btn" data-login-try="i">Invited supplier</button> <span style="white-space:nowrap">(test, onboarding)</span><br><button type="button" class="link-btn" data-login-try="s">VexCivil</button> <span style="white-space:nowrap">(a shared link, no account)</span></p>
         <p class="hint" style="margin-top:0.5rem;text-align:center">New here? <a class="link-btn" href="register.html" data-to-signup>Join now</a></p>
       </section>
 
@@ -588,7 +588,9 @@ a { color: var(--color-ink); text-decoration-color: var(--color-activation); tex
     // a hidden test user, not in "Log in as": only its email signs in as it (Walmart, a US retailer)
     w: { name: 'Rian Walsh', email: 'rian@walmart.com' },
     // and one of its suppliers, also reached from Rian's account menu
-    a: { name: 'AJ Lee', email: 'aj.lee@carolinaknits.com' }, i: { name: 'Invited Supplier', email: 'invited@c-more.test' },
+    a: { name: 'AJ Lee', email: 'aj.lee@carolinaknits.com' },
+    // another of Walmart's suppliers, and a supplier only: Ozark Valley Dairy, in "Log in as" (and Rian's account menu)
+    g: { name: 'Megan Collins', email: 'megan.collins@ozarkvalleydairy.com' }, i: { name: 'Invited Supplier', email: 'invited@c-more.test' },
     // a supplier who got a project's share link by email (project.html, Share project): no account of its
     // own, it sees only that project (js/guest.js)
     s: { name: 'VexCivil', email: 'link@vexcivil.test' } };
@@ -1085,7 +1087,7 @@ a { color: var(--color-ink); text-decoration-color: var(--color-activation); tex
     }
     // Beatriz's email logs in as her, Rian's (the hidden Walmart test user) as Rian; any other logs in
     // as Miguel, the demo's default
-    const match = typed.toLowerCase() === EXAMPLES.f.email ? EXAMPLES.f : typed.toLowerCase() === EXAMPLES.w.email ? EXAMPLES.w : typed.toLowerCase() === EXAMPLES.a.email ? EXAMPLES.a : EXAMPLES.m;
+    const match = typed.toLowerCase() === EXAMPLES.f.email ? EXAMPLES.f : typed.toLowerCase() === EXAMPLES.w.email ? EXAMPLES.w : typed.toLowerCase() === EXAMPLES.a.email ? EXAMPLES.a : typed.toLowerCase() === EXAMPLES.g.email ? EXAMPLES.g : EXAMPLES.m;
     // remembered for this browser too, so a link opened in a new tab is still this person
     try { const who = JSON.stringify({ ...match, via: 'Email' }); sessionStorage.setItem('cm-person', who); sessionStorage.removeItem('cm-esg'); forgetCompanies(); localStorage.setItem('cm-last-person', who); localStorage.setItem('cm-last-company', 'filled'); } catch (err) {}
     await wait(600);

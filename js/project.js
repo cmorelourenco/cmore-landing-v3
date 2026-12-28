@@ -16,7 +16,7 @@
   if (!head || !body || !PJ) return;
   if (document.documentElement.dataset.persona === 'beatriz') { location.replace('my-company.html?filled#products'); return; }
   // the hidden test users (Walmart, AJ Lee) have no projects
-  if (['walmart', 'ajlee'].includes(document.documentElement.dataset.persona)) { location.replace('my-company.html?filled'); return; }
+  if (['walmart', 'ajlee', 'ozark'].includes(document.documentElement.dataset.persona)) { location.replace('my-company.html?filled'); return; }
   // a project shared by a link (shared.html; VexCivil, no account): this same page, read-only, with only
   // what CCER shared on it (localStorage cm-share-link). VexCivil anywhere else is sent there
   // (and a project another company shared with you by email, opened from My company's Shared projects: read-only too,

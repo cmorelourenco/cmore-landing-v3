@@ -976,6 +976,13 @@ html:not([data-persona="walmart"]) .persona-walmart-only { display: none !import
 html:not([data-persona="ajlee"]) .persona-ajlee-only { display: none !important; }
 /* (and a few words that are everyone else's, Beatriz's included, in place of theirs) */
 html:is([data-persona="walmart"], [data-persona="ajlee"]) .persona-walmart-hide { display: none !important; }
+/* Megan Collins at Ozark Valley Dairy (@ozarkvalleydairy.com), a dairy that supplies Walmart, and a supplier
+   only: as AJ Lee, none of Miguel's content (nor Projects), and no My suppliers or ecosystem either */
+html[data-persona="ozark"] :is(.persona-miguel-only, [data-only="miguel"], .persona-walmart-hide) { display: none !important; }
+html:not([data-persona="ozark"]) .persona-ozark-only { display: none !important; }
+/* what Walmart's two suppliers (AJ Lee and Megan Collins) have, and no one else: My actions (actions.html) */
+html:not([data-persona="ajlee"]):not([data-persona="ozark"]) .persona-wmsup-only { display: none !important; }
+html[data-persona="ozark"] :is(.persona-supplier-hide, a[href^="new-project.html"], a[href^="suppliers.html"], a[href^="ecosystem.html"], .sn-item[title="My suppliers"], .sn-item[title="C-MORE ecosystem"], #co-k-sup, .co-sup-sec) { display: none !important; }
 
 /* ---- moving between pages: one smooth cross-fade, not a blank frame ----
    The browser keeps the page on screen until the next one is ready, then fades between them. The

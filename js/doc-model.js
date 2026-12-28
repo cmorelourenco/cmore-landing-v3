@@ -104,7 +104,7 @@ window.DOC_MODEL = (() => {
   // Miguel's: a Portuguese construction company with its own crews and machines (Company, Workers,
   // Equipment). Products would appear for a company that supplies materials; this one doesn't.
   // who is signed in (the page's head decides): Miguel's company, or Beatriz's (Veridian Harvest Co.)
-  const PERSONA = ({ beatriz: 'beatriz', walmart: 'walmart', ajlee: 'ajlee' }[document.documentElement.dataset.persona] || 'miguel');
+  const PERSONA = ({ beatriz: 'beatriz', walmart: 'walmart', ajlee: 'ajlee', ozark: 'ozark' }[document.documentElement.dataset.persona] || 'miguel');
   // the test user (register.html): its company starts empty, like one just added, and is wiped on log out
   const TEST_ORG = (() => {
     try {
@@ -129,6 +129,10 @@ window.DOC_MODEL = (() => {
   // and distribution centre as its sites. Its associates, machines and private-brand products, below,
   // in the same shapes as Miguel's; everything of Miguel's stays as it is.
   const WM = PERSONA === 'walmart';
+  // Megan Collins's (megan.collins@ozarkvalleydairy.com): Ozark Valley Dairy, a Missouri dairy and one of
+  // Walmart's suppliers (js/suppliers.js), and a supplier only: its company documents and the Great Value
+  // milk and dairy it makes for Walmart, shipped to Walmart's DC #7036 in Searcy (0) and DC #6094 (1)
+  const OZ = PERSONA === 'ozark';
   // [name, job category], on site 0 (Supercenter #1023), 1 (Neighborhood Market #5341), 2 (DC #6094)
   const WM_WORKERS = [
     ['Jessica Morgan', 'Store manager'], ['Marcus Reed', 'Assistant manager'], ['Tyler Brooks', 'Forklift operator'],
@@ -164,6 +168,14 @@ window.DOC_MODEL = (() => {
     ['Ozark Trail 4&#8209;Person Tent', 'Summit Outdoor Mfg.', 'OT&#8209;TNT&#8209;4', 'Outdoor', 'CPAI&#8209;84', { consumer: true, textile: true }],
     ['Time and Tru Cotton T&#8209;Shirt', 'Carolina Knits', 'TT&#8209;TEE&#8209;01', 'Apparel', '16 CFR 1610', { consumer: true, textile: true, cotton: true }],
     ['Great Value Pepperoni Pizza, frozen', 'Heartland Foods Co.', 'GV&#8209;PZ&#8209;PEP', 'Frozen', '', { food: true }],
+  ];
+  const OZ_PRODUCTS = [
+    ['Great Value Whole Milk, 1 gal', 'Ozark Valley Dairy', 'GV&#8209;MLK&#8209;128', 'Dairy', 'FDA Grade &ldquo;A&rdquo; PMO', { food: true, batch: true }],
+    ['Great Value 2% Reduced Fat Milk, 1 gal', 'Ozark Valley Dairy', 'GV&#8209;MLK&#8209;2&#8209;128', 'Dairy', 'FDA Grade &ldquo;A&rdquo; PMO', { food: true, batch: true }],
+    ['Great Value Fat Free Milk, &frac12; gal', 'Ozark Valley Dairy', 'GV&#8209;MLK&#8209;FF&#8209;64', 'Dairy', 'FDA Grade &ldquo;A&rdquo; PMO', { food: true, batch: true }],
+    ['Great Value Half &amp; Half, 32 fl oz', 'Ozark Valley Dairy', 'GV&#8209;HH&#8209;32', 'Dairy', 'FDA Grade &ldquo;A&rdquo; PMO', { food: true, batch: true }],
+    ['Great Value Sour Cream, 16 oz', 'Ozark Valley Dairy', 'GV&#8209;SC&#8209;16', 'Dairy', '21 CFR 131.160', { food: true, batch: true }],
+    ['Great Value Small Curd Cottage Cheese, 24 oz', 'Ozark Valley Dairy', 'GV&#8209;CC&#8209;24', 'Dairy', '21 CFR 133.128', { food: true, batch: true }],
   ];
 
   // Miguel's crew: [name, job category]
@@ -268,7 +280,7 @@ window.DOC_MODEL = (() => {
   // Miguel's: what his crews build with (the catalog's Product profile form: commercial name,
   // manufacturer, reference, family, harmonised standard), and what the product list's optional
   // documents are about (js/product-docs.js)
-  const PR_BASE_M = ORG ? [] : WM ? WM_PRODUCTS : [
+  const PR_BASE_M = ORG ? [] : WM ? WM_PRODUCTS : OZ ? OZ_PRODUCTS : [
     ['Portland cement CEM II/A&#8209;L 42.5R', 'Secil', 'CEM II/A&#8209;L 42.5R', 'Cement', 'EN 197&#8209;1', { ceMarked: true, notifiedBody: true, hazardous: true, cbam: true }],
     ['Ready&#8209;mix concrete C30/37', 'Bet&atilde;o Liz', 'C30/37 XC2 S3', 'Concrete', 'EN 206', { hazardous: true, batch: true }],
     ['Reinforcing steel A500 NR SD', 'Megasa', 'A500 NR SD &Oslash;12', 'Steel', 'LNEC E 460', { cbam: true, batch: true }],
@@ -308,8 +320,8 @@ window.DOC_MODEL = (() => {
   const PRODUCT = PERSONA === 'beatriz' ? PRODUCTS.map(([name, sku]) => ({ name, sku })) : PRODUCTS.map(([name], i) => {
     const b = PR_BASE_M[i];
     const gone = { archived: prArch[i] || '', left: !!prArch[i] };
-    if (b) return Object.assign({ name, maker: b[1], ref: b[2], family: b[3], standard: b[4], code: WM ? `SKU&#8209;${5601 + i * 37}` : `MAT&#8209;${101 + i * 7}`, role: WM ? 'Private brand' : 'Distributor',
-      sites: [[0, 1], [0, 2], [0, 1, 2], [1], [0], [0, 2], [2], [1], [0, 1], [2], [0, 1, 2], [0, 1, 2]][i] }, b[5], gone);
+    if (b) return Object.assign({ name, maker: b[1], ref: b[2], family: b[3], standard: b[4], code: OZ ? `WIN&nbsp;${55081120 + i * 413}` : WM ? `SKU&#8209;${5601 + i * 37}` : `MAT&#8209;${101 + i * 7}`, role: WM ? 'Private brand' : OZ ? 'Manufacturer' : 'Distributor',
+      sites: OZ ? [[0, 1], [0, 1], [0], [0], [0, 1], [0]][i] : [[0, 1], [0, 2], [0, 1, 2], [1], [0], [0, 2], [2], [1], [0, 1], [2], [0, 1, 2], [0, 1, 2]][i] }, b[5], gone);
     // one added from a product list: what it said of it, by its name what it is, and on no site yet
     const a = prAdded[i - PR_BASE] || {}, t = `${name} ${a.family || ''}`;
     // (added by hand: what the user said of it; CE marked and hazardous, as they said)
@@ -324,7 +336,7 @@ window.DOC_MODEL = (() => {
   const SPECIAL_RISK = WM ? [] : [2, 11, 13, 4, 19]; // electricians, rigger, plumber on gas lines, crane operators
   const OPERATORS = WM ? WM_OPERATORS : [4, 19, 3, 7]; // hold an operator certificate for a machine that needs one
   const STREETS = WM ? ['1408 W Walnut St, Rogers, AR 72756', '2201 SE 14th St, Bentonville, AR 72712', '904 N 13th St, Rogers, AR 72756', '3517 W Olive St, Rogers, AR 72756', '611 SW D St, Bentonville, AR 72712', '1920 S Bellview Rd, Rogers, AR 72758'] : ['Rua de Santa Catarina 214, 4000&#8209;447 Porto', 'Avenida da Boavista 1180, 4100&#8209;113 Porto', 'Rua do Bonjardim 52, 4000&#8209;124 Porto', 'Rua Costa Cabral 731, 4200&#8209;211 Porto', 'Rua de Cedofeita 389, 4050&#8209;181 Porto', 'Avenida Fern&atilde;o de Magalh&atilde;es 1520, 4350&#8209;155 Porto'];
-  const SITES = WM ? ['Supercenter #1023, Rogers, AR &middot; Walmart U.S.', 'Neighborhood Market #5341, Bentonville, AR &middot; Walmart U.S.', 'Distribution Center #6094, Bentonville, AR &middot; Walmart Logistics'] : ['Hospital de S&atilde;o Jo&atilde;o, new east wing &middot; ULS S&atilde;o Jo&atilde;o', 'EN13 resurfacing, Vila do Conde &middot; Infraestruturas de Portugal', 'Escola Secund&aacute;ria Garcia de Orta &middot; Parque Escolar'];
+  const SITES = OZ ? ['Distribution Center #7036, Searcy, AR &middot; Walmart Logistics', 'Distribution Center #6094, Bentonville, AR &middot; Walmart Logistics'] : WM ? ['Supercenter #1023, Rogers, AR &middot; Walmart U.S.', 'Neighborhood Market #5341, Bentonville, AR &middot; Walmart U.S.', 'Distribution Center #6094, Bentonville, AR &middot; Walmart Logistics'] : ['Hospital de S&atilde;o Jo&atilde;o, new east wing &middot; ULS S&atilde;o Jo&atilde;o', 'EN13 resurfacing, Vila do Conde &middot; Infraestruturas de Portugal', 'Escola Secund&aacute;ria Garcia de Orta &middot; Parque Escolar'];
   // a Portuguese tax number (NIF) with its real check digit, so it reads like one
   const nif = (i) => { const d = String(2 + (i % 3)) + String(31000000 + i * 271937).slice(-7); const s = [...d].reduce((a, c, k) => a + c * (9 - k), 0) % 11; return d + (s < 2 ? 0 : 11 - s); };
   const PERSON = WORKERS.map(([name, role], i) => {
@@ -630,6 +642,42 @@ window.DOC_MODEL = (() => {
     perRecord: {},
     archive: [['UN-22', 'Version of 6 Dec 2024', 'Replaced 6 Dec 2025']],
   };
+  // Ozark Valley Dairy's (Megan Collins, a supplier of Walmart's only): what Walmart sees of it
+  // (js/suppliers.js) is what's here: its certificate of insurance expired on 31 October and its FDA
+  // food facility registration wasn't renewed; its health and safety papers are on file, and Walmart
+  // has asked to see them (the request waits on its company page). The rest is in order.
+  DEMO.ozark = {
+    company: 'Ozark Valley Dairy, LLC',
+    profile: { country: 'US', sector: 'other', entityType: 'company', employees: 420, services: [], equipmentCount: 0, productCount: PRODUCTS.length, usClients: true },
+    line: 'United States &middot; Dairy processing &middot; 420 employees &middot; 6 products for Walmart',
+    facts: { 'ein|tax number|tin': '43&#8209;1827730', 'address': '3150 E Kearney St, Springfield, MO 65803', 'state|jurisdiction': 'Missouri',
+      'naics|activity codes': 'NAICS 311511, 311514', 'entity type|classification': 'Limited liability company', 'officers|representative': 'Tom Harlan (Plant manager)' },
+    records: { workers: [], equipment: [], products: PRODUCT },
+    state: {
+      'UN-01': ['valid', '12 Feb 2026', '12 Feb 2027', '', { ref: 'LC0418229', by: 'Missouri Secretary of State' }],
+      'UN-02': ['valid', '14 Mar 2009', 'No expiry', 'Articles of organization.', { ref: 'LC0418229', by: 'Missouri Secretary of State' }],
+      'UN-03': ['valid', '8 Jan 2026', 'No expiry', '', { ref: 'EIN 43&#8209;1827730', by: 'Ozark Valley Dairy, LLC' }],
+      'UN-05': ['expired', '31 Oct 2025', '31 Oct 2026', 'Expired on 31 October. Walmart sees it. Drop the renewed COI on me.', { ref: 'ACORD 25 &middot; 2025&#8209;4410', by: 'Shelter Insurance' }],
+      'UN-27': ['valid', '1 Apr 2026', '1 Apr 2027', '', { by: 'Travelers' }],
+      'UN-11': ['valid', '3 Feb 2026', 'Reviewed yearly', '', { by: 'Ozark Valley Dairy, LLC' }],
+      'UN-12': ['valid', '20 Jan 2026', 'Next year’s, Jan 2027', '2025 &middot; 9 recordable cases.', { by: 'Ozark Valley Dairy, LLC' }],
+      'UN-13': ['valid', '28 Jan 2026', 'Next year’s, Feb 2027', 'Posted 1 Feb to 30 Apr.', { by: 'Ozark Valley Dairy, LLC' }],
+      'UN-15': ['valid', '15 Apr 2026', 'Next year’s, Apr 2027', 'FY 2025.', { by: 'Ozark Valley Dairy, LLC' }],
+      'UN-18': ['valid', '10 Mar 2026', 'Reviewed yearly', '', { by: 'Ozark Valley Dairy, LLC' }],
+    },
+    perRecord: {
+      'UN-44': { def: ['missing', () => ''] },
+      'PR-03': { def: ['valid', () => 'No expiry'] },
+      'PD-01': { have: [0, 1, 2, 3, 4, 5], def: ['valid', () => 'No expiry'] },
+      'PD-12': { have: [0, 1, 2, 3, 4, 5], def: ['valid', () => 'Reviewed yearly'], over: { 5: ['expiring', '8 Jan 2027'] } },
+      'PD-07': { have: [0, 1, 2, 3, 4, 5], def: ['valid', (k) => ['30 Jan 2027', '14 Feb 2027', '2 Mar 2027'][k % 3]] },
+      'PD-15': { have: [0, 1, 2], def: ['valid', () => 'Per batch'] },
+    },
+    archive: [
+      ['UN-05', 'Version of 31 Oct 2024', 'Replaced 31 Oct 2025'],
+      ['UN-12', '2024 statistics', 'Replaced 20 Jan 2026'],
+    ],
+  };
   // ---- a company added in this session (new-company.html) ---------------------------------------
   // Its documents are the ones it uploaded and accepted in ALMA's guided upload
   // (js/guided-upload.js). In Company it also sees what that setup asks of it and it hasn't
@@ -686,6 +734,7 @@ window.DOC_MODEL = (() => {
   if (WM) Object.assign(AREA_META.workers, { sub: 'Right to work, training, certifications and food safety: what each associate is cleared for.', long: 'Where you&rsquo;ll find all your associates&rsquo; documentation: their right to work, training and certifications, and what each one is cleared for.' });
   if (WM) Object.assign(AREA_META.equipment, { sub: 'Every forklift, vehicle and refrigeration unit: inspections and maintenance.', long: 'Where you&rsquo;ll find all your equipment documentation: every forklift, vehicle and refrigeration unit, its inspections and its maintenance.' });
   if (WM) Object.assign(AREA_META.products, { title: 'Products', sub: 'Every private-brand product: certificates, safety data sheets, food registrations.', long: 'Where you&rsquo;ll find the documents for each of your private-brand products: certificates of conformity, safety data sheets and food facility registrations.' });
+  if (OZ) Object.assign(AREA_META.products, { title: 'Products', sub: 'Every Great Value product you make for Walmart: specifications, allergens, lab tests, FDA registration.', long: 'Where you&rsquo;ll find the documents for each product you make for Walmart: its specification, allergen declaration, lab tests and your FDA food facility registration.' });
   // which records a per-record level is about, and what to call them
   const LEVEL_OF = { per_worker: 'workers', per_equipment: 'equipment', per_product: 'products' };
   const NOUN = { workers: ['worker', 'workers'], equipment: ['machine', 'machines'], products: ['product', 'products'] };
@@ -724,6 +773,8 @@ window.DOC_MODEL = (() => {
     .filter((x) => PERSONA !== 'beatriz' || !US_EXTRA.includes(x.doc.code))
     // AJ Lee's company (Carolina Knits, a supplier of Walmart's) has only its company documents here
     .filter((x) => PERSONA !== 'ajlee' || x.doc.category === 'company')
+    // Ozark Valley Dairy's (another of Walmart's suppliers): its company documents and its products'
+    .filter((x) => !OZ || x.doc.category === 'company' || x.doc.category === 'products')
     .filter(({ doc: c }) => c.category !== 'company' || (!optOf[c.code] && (c.requirement === 'mandatory' || filedHere(c.code))))
     .concat(OPT.map((d) => ({ doc: d, ask: false }))); // in the list's order
   const REGS = new Set(ORG ? companyMandatory(PROFILE.country).map((d) => d.code) : []);
@@ -904,7 +955,7 @@ window.DOC_MODEL = (() => {
     const step = monthly ? 1 : /6|six/.test(r) ? 6 : /3 years/.test(r) ? 36 : /1.2 years/.test(r) ? 18 : /change|revision|amend|plan|client|entry|delivery|transport|assembly|posting|product/.test(r) || !r ? 0 : 12;
     const n = monthly ? 4 : step ? 2 + (h % 2) : 1;
     const gap = step || 14 + (h % 18);
-    const who = PERSONA === 'ajlee' ? ['AJ Lee', 'Morgan Ellis'] : WM ? (monthly ? ['Lisa Park, compliance analyst', 'Lisa Park, compliance analyst', 'Rian Walsh'] : ['Rian Walsh', 'Dana Whitfield']) // (Walmart's own people)
+    const who = PERSONA === 'ajlee' ? ['AJ Lee', 'Morgan Ellis'] : OZ ? (monthly ? ['Rachel Ortiz', 'Rachel Ortiz', 'Megan Collins'] : ['Megan Collins', 'Rachel Ortiz']) : WM ? (monthly ? ['Lisa Park, compliance analyst', 'Lisa Park, compliance analyst', 'Rian Walsh'] : ['Rian Walsh', 'Dana Whitfield']) // (Walmart's own people)
       : monthly ? ['Ana Rocha, accountant', 'Ana Rocha, accountant', 'Miguel Ferreira'] : ['Miguel Ferreira', 'Helena Ferreira'];
     const out = [];
     let replacedOn = first;
